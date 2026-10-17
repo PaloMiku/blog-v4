@@ -175,6 +175,22 @@ const MAINTENANCE_GATES = [
 	'check-dropped-css',
 	// 豁免台账治理（棘轮 / 到期）：只读台账与配置，一条豁免到期跟产物新旧无关
 	'check-expirations',
+	// 评论区（Twikoo）样式契约：契约里的每个 tk-* / OwO-* 类名都必须真实存在
+	// （无死规则），运行时类名要么被覆盖要么显式豁免（无漏网），且外观只有
+	// `src/styles/comment.css` 一处来源。评论区的 DOM 由 `Twikoo.init()` 在客户端
+	// 生成，静态产物里只找得到 SSR 那几个——「写了没命中」与「渲染了没覆盖」
+	// 两个方向在页面上都表现为「没变化」，几何门禁全部量不出来。
+	//
+	// 运行时类名要从 CDN 上的 twikoo.min.js 抽：那是一份**随版本漂**的清单，
+	// 抄进仓库就是在文档里冻结一个每版都变的事实（2.0.12 实测 171 个，
+	// issue 里写的是「约 110 个」）。断网时门禁自己 `SKIP:` 退出 0——判据 1/3
+	// 会退化成只对产物侧那几个类名成立，那是几乎恒绿的判据，所以按
+	// env-dependent 判：本机放过、CI 判红（`ACCEPT_FORCE_CI=1` 可在本机验）。
+	{
+		name: 'check-comment-contract',
+		skip: 'env-dependent',
+		why: '要连 CDN 抽 twikoo.min.js 的运行时类名；缺那份清单，「写了没命中」「渲染了没覆盖」两条判据只剩产物侧几个类名可判，会退化成几乎恒绿。',
+	},
 	// 外部合同：CDN 上的 Twikoo 版本。网络抖动不该拦发布，但发布前应确认。
 	{
 		name: 'check-twikoo-cdn',

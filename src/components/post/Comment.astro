@@ -65,7 +65,21 @@ import { twikoo } from '../../config/integrations'
 	</div>
 
 	<div id="twikoo">
-		<p>评论加载中...</p>
+		{/*
+			加载态占位。原先这里是一行裸文本「评论加载中...」，`Twikoo.init()`
+			失败时它就永远停在那里，读者看到的是一句停在原地的提示——既不像
+			加载中，也不像空态。现在改成与评论区同源的骨架占位：
+			形状/底色/描边全部来自 `src/styles/comment.css` 的集中契约，
+			本组件一个 `tk-*` / `OwO-*` 规则都不再持有。
+
+			⚠️ 这段标记是**契约的一部分**：`comment.css` 的 §0 按
+			`.comment-placeholder` 选择，删掉 class 会让契约里的那条规则变成
+			死规则，门禁 `check-comment-contract` 会红。
+		*/}
+		<div class="comment-placeholder" data-comment-placeholder>
+			<div class="comment-placeholder-bar"></div>
+			<p>评论加载中…</p>
+		</div>
 	</div>
 </section>
 
@@ -239,6 +253,25 @@ import { twikoo } from '../../config/integrations'
 </script>
 
 <style>
+/*
+ * ⚠️ 这个块**只放两样东西**：
+ *
+ *   1. 本组件自己的布局——`.z-comment` 的外边距、外链确认浮层的定位参照
+ *      （`.comment-popover` / `.popover-confirm` 的类名不带 `tk-`，也不由
+ *      Twikoo 生成，是真正的 scoped 内容）；
+ *   2. 唯一一条 `:global(#twikoo …)`：管理面板的 `position: fixed` 与层级。
+ *
+ * **任何外观规则都必须写进 `src/styles/comment.css`**——那是评论区的
+ * 集中视觉契约，也是「评论区应该长什么样」的唯一答案。曾经这十几条覆盖散在
+ * 本块里（头像圆角、时间颜色、代码块圆角、列表 marker…），覆盖了十几个类名
+ * 而 Twikoo 2.0.12 会渲染约 160 个，剩下的部分保持默认蓝 `#409eff` 与
+ * `#909399` 灰阶；更要命的是同一属性有两处来源，改样式时只能靠猜。
+ *
+ * 判据：`scripts/check-comment-contract.mjs` 会把本文件里**任何**
+ * `tk-` / `OwO-` 选择器判红（只放行上面那条固定的 `tk-admin-container`
+ * 定位规则），所以「顺手在这里补一条」的下一步是红门禁，
+ * 而不是再次出现两套来源。
+ */
 .z-comment {
 	/* 原版由 tippy 负责浮层定位（fixed），这里改为 absolute，需要一个定位参照 */
 	position: relative;
@@ -289,126 +322,16 @@ import { twikoo } from '../../config/integrations'
 }
 
 /*
- * 以下两段原本是 `:deep(...)`：twikoo 渲染出来的 DOM 拿不到本组件的 scope，
- * 每一层都要单独 :global()，否则内层嵌套选择器会被加上永远匹配不上的 scope。
+ * 评论区的外观**不在这里**（见本块开头的说明）：`#twikoo` 里的每一层都由
+ * Twikoo 在运行时创建、拿不到本组件的 scope，所以它们全部搬进了
+ * `src/styles/comment.css` 这一份全局契约。
+ *
+ * 留在组件里的只有这一条：管理面板是覆盖全屏的浮层，它的 `position: fixed`
+ * 与层级是「挂载点语义」而不是外观，且必须压过站内其余
+ * `--z-index-popover` 浮层。它同样拿不到 scope，所以只能 `:global()`。
  */
-:global(#twikoo) {
-	margin: 2em 0;
-}
-
 :global(#twikoo .tk-admin-container) {
 	position: fixed;
 	z-index: calc(var(--z-index-popover) + 1);
-}
-
-:global(#twikoo .tk-input) {
-	font-family: var(--font-monospace);
-}
-
-:global(#twikoo .tk-avatar) {
-	border-radius: 50%;
-}
-
-@supports (corner-shape: squircle) {
-	:global(#twikoo .tk-avatar) {
-		corner-shape: superellipse(1.2);
-	}
-}
-
-:global(#twikoo .tk-avatar.tk-clickable) {
-	cursor: auto;
-}
-
-:global(#twikoo .tk-time) {
-	color: var(--c-text-3);
-}
-
-/* 防止 a 被 overflow hidden */
-:global(#twikoo .tk-content) {
-	margin: -0.2em;
-	padding: 0.2em;
-}
-
-:global(#twikoo .tk-comments-title, #twikoo .tk-nick) {
-	font-family: var(--font-creative);
-}
-
-:global(#twikoo .tk-owo-emotion) {
-	width: auto;
-	height: 1.4em;
-	vertical-align: text-bottom;
-}
-
-:global(#twikoo .tk-extras, #twikoo .tk-footer) {
-	font-size: 0.7em;
-	color: var(--c-text-3);
-}
-
-:global(#twikoo .tk-replies:not(.tk-replies-expand)) {
-	mask-image: linear-gradient(to top, transparent, #FFF 4em);
-}
-
-:global(#twikoo .tk-expand) {
-	border-radius: 0.5em;
-	transition: background-color 0.1s;
-}
-
-:global(#twikoo .tippy-svg-arrow > svg) {
-	fill: inherit;
-	width: auto;
-	height: auto;
-}
-
-:global(:where(.tk-preview-container, .tk-content) pre) {
-	overflow: auto;
-	border-radius: 0.5em;
-	font-size: 0.85em;
-}
-
-:global(:where(.tk-preview-container, .tk-content) a) {
-	margin: -0.1em -0.2em;
-	padding: 0.1em 0.2em;
-	background: linear-gradient(var(--c-primary-soft), var(--c-primary-soft)) no-repeat center bottom / 100% 0.1em;
-	color: var(--c-primary);
-	transition: all 0.2s;
-}
-
-:global(:where(.tk-preview-container, .tk-content) a:hover) {
-	border-radius: 0.3em;
-	background-size: 100% 100%;
-}
-
-:global(:where(.tk-preview-container, .tk-content) p) {
-	margin: 0.2em 0;
-}
-
-:global(:where(.tk-preview-container, .tk-content) img) {
-	border-radius: 0.5em;
-}
-
-:global(:where(.tk-preview-container, .tk-content) menu),
-:global(:where(.tk-preview-container, .tk-content) ol),
-:global(:where(.tk-preview-container, .tk-content) ul) {
-	margin: 0.5em 0;
-	padding-inline-start: 1.5em;
-	font-size: 0.9rem;
-	list-style: revert;
-}
-
-:global(:where(.tk-preview-container, .tk-content) li) {
-	margin: 0.2em 0;
-}
-
-:global(:where(.tk-preview-container, .tk-content) li::marker) {
-	color: var(--c-primary);
-}
-
-:global(:where(.tk-preview-container, .tk-content) blockquote) {
-	margin: 0.5em 0;
-	padding: 0.2em 0.5em;
-	border-inline-start: 4px solid var(--c-border-strong);
-	border-radius: 4px;
-	background-color: var(--c-bg-2);
-	font-size: 0.9em;
 }
 </style>

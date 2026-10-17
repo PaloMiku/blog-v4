@@ -108,18 +108,26 @@ const UNREVIEWED = exemptionsDoc.exemptions.map(e => e.key)
  */
 const KNOWN = [
 	{
+		/*
+		 * ⚠️ 这个条目现在**只承载一条规则**：`Comment.astro` 里剩下的
+		 * `:global(#twikoo .tk-admin-container)`（管理面板的 `position: fixed`
+		 * 与层级）。评论区的外观——`tk-*` / `OwO-*` 的颜色、边框、圆角、间距——
+		 * 已于 2026-10-18 整体迁进 `src/styles/comment.css` 这份全局契约。
+		 *
+		 * 原先还有第二条 `:where(.tk-preview-container,.tk-content)`：它按「DOM 出现
+		 * 0 次 ⇒ 不变式按 0 自动成立」入册，迁走之后连可复算的对象都没有了。
+		 * 留着它正是本文件头警告的那种例外——一条指向空气的 KNOWN 会掩盖
+		 * 「有人又把规则写回组件里」。那个方向现在由 `check-comment-contract`
+		 * 判据 4 正面接管（组件 `<style>` 里出现任何 `tk-` 选择器即红）。
+		 *
+		 * 键只能是 `#twikoo`：`subjectOf()` 取的是选择器的**第一个复合选择器**，
+		 * `.tk-admin-container` 不在主体位上，写成整条会永远对不上。
+		 */
 		component: 'Comment',
 		subject: '#twikoo',
 		dom: 'id="twikoo"',
 		root: 'class="z-comment',
-		reason: 'Twikoo 容器由本组件渲染；Vue 侧是 `[data-v-x] #twikoo`。理由见文件头。',
-	},
-	{
-		component: 'Comment',
-		subject: ':where(.tk-preview-container,.tk-content)',
-		dom: 'class="tk-preview-container',
-		root: 'class="z-comment',
-		reason: '同上。Twikoo 客户端渲染的预览容器，dist 里 DOM 出现 0 次，不变式按 0 自动成立。',
+		reason: 'Twikoo 容器由本组件渲染，管理面板的 fixed 定位拿不到 cid、属挂载点语义而非外观；外观全在 src/styles/comment.css。',
 	},
 	{
 		component: 'OrderToggle',
