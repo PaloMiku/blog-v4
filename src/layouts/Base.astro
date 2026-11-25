@@ -339,11 +339,10 @@ const jsonLdText = JSON.stringify({ '@context': 'https://schema.org', '@graph': 
 		</script>
 
 		<!--
-			访客本地偏好的防闪烁脚本已暂时屏蔽（2026-10-18）。面板下线后没有写入方，
-			留着只会让存过值的旧访客被一份界面里改不回来的偏好绑住。
-			整块真的删掉而非留空壳：check-layout.mjs 第 5 段数 head 内联 script 的数量。
-			恢复要点见 src/lib/user-settings.ts 的 CSS_VARS 与 DATA_ATTRS 两张表，
+			访客本地偏好的防闪烁脚本已随设置面板整体移除（2026-11-09）。
+			面板要重写，防闪烁那一路也要跟着重新设计：写入方与键名都要重新定，
 			且整个 IIFE 必须包 try/catch（隐私模式下 localStorage 会抛）。
+			整块真的删掉而非留空壳：check-layout.mjs 第 5 段数 head 内联 script 的数量。
 		-->
 
 		<!--

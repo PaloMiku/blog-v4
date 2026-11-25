@@ -1,10 +1,10 @@
 /**
  * 构建期元信息：构建时间、git commit、框架版本。
  *
- * ⚠️ **当前无消费方**：它唯一的消费者是设置面板的「关于」分类，而面板已暂时屏蔽
- * （2026-10-18，见 `ModalHost.astro` 文件头）。只要没有 frontmatter import 它，
- * 本模块就不会被执行——`readCommit()` 之类的 `node:child_process` 调用也就不会跑。
- * 保留是为了恢复面板时不必重写；**恢复时确认它被且仅被 frontmatter import**。
+ * ⚠️ **当前无消费方**：它唯一的消费者是设置面板的「关于」分类，而面板已于
+ * 2026-11-09 随 `user-settings.ts` 一起整体移除（面板要重写）。只要没有 frontmatter
+ * import 它，本模块就不会被执行——`readCommit()` 之类的 `node:child_process` 调用也就不会跑。
+ * 保留是为了重写面板时不必重写；**重写时确认它被且仅被 frontmatter import**。
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * ⚠️⚠️ **只能被 frontmatter（构建期）import。绝不能被任何 `<script>` import。** ⚠️⚠️

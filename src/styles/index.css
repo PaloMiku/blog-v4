@@ -28,9 +28,3 @@
    comment.css 文件头）。它同样要排在 prose.css 之后——正文富文本的形状
    是契约里被「收窄」引用的一份，先来后到决定谁赢。 */
 @import "./comment.css";
-/* 访客本地偏好的全站级开关（动效 / 毛玻璃 / 卡片风格）**已暂时屏蔽**（2026-10-18）。
-   设置面板下线后没有写入方会往 `<html>` 上打 `data-motion` / `data-blur` / `data-card`，
-   这层样式便失去意义；它整块靠 `!important` 压过组件自带的 transition / backdrop-filter，
-   留着只会让后续样式排查多一份无效的强规则来源。
-   恢复时把下面这行 import 加回来即可（文件本身未改动）。 */
-/* @import "./user-prefs.css"; */
