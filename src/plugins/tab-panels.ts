@@ -198,7 +198,7 @@ function panelMarks(node: MdastNode): Mark[] {
 			continue
 		const start = child.position?.start?.offset
 		if (typeof start !== 'number')
-			throw new Error('[tab-panels] 拿不到 #tabN 标记的位置信息')
+			throw new TypeError('[tab-panels] 拿不到 #tabN 标记的位置信息')
 		out.push({ n: Number(m[1]), markerStart: start, markerEnd: start + firstLine.length })
 	}
 	return out.sort((a, b) => a.markerStart - b.markerStart)

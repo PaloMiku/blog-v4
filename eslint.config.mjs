@@ -37,6 +37,10 @@ export default antfu({
 	},
 	// @keep-sorted
 	rules: {
+		// @antfu/eslint-config 10 新增的纯风格规则：一条改动波及 83 个文件、
+		// 700+ 处纯换行，与正确性无关。升级时关掉，避免把门禁脚本等无关文件
+		// 全部重写一遍（那些文件另有维护边界）。
+		'antfu/reasonable-newline': 'off',
 		'yaml/indent': ['error', 2],
 	},
 }, {

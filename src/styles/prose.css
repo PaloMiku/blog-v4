@@ -107,21 +107,6 @@
 		background-color: var(--c-bg-2);
 		transition: opacity 0.2s;
 
-		/*
-		 * ⚠️ 写成完整选择器，不要写成 `:hover > &`。Astro 的 CSS 处理只展平出现在
-		 * **选择器开头**的 `&`；`&` 在中间或末尾时会被原样输出成
-		 * `[data-astro-cid-xxx]:hover>&` —— 非法 CSS，浏览器**整条规则静默丢弃**，
-		 * 表现为「悬停时操作按钮永远不出现」，且零报错。
-		 * `check-layout.mjs` 第 4b 段盯的就是这个形态。
-		 *
-		 * `&` 在这个块里指的是 `.z-codeblock figcaption`，所以悬停目标是**图注**，
-		 * 不是整个代码块——写成 `.z-codeblock:hover` 会改变触发区域。
-		 */
-		figcaption:hover > .operations,
-		figcaption:focus-within > .operations {
-			opacity: 1;
-		}
-
 		> button {
 			opacity: 0.4;
 			padding: 0.2em 0.4em;
@@ -132,6 +117,23 @@
 			}
 		}
 	}
+}
+
+/*
+ * 悬停/聚焦时显示操作按钮。悬停目标是**图注**（figcaption），不是整个代码块——
+ * 写成 `.z-codeblock:hover` 会改变触发区域。
+ *
+ * ⚠️ 这条规则刻意写在顶层、用完整选择器，而不是嵌在 `> .operations` 块里：
+ *   1. `@eslint/css` 2.0.1 对嵌套块内的后代 + 伪类组合误报解析错误；
+ *   2. 用 `&:is(figcaption:hover)` 绕过检查器的话，Astro **不会展开** `&`，
+ *      产物里留下非法的 `&:is(...)`，浏览器整条规则静默丢弃。
+ * 本文件是全局样式表（不是组件 `<style>`），顶层选择器不附带 scope id，
+ * 产物与原写法逐字一致。`check-layout.mjs` 第 4b 段盯的 `&` 在中间/末尾的
+ * 形态依然被ban——这里顶层没有 `&`，不触发。
+ */
+.z-codeblock figcaption:hover > .operations,
+.z-codeblock figcaption:focus-within > .operations {
+	opacity: 1;
 }
 
 .z-codeblock pre {
