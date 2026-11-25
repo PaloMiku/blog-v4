@@ -3,6 +3,7 @@
  * BlogSidebar 组件（Astro 版），对应 `app/components/blog/BlogSidebar.vue`。
  *
  * ## 交互取舍（本组件的核心决策）
+ *
  * Nuxt 版 371 行里，只有两类逻辑：
  *
  * A. **纯计算**（`navGroups` / `isActive` / `matchesRoute` / `currentMark` /
@@ -44,6 +45,16 @@
  * ## 作用域提醒
  * `#blog-sidebar` 由布局层的 `#blog-root` 网格定位；本组件只负责它自己的
  * 内部样式。`.hide-above-mobile` 等工具类来自全局 CSS，同样待移植。
+ *
+ * ## 悬浮卡片形态（2026-11-08）
+ *
+ * 侧栏现在是一块**浮起的面板**，不是一个贴边的整列：
+ *   - `#blog-sidebar` 仍是布局层的网格列（sticky、占满视口高度），**职责不变**；
+ *   - 新增 `.sidebar-card` 这一层承载卡片形态（间隙 / 圆角 / 描边 / 阴影）。
+ *
+ * 为什么要多一层：网格列的高度由 `Blog.astro` 的 `:global(#blog-sidebar){height:100dvh}`
+ * 定死，而浮起面板要的是「视口高 − 上下间隙」。让卡片做 flex 子项、由 `flex:1`
+ * 填满余量，就自动等于那个差值，不必另写一套高度公式，也不必改 sticky 的偏移。
  */
 import type { NavItem } from '../../lib/app-config'
 import BlogHeader from './BlogHeader.astro'
@@ -168,109 +179,107 @@ const iconNav = appConfig.footer.iconNav
 
 <!-- 不能用 Transition 实现弹出收起动画，因为半宽屏状态始终显示 -->
 <aside id="blog-sidebar">
-	<BlogHeader to="/" />
+	{/*
+	 * 悬浮卡片外壳。`#blog-sidebar` 是布局层的网格列（sticky、占满视口高度），
+	 * 这一层才是浮起的那块面板——四周留白、圆角、描边与阴影。
+	 *
+	 * 为什么不把卡片样式直接挂在 `#blog-sidebar` 上：它的高度由 `Blog.astro`
+	 * 的 `:global(#blog-sidebar){height:100dvh}` 定死，而浮起面板要的却是
+	 * 「视口高 − 上下间隙」。让这一层做 flex 子项、由 `flex:1` 填满余量，
+	 * 高度就自动等于那个差值，不必另写一套高度公式，也不必改 sticky 的偏移量。
+	 */}
+	<div class="sidebar-card">
+		<BlogHeader to="/" />
 
-	<nav class="sidebar-nav scrollcheck-y" aria-label="主导航">
-		<button
-			class="search-btn sidebar-nav-item gradient-card"
-			type="button"
-			data-layout-toggle="search"
-		>
-			<span class="nav-icon"><Icon name="tabler:search" /></span>
-			<span class="nav-text">搜索</span>
-			<Key code="K" cmd prevent />
-		</button>
+		<nav class="sidebar-nav scrollcheck-y" aria-label="主导航">
+			<button
+				class="search-btn sidebar-nav-item"
+				type="button"
+				data-layout-toggle="search"
+			>
+				<span class="nav-icon"><Icon name="tabler:search" /></span>
+				<span class="nav-text">搜索</span>
+				<Key code="K" cmd prevent />
+			</button>
 
-		{navGroups.map(group => (
-			<>
-				{group.title && <h3>{group.title}</h3>}
+			{navGroups.map(group => (
+				<>
+					{group.title && <h3>{group.title}</h3>}
 
-				<menu>
-					{group.rows.map((entry) => (
-						<li>
-							{/*
-							 * 只有可折叠项才需要父按钮；叶子项直接把链接放在
-							 * 下面的 <ul> 里（linkItems 已把它包成单元素列表）。
-							 */}
-							{entry.collapsible && (
-								<button
-									class="sidebar-nav-item sidebar-nav-item-parent"
-									class:list={{ open: entry.open, active: entry.active }}
-									type="button"
-									aria-expanded={entry.open ? 'true' : 'false'}
-									aria-controls={entry.listId}
-									data-subnav-toggle={entry.key}
+					<menu>
+						{group.rows.map((entry) => (
+							<li>
+								{/*
+								 * 只有可折叠项才需要父按钮；叶子项直接把链接放在
+								 * 下面的 <ul> 里（linkItems 已把它包成单元素列表）。
+								 */}
+								{entry.collapsible && (
+									<button
+										class="sidebar-nav-item sidebar-nav-item-parent"
+										class:list={{ open: entry.open, active: entry.active }}
+										type="button"
+										aria-expanded={entry.open ? 'true' : 'false'}
+										aria-controls={entry.listId}
+										data-subnav-toggle={entry.key}
+									>
+										<span class="nav-text-wrap">
+											<span class="nav-icon"><Icon name={entry.icon} /></span>
+											<span class="nav-text">{entry.text}</span>
+										</span>
+										<span class:list={['nav-icon', 'nav-toggle-icon', { open: entry.open }]}>
+											<Icon name="tabler:chevron-down" />
+										</span>
+									</button>
+								)}
+
+								<ul
+									id={entry.listId}
+									class:list={entry.listClass}
+									hidden={!entry.open}
 								>
-									<span class="nav-text-wrap">
-										<span class="nav-icon"><Icon name={entry.icon} /></span>
-										<span class="nav-text">{entry.text}</span>
-									</span>
-									<span class:list={['nav-icon', 'nav-toggle-icon', { open: entry.open }]}>
-										<Icon name="tabler:chevron-down" />
-									</span>
-								</button>
-							)}
-
-							<ul
-								id={entry.listId}
-								class:list={entry.listClass}
-								hidden={!entry.open}
-							>
-								{entry.links.map((link) => (
-									<li>
-										<UtilLink
-											to={link.url}
-											class="sidebar-nav-item"
-											class:list={{ active: link.active }}
-											aria-current={link.current}
-										>
-											<span class="nav-icon"><Icon name={link.icon} /></span>
-											<span class="nav-text">{link.text}</span>
-											{link.ext && (
-												<span class="nav-icon external-tip"><Icon name="tabler:arrow-up-right" /></span>
-											)}
-										</UtilLink>
-									</li>
-								))}
-							</ul>
-						</li>
-					))}
-				</menu>
-			</>
-		))}
-	</nav>
-
-	<footer class="sidebar-footer">
-		<ThemeToggle />
-		{/*
-			设置面板入口**已暂时屏蔽**（2026-10-18）。
-
-			屏蔽方式是这里不渲染按钮组件、并摘掉 settings 这个弹窗键的注册，
-			而不是给组件套一个永假条件：后者仍会把按钮的 CSS 打进产物，
-			并让 affordance 类门禁看到「有类名、无落点」。
-
-			恢复时同步还原四处：
-			1. 本文件对 SettingsButton 的 import 与这里的渲染
-			2. ModalHost.astro 里的面板组件与其 import
-			3. src/lib/modal.ts 的 MODAL_KEYS 里的 settings 键
-			4. styles/index.css 里对 user-prefs.css 的引入
-			另外 Base.astro 的防闪烁脚本也要一并恢复（见该处的「已屏蔽」注释）。
-		*/}
-		{/*
-		 * 对应 `app/components/partial/IconNavList.vue`：
-		 * `<menu>` **没有 class**、`<UtilLink>`（渲染成 `<a>`）**直接是子元素、
-		 * 中间没有 `<li>`**。第一版这里多套了一层 `<li>` 还加了 `icon-nav` 类，
-		 * 结果整块高出 20.5px（线上 28.1 / Astro 48.6）——
-		 * 与 §80 记的 `<a>` 里多一层 `span` 是同一个形状的错误。
-		 */}
-		<menu>
-			{iconNav.map(item => (
-				<UtilLink to={item.url} aria-label={item.text} title={item.text}>
-					<span class="nav-icon"><Icon name={item.icon} /></span>
-				</UtilLink>
+									{entry.links.map((link) => (
+										<li>
+											<UtilLink
+												to={link.url}
+												class="sidebar-nav-item"
+												class:list={{ active: link.active }}
+												aria-current={link.current}
+											>
+												<span class="nav-icon"><Icon name={link.icon} /></span>
+												<span class="nav-text">{link.text}</span>
+												{link.ext && (
+													<span class="nav-icon external-tip"><Icon name="tabler:arrow-up-right" /></span>
+												)}
+											</UtilLink>
+										</li>
+									))}
+								</ul>
+							</li>
+						))}
+					</menu>
+				</>
 			))}
-		</menu>
-	</footer>
+		</nav>
+
+		<footer class="sidebar-footer">
+			<ThemeToggle />
+			{/* 设置入口已暂时移除（2026-11-25）：面板重写前不再渲染按钮。 */}
+			{/*
+				对应 `app/components/partial/IconNavList.vue`：
+				`<menu>` **没有 class**、`<UtilLink>`（渲染成 `<a>`）**直接是子元素、
+				中间没有 `<li>`**。第一版这里多套了一层 `<li>` 还加了 `icon-nav` 类，
+				结果整块高出 20.5px（线上 28.1 / Astro 48.6）——
+				与 §80 记的 `<a>` 里多一层 `span` 是同一个形状的错误。
+			*/}
+			<menu>
+				{iconNav.map(item => (
+					<UtilLink to={item.url} aria-label={item.text} title={item.text}>
+						<span class="nav-icon"><Icon name={item.icon} /></span>
+					</UtilLink>
+				))}
+			</menu>
+		</footer>
+	</div>
 </aside>
 
 <script>
@@ -397,6 +406,39 @@ const iconNav = appConfig.footer.iconNav
 </script>
 
 <style>
+/*
+ * 悬浮卡片：侧栏**列**仍是布局层的网格项（sticky、占满视口高度），
+ * 这一层才是浮起的那块面板——四周留白、圆角、描边与阴影。
+ *
+ * 高度不写公式：`#blog-sidebar` 是 flex 容器，本层 `flex: 1` 填满余量，
+ * 于是卡片高度恒等于「视口高 − 上下两个间隙」。
+ */
+.sidebar-card {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	/* flex 子项默认 `min-height: auto`，不给 0 就不会滚动、而是把卡片撑高 */
+	min-height: 0;
+	margin: 0.75rem;
+	border: 1px solid var(--c-border);
+	border-radius: 1.25rem;
+	background-color: var(--ld-bg-card);
+	box-shadow: var(--box-shadow-1), var(--box-shadow-3);
+	overflow: hidden;
+
+	/*
+	 * 抽屉形态下卡片**就是**抽屉：满幅、无圆角、无自身描边与阴影，
+	 * 让抽屉自己的背景与阴影说了算（否则会叠成两层）。
+	 */
+	@media (max-width: 768px) {
+		margin: 0;
+		border: none;
+		border-radius: 0;
+		background-color: transparent;
+		box-shadow: none;
+	}
+}
+
 #blog-sidebar {
 	display: flex;
 	flex-direction: column;
@@ -430,9 +472,12 @@ const iconNav = appConfig.footer.iconNav
 
 .sidebar-nav {
 	flex-grow: 1;
-	padding: 0 5%;
+	/* 与卡片内站名（BlogHeader 的 1rem 侧边距）对齐 */
+	padding: 0 1rem;
 	font-family: var(--font-basic);
 	font-size: 0.9em;
+	/* 同上：flex 子项不给 min-height:0 就不滚动 */
+	min-height: 0;
 
 	h3 {
 		margin: 2em 0 1em 1em;
@@ -452,20 +497,31 @@ const iconNav = appConfig.footer.iconNav
 	display: flex;
 	align-items: center;
 	gap: 0.5em;
-	padding: 0.5em 1em;
-	border: 1px solid transparent;
-	border-radius: 0.5em;
+	padding: 0.5em 0.75em;
+	border-radius: 0.75rem;
 	font-family: var(--font-basic);
-	transition: all 0.2s;
+	transition: background-color 0.2s, color 0.2s;
 }
 
 .sidebar-nav-item:not(.search-btn):hover,
-.sidebar-nav-item.active,
-.sidebar-nav-item-parent.active,
 .sidebar-nav-item-parent:hover {
-	border-color: var(--c-primary);
 	background-color: var(--c-bg-soft);
 	color: var(--c-text);
+}
+
+/*
+ * 激活项是**实心主色胶囊**：底色与压在它上面的文字色成对定义
+ * （`--c-primary-solid` / `--c-primary-solid-text`）。
+ *
+ * 为什么不能只拿 `--c-primary` 当底色：同一枚 hue 在两个主题下配白字的
+ * 实测比值是浅色档 4.79:1、深色档 2.78:1——深色档得配近黑字才 7.57:1。
+ * 「该配白还是该配黑」取决于底色明度，而两枚的明度关系在两个主题里正好相反，
+ * 所以底色与文字色必须一起定义。比值由 `scripts/check-contrast.mjs` 守着。
+ */
+.sidebar-nav-item.active,
+.sidebar-nav-item-parent.active {
+	background-color: var(--c-primary-solid);
+	color: var(--c-primary-solid-text);
 }
 
 .sidebar-nav-item-parent {
@@ -644,7 +700,15 @@ const iconNav = appConfig.footer.iconNav
 	font-size: 1em;
 }
 
-.sidebar-nav-item-parent.open {
+/*
+ * 展开态：浅底，与 hover 同色。
+ *
+ * `:not(.active)` 是必须的——激活项是实心主色胶囊，而「激活」与「展开」
+ * 是两个独立状态：构建期 `open = collapsible ? active : true` 让两者常常同时成立，
+ * 但访客可以在别的页面手动展开「资料」，那时它该是浅底而不是主色胶囊。
+ * 带上 `:not(.active)` 后两条规则互斥，谁也不用靠源码顺序压过谁。
+ */
+.sidebar-nav-item-parent.open:not(.active) {
 	background-color: var(--c-bg-soft);
 	color: var(--c-text);
 }
@@ -683,22 +747,36 @@ const iconNav = appConfig.footer.iconNav
 	}
 }
 
+/*
+ * 搜索框：一个独立的圆角输入条（放大镜 + 提示词 + 键帽）。
+ *
+ * 原先靠 `.gradient-card` 给它一圈渐变描边、hover 才显形；换成胶囊后
+ * 描边改成常驻的 `--c-border`，于是**焦点提示必须自己补**——
+ * `.gradient-card:focus` 那条渐变描边已经没有了。
+ */
 .search-btn {
-	opacity: 0.5;
 	width: 100%;
-	margin: 1rem 0;
-	outline: 2px solid var(--c-border-strong);
-	outline-offset: -2px;
+	margin: 0 0 0.75rem;
+	padding: 0.5em 0.75em;
+	border: 1px solid var(--c-border);
+	border-radius: 0.75rem;
+	background-color: var(--c-bg-2);
 	/* button 的 UA 样式是 text-align: center，会被内部文字继承 */
 	text-align: start;
 	cursor: text;
 	user-select: none;
+	transition: border-color 0.2s, background-color 0.2s;
 
 	&:hover,
 	&:focus-visible {
-		opacity: 1;
-		outline-color: transparent;
-		background-color: transparent;
+		border-color: var(--c-primary);
+		background-color: var(--c-bg-3);
+	}
+
+	/* 键盘焦点必须看得见 */
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: 2px;
 	}
 }
 

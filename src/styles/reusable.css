@@ -66,26 +66,29 @@
 	position: relative;
 	border-radius: 0.5rem;
 	z-index: 0;
+}
 
-	&::before {
-		content: "";
-		position: absolute;
-		opacity: 0;
-		inset: 0;
-		border: 2px solid transparent;
-		border-radius: inherit;
-		background: linear-gradient(var(--c-bg-a80), var(--c-bg-a80)) padding-box, linear-gradient(45deg, var(--c-accent), var(--c-primary-soft)) border-box;
-		transition: opacity 0.2s;
-		z-index: -1;
-	}
-
-	&:hover, &:focus, &.active {
-		color: var(--c-text-1);
-
-		&::before {
-			opacity: 1;
-		}
-	}
+/*
+ * 悬停/聚焦只提亮文字，**不再画渐变描边**。
+ *
+ * 原先这里有一个 `::before` 伪元素：2px 透明边框配
+ * `linear-gradient(45deg, var(--c-accent), var(--c-primary-soft))` 的双层背景
+ * （`padding-box` / `border-box` 技巧），hover / focus / active 时把 opacity
+ * 推到 1，于是元素周围出现一圈青→蓝的高对比渐变描边。
+ *
+ * 那圈框在全站铺开——友链页 38 张卡片、归档页 35 行、每页一个跳转链接——
+ * 视觉噪声远大于信息量，已整块移除。
+ *
+ * ⛔ **键盘焦点提示不受影响**：焦点环来自 UA 默认的 `outline`，
+ * 本仓库没有任何全局 `outline: none`（唯一一处在 `styles/comment.css`
+ * 的评论区输入框上），所以摘掉这圈装饰描边不会让键盘用户失去焦点位置。
+ * 需要显式焦点环的地方（Tab 的 combobox、设置面板、侧栏搜索框）另有一条规则，
+ * 与本条无关。
+ */
+.gradient-card:hover,
+.gradient-card:focus,
+.gradient-card.active {
+	color: var(--c-text-1);
 }
 
 .scrollbar-hidden.scrollbar-hidden {

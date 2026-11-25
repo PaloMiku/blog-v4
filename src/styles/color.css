@@ -22,6 +22,19 @@
 	--c-bg-a80: hsl(var(--hue-theme) 20% 98% / 80%);
 	--c-primary: hsl(var(--hue-theme) 100% 55%);
 	--c-primary-soft: hsl(var(--hue-theme) 100% 60% / 15%);
+	/*
+	 * 实心激活胶囊的**成对**令牌：底色 + 压在它上面的文字色。
+	 *
+	 * 为什么不能只拿 `--c-primary` 当底色：同一枚 hue 在两个主题下
+	 * 配白字的实测比值是浅色档 4.79:1、深色档 2.78:1（深色档得配近黑字才 7.57:1）。
+	 * 底色与文字色必须一起定义，因为「该配白还是该配黑」取决于底色明度，
+	 * 而两枚的明度关系在两个主题里正好相反。
+	 *
+	 * 实测比值（由 `scripts/check-contrast.mjs` 守着）：
+	 * 浅色 6.60:1、深色 6.76:1。
+	 */
+	--c-primary-solid: hsl(var(--hue-theme) 100% 45%);
+	--c-primary-solid-text: hsl(var(--hue-theme) 0% 100%);
 	--c-accent: hsl(180deg 70% 60%);
 	--ld-bg-blur: var(--c-bg-1);
 	--ld-bg-card: var(--c-bg);
@@ -54,6 +67,9 @@
 	--c-bg-a80: hsl(var(--hue-theme) 10% 10% / 80%);
 	--c-primary: hsl(var(--hue-theme) 100% 70%);
 	--c-primary-soft: hsl(var(--hue-theme) 100% 60% / 20%);
+	/* 成对令牌见浅色档的注释：深色档底色亮，文字色反过来取近黑。 */
+	--c-primary-solid: hsl(var(--hue-theme) 100% 70%);
+	--c-primary-solid-text: hsl(var(--hue-theme) 0% 7%);
 	--ld-bg-blur: var(--c-bg-a80);
 	--ld-bg-card: var(--c-bg-3);
 	--ld-bg-active: var(--c-primary-soft);

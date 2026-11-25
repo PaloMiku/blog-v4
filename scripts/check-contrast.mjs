@@ -168,6 +168,11 @@ const CHECKS = [
 	{ fg: '--c-text-3', need: 4.5, why: '元信息（23 处消费）' },
 	{ fg: '--c-primary', need: 4.5, why: '主色，作为文字/链接使用' },
 	{ fg: '--c-border-strong', need: 3.0, why: '控件边界（26 处消费）' },
+	/*
+	 * 实心激活胶囊：底色与文字色**成对**定义——同一枚 hue 在浅色档配白字、
+	 * 深色档配近黑字，各自对着 `--c-bg` 算都说明不了问题，必须对着彼此算。
+	 */
+	{ fg: '--c-primary-solid-text', bg: '--c-primary-solid', need: 4.5, why: '实心激活胶囊上的文字' },
 ]
 
 const THEMES = [
@@ -185,13 +190,19 @@ for (const theme of THEMES) {
 	}
 
 	console.log(`--- ${theme.name}（底色 --c-bg）---`)
-	for (const { fg, need, why } of CHECKS) {
+	for (const { fg, bg: bgToken, need, why } of CHECKS) {
 		const v = token(theme.src, fg)
 		if (!v) {
 			console.log(`  SKIP  ${fg} 不是 hsl(var(--hue-theme) …) 形态，本脚本算不了`)
 			continue
 		}
-		const r = contrast(v, bg)
+		// 给了 bg 就对着那枚令牌算；没给才用主题底色
+		const on = bgToken ? token(theme.src, bgToken) : bg
+		if (!on) {
+			console.error(`${theme.name} 的 ${bgToken} 解析失败，脚本自身出错`)
+			process.exit(2)
+		}
+		const r = contrast(v, on)
 		const pass = r >= need
 		if (!pass)
 			failures.push(`${theme.name} 的 ${fg}：实测 ${r.toFixed(2)}:1 < 门槛 ${need}:1（${why}）`)
