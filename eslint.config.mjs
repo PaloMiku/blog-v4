@@ -20,9 +20,9 @@ export default antfu({
 		'.zcode',
 		'.playwright-mcp',
 		// 工具/代理产生的一次性工作区，不入库也不受维护：
-		// `.superpowers/sdd/` 里是 Task 6 的几何测量脚本（无头浏览器 dump 解析器），
-		// `.astro-compare/` 是 accept 的构建日志与对比产物。两者都是 gitignored 的中间物，
-		// lint 扫它们只会让 147 个 no-console 错误挡住真正的代码问题。
+		// `.superpowers/` 是代理会话的草稿与测量脚本，`.astro-compare/` 是 accept 的
+		// 构建日志与对比产物（**会被 accept.mjs 重建，不要删目录本身**）。两者都是
+		// gitignored 的中间物，lint 扫它们只会让大量 no-console 挡住真正的代码问题。
 		'.superpowers/',
 		'.astro-compare/',
 	],

@@ -27,8 +27,8 @@
  * 它的结论不可信。谎报失败比不报更糟。
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
-import { freemem, totalmem } from 'node:os'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { freemem, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -458,7 +458,7 @@ if (!await waitHttp(`${LOCAL}/`)) {
 	process.exit(1)
 }
 
-const profile = join(process.env.TEMP || process.env.TMPDIR || '.', `runtime-dom-gate-${process.pid}`)
+const profile = mkdtempSync(join(tmpdir(), 'runtime-dom-gate-'))
 const chrome = spawn(CHROME, [
 	'--headless=new',
 	`--remote-debugging-port=${DEBUG_PORT}`,
@@ -700,10 +700,25 @@ console.log(`\n[文章页] E1 aria-hidden：桌面 1280 ${e1Desktop === true ? '
 
 killTree(chrome)
 killTree(preview)
+// Chrome 的写回是异步的：kill 之后立刻 rmSync 会被它重新写出几个文件，
+// 于是 profile 目录留下一副「删过了」的空壳。先让它退干净再删。
+await sleep(600)
 try {
-	rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+	rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
 }
-catch { /* 临时目录残留无害 */ }
+catch (err) {
+	// 静默 catch 会让临时 profile 每跑一次漏几十 MB。路径必须说出来，
+	// 否则下一个人只会发现磁盘在缩水却不知道是谁干的。
+	console.log(`  WARN  临时 profile 删不掉（每次约 30-120 MB，会一直累积）: ${profile}`)
+	console.log(`        ${err.code || err.message}  —— 确认没有 chrome 占用后手动删除`)
+}
+if (existsSync(profile)) {
+	console.log(`  WARN  临时 profile 残留（Chrome 延迟写回）: ${profile}`)
+	try {
+		rmSync(profile, { recursive: true, force: true })
+	}
+	catch { /* 第二次仍失败就留着，上面已点名 */ }
+}
 
 console.log('')
 if (failures.length) {
