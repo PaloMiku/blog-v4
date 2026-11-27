@@ -498,30 +498,49 @@ const iconNav = appConfig.footer.iconNav
 	align-items: center;
 	gap: 0.5em;
 	padding: 0.5em 0.75em;
+	/*
+	 * 描边**常态就要在**（透明），只有选中时上色。否则选中态多出 1px 边框，
+	 * 切页时整列导航的高度会跳一下——用背景色代替边框做不到这一点。
+	 */
+	border: 1px solid transparent;
 	border-radius: 0.75rem;
 	font-family: var(--font-basic);
-	transition: background-color 0.2s, color 0.2s;
+	transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
-.sidebar-nav-item:not(.search-btn):hover,
-.sidebar-nav-item-parent:hover {
+/*
+ * ⚠️ 暂停用态必须排除 `.active`：本选择器特异性 0-3-0，**高于**下面
+ * `.sidebar-nav-item.active` 的 0-2-0。不排除的话，鼠标一放到选中项上，
+ * 它就退回 `--c-bg-soft` + `--c-text`——选中态在悬停时自己消失。
+ */
+.sidebar-nav-item:not(.search-btn, .active):hover,
+.sidebar-nav-item-parent:not(.active):hover {
 	background-color: var(--c-bg-soft);
 	color: var(--c-text);
 }
 
 /*
- * 激活项是**实心主色胶囊**：底色与压在它上面的文字色成对定义
- * （`--c-primary-solid` / `--c-primary-solid-text`）。
+ * 选中页是**同色浅底 + 极细同色描边 + 深色文字**，不是实心高饱和色块。
  *
- * 为什么不能只拿 `--c-primary` 当底色：同一枚 hue 在两个主题下配白字的
- * 实测比值是浅色档 4.79:1、深色档 2.78:1——深色档得配近黑字才 7.57:1。
- * 「该配白还是该配黑」取决于底色明度，而两枚的明度关系在两个主题里正好相反，
- * 所以底色与文字色必须一起定义。比值由 `scripts/check-contrast.mjs` 守着。
+ * 曾经用实心主色胶囊（白字贴 100% 主色），对比度够（6.60:1）但视觉上是
+ * 一屏唯一的饱和色块，把视线从正文全拽过去。改成 tint 之后，选中态靠
+ * 「比周围亮一档 + 一圈同色细边」表达层级，不再靠饱和度喊叫。
+ *
+ * 底色 / 悬停档 / 描边 / 文字色必须**成组**定义（`--c-primary-tint*`），
+ * 因为两套主题的明度关系正好相反：浅色档底亮字深，深色档底暗字浅。
+ * 四个比值由 `scripts/check-contrast.mjs` 守着。
  */
 .sidebar-nav-item.active,
 .sidebar-nav-item-parent.active {
-	background-color: var(--c-primary-solid);
-	color: var(--c-primary-solid-text);
+	border: 1px solid var(--c-primary-tint-border);
+	background-color: var(--c-primary-tint);
+	color: var(--c-primary-tint-text);
+	font-weight: 500;
+
+	&:hover {
+		/* 悬停只换底，字色沿用上面的选中态；换底那一档的对比度由门禁守着。 */
+		background-color: var(--c-primary-tint-hover);
+	}
 }
 
 .sidebar-nav-item-parent {

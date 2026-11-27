@@ -23,18 +23,24 @@
 	--c-primary: hsl(var(--hue-theme) 100% 55%);
 	--c-primary-soft: hsl(var(--hue-theme) 100% 60% / 15%);
 	/*
-	 * 实心激活胶囊的**成对**令牌：底色 + 压在它上面的文字色。
+	 * 选中态（当前页导航项）的**四件套**：浅底 + 极细同色描边 + 深色文字 + 悬停档。
 	 *
-	 * 为什么不能只拿 `--c-primary` 当底色：同一枚 hue 在两个主题下
-	 * 配白字的实测比值是浅色档 4.79:1、深色档 2.78:1（深色档得配近黑字才 7.57:1）。
-	 * 底色与文字色必须一起定义，因为「该配白还是该配黑」取决于底色明度，
-	 * 而两枚的明度关系在两个主题里正好相反。
+	 * 曾经是实心主色胶囊（`--c-primary-solid` 100% 45% + 白字），实测 6.60:1
+	 * 对比度是够的，但屏幕上是一块**高饱和色块**：一屏里唯一饱和的东西，
+	 * 视线全被它拽走，读正文时反而刺眼。改成同色相的浅底之后，
+	 * 选中态靠「比周围亮一档 + 一圈同色细边」表达，不靠饱和度喊叫。
 	 *
-	 * 实测比值（由 `scripts/check-contrast.mjs` 守着）：
-	 * 浅色 6.60:1、深色 6.76:1。
+	 * 四个值都在同一枚 hue 上，饱和度不必拉满：浅色档 100% 的 94% 几乎已是白，
+	 * 再高就分不出底了；深色档 45% 低于卡片底（18% 灰）的色度感知阈值。
+	 *
+	 * 实测（`scripts/check-contrast.mjs` 全守着）：
+	 *   浅色 底/卡 1.20、边/底 1.43、字/底 7.40、字/悬停 6.50
+	 *   深色 底/卡 1.21、边/底 1.49、字/底 7.57、字/悬停 6.16
 	 */
-	--c-primary-solid: hsl(var(--hue-theme) 100% 45%);
-	--c-primary-solid-text: hsl(var(--hue-theme) 0% 100%);
+	--c-primary-tint: hsl(var(--hue-theme) 100% 94%);
+	--c-primary-tint-hover: hsl(var(--hue-theme) 100% 90%);
+	--c-primary-tint-border: hsl(var(--hue-theme) 70% 82%);
+	--c-primary-tint-text: hsl(var(--hue-theme) 100% 36%);
 	--c-accent: hsl(180deg 70% 60%);
 	--ld-bg-blur: var(--c-bg-1);
 	--ld-bg-card: var(--c-bg);
@@ -77,9 +83,15 @@
 	--c-bg-a80: hsl(var(--hue-theme) 10% 10% / 80%);
 	--c-primary: hsl(var(--hue-theme) 100% 70%);
 	--c-primary-soft: hsl(var(--hue-theme) 100% 60% / 20%);
-	/* 成对令牌见浅色档的注释：深色档底色亮，文字色反过来取近黑。 */
-	--c-primary-solid: hsl(var(--hue-theme) 100% 70%);
-	--c-primary-solid-text: hsl(var(--hue-theme) 0% 7%);
+	/*
+	 * 选中态四件套见浅色档同名注释。深色档反过来：底色比卡片底亮一档（21%），
+	 * 文字取同色相的高明度而不是纯白——纯白压在彩色底上会「泛白爆掉」，
+	 * 而低饱和的浅蓝既保住色相又留足了对比。
+	 */
+	--c-primary-tint: hsl(var(--hue-theme) 45% 26%);
+	--c-primary-tint-hover: hsl(var(--hue-theme) 45% 30%);
+	--c-primary-tint-border: hsl(var(--hue-theme) 50% 38%);
+	--c-primary-tint-text: hsl(var(--hue-theme) 80% 86%);
 	--ld-bg-blur: var(--c-bg-a80);
 	--ld-bg-card: var(--c-bg-3);
 	--ld-bg-active: var(--c-primary-soft);
