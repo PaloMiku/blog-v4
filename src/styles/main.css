@@ -9,6 +9,13 @@
 	--box-shadow-1: 0 0.1em 0.2em var(--ld-shadow);
 	--box-shadow-2: 0 0.2em 0.5em var(--ld-shadow);
 	--box-shadow-3: 0 0.5em 1em var(--ld-shadow);
+	/*
+	 * 悬浮卡片的两档。侧栏、aside widget 与正文 `.card` 共用同一条规则——
+	 * 这个「近处一层紧影 + 远处一层柔影」的双层结构才是「浮起来」的观感来源，
+	 * 单层 `--box-shadow-1` 只够做「贴了一片纸」。
+	 */
+	--box-shadow-card: var(--box-shadow-1), var(--box-shadow-3);
+	--box-shadow-card-raised: 0 0.2em 0.4em var(--ld-shadow), 0 0.8em 1.6em var(--ld-shadow);
 
 	overflow-wrap: break-word;
 	background-color: var(--c-bg-1);
@@ -168,7 +175,7 @@ img {
 .tippy-box {
 	padding: 0.3em 0.6em;
 	border-radius: 0.5em;
-	box-shadow: var(--box-shadow-3);
+	box-shadow: var(--box-shadow-card-raised);
 	background-color: var(--ld-bg-card);
 	font-size: 0.8rem;
 	line-height: 1.4;

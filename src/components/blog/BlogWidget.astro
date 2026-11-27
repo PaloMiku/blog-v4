@@ -219,8 +219,22 @@ const hasAction = Astro.slots.has('action')
 
 	&.widget-card {
 		padding: 0.5rem 0.8rem;
+		border: 1px solid var(--ld-border-card);
 		border-radius: 0.8rem;
+		box-shadow: var(--box-shadow-card);
 		background-color: var(--ld-bg-card);
+
+		/*
+		 * aside 在 ≤1080px 退化成整块抽屉面板，由 BlogAside 在外层画描边与阴影。
+		 * 内层若再画一遍就成了「卡片里嵌一张卡」——两层边框相距不到 1rem。
+		 */
+		@media (max-width: 1080px) {
+			:global(#blog-aside) & {
+				border: none;
+				box-shadow: none;
+				background-color: transparent;
+			}
+		}
 
 		/* 默认 slot 内容里的 <p> 由调用方渲染 */
 		:global(p) {

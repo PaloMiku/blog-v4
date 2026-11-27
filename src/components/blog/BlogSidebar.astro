@@ -420,10 +420,10 @@ const iconNav = appConfig.footer.iconNav
 	/* flex 子项默认 `min-height: auto`，不给 0 就不会滚动、而是把卡片撑高 */
 	min-height: 0;
 	margin: 0.75rem;
-	border: 1px solid var(--c-border);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 1.25rem;
 	background-color: var(--ld-bg-card);
-	box-shadow: var(--box-shadow-1), var(--box-shadow-3);
+	box-shadow: var(--box-shadow-card);
 	overflow: hidden;
 
 	/*
@@ -464,7 +464,7 @@ const iconNav = appConfig.footer.iconNav
 
 		&.show {
 			visibility: visible;
-			box-shadow: var(--box-shadow-1), var(--box-shadow-3);
+			box-shadow: var(--box-shadow-card);
 			transform: none;
 		}
 	}

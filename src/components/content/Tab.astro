@@ -314,7 +314,7 @@ const panelHtml = tabs.map((_, i) => Astro.slots.render(`tab${i + 1}`))
 	padding: 0.4em 0.7em;
 	border: 1px solid var(--c-border-strong);
 	border-radius: 0.5em;
-	box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+	box-shadow: var(--box-shadow-1);
 	background-color: var(--ld-bg-card);
 	font-size: 0.85em;
 	font-weight: 500;
@@ -328,7 +328,7 @@ const panelHtml = tabs.map((_, i) => Astro.slots.render(`tab${i + 1}`))
 
 	&:hover {
 		border-color: var(--c-primary);
-		box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+		box-shadow: var(--box-shadow-card);
 		background-color: var(--c-bg-soft);
 	}
 
@@ -376,7 +376,7 @@ const panelHtml = tabs.map((_, i) => Astro.slots.render(`tab${i + 1}`))
 	max-width: 100%;
 	border: 1px solid var(--c-border-strong);
 	border-radius: 0.6em;
-	box-shadow: 0 8px 20px rgb(0 0 0 / 12%);
+	box-shadow: var(--box-shadow-card-raised);
 	background-color: var(--ld-bg-card);
 	z-index: 10;
 }

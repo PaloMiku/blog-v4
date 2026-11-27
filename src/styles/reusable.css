@@ -2,13 +2,14 @@
 .card {
 	contain: paint;
 	display: block;
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
-	box-shadow: var(--box-shadow-1);
+	box-shadow: var(--box-shadow-card);
 	background-color: var(--ld-bg-card);
 	transition: all 0.2s;
 
 	&.upraise:hover {
-		box-shadow: var(--box-shadow-3);
+		box-shadow: var(--box-shadow-card-raised);
 		transform: translateY(-2px);
 	}
 
@@ -35,16 +36,16 @@
 /*
  * 卡片形态修饰类。
  *
- * `.card` 定的是**默认档**（--box-shadow-1 / --ld-bg-card）。全站还有三类
- * 反复出现的变体，此前每个组件各写一遍自己的 border / radius / padding /
- * shadow，于是同屏出现两种浮起高度、三种底色——其中 `--c-bg-2`(95%) 与
+ * `.card` 定的是**默认档**（--box-shadow-card / --ld-bg-card / --ld-border-card）。
+ * 全站还有三类反复出现的变体，此前每个组件各写一遍自己的 border / radius /
+ * padding / shadow，于是同屏出现两种浮起高度、三种底色——其中 `--c-bg-2`(95%) 与
  * `--c-bg-1`(98%) 灰阶只差 3%，肉眼几乎不可分，却是两个不同 token，
  * 后果是改主题时有一半卡片不跟随。
  *
  * 这里只收**三个高频变体**，并保持可组合：
- *   - `--flat`    无阴影，靠背景分层（BlogWidget 这类容器）
+ *   - `--flat`    无阴影，靠背景与描边分层（BlogWidget 这类容器）
  *   - `--tint`    换底色而非换阴影
- *   - `--raised`  起始就用 --box-shadow-2（成组的卡片本身比单卡「浮」得高）
+ *   - `--raised`  起始就用抬升档的两层影（成组的卡片本身比单卡「浮」得高）
  *
  * 刻意**不**收 `--outline`（真实 border 的卡片）：全站只有 SeriesGroup 与
  * ProjectGroup 两处用，它们的 border 是各自卡片语义的一部分而不是通用形态，
@@ -59,7 +60,7 @@
 }
 
 .card--raised {
-	box-shadow: var(--box-shadow-2);
+	box-shadow: var(--box-shadow-card-raised);
 }
 
 .gradient-card {

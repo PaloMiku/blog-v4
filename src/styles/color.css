@@ -39,6 +39,16 @@
 	--ld-bg-blur: var(--c-bg-1);
 	--ld-bg-card: var(--c-bg);
 	--ld-bg-active: var(--c-bg);
+	/*
+	 * 卡片面的边界。**不能复用 `--c-border`**：那个兼任装饰底色
+	 * （图片 fallback、分隔线、分页 hover），而卡片边界的对比要求与它相反。
+	 *
+	 * 实测（`scripts/check-contrast.mjs` 守着卡片底 vs 卡片边界）：
+	 * 浅色 88% 对白卡 1.33:1、深色 28% 对 18% 卡片底 1.45:1。
+	 * 深色档原先直接拿 `--c-border`(20%) 压在 18% 卡片底上只有 **1.07:1**，
+	 * 等于没有边框，卡片全靠阴影「贴」在页面上——那才是夜间观感发糊的主因。
+	 */
+	--ld-border-card: hsl(var(--hue-theme) 10% 88%);
 	--ld-shadow: var(--c-bg-soft);
 	--c-success: #5A5;
 	--c-success-soft: #3F32;
@@ -73,7 +83,15 @@
 	--ld-bg-blur: var(--c-bg-a80);
 	--ld-bg-card: var(--c-bg-3);
 	--ld-bg-active: var(--c-primary-soft);
-	--ld-shadow: var(--c-bg-a50);
+	/* 深色档卡片底是 18%，边界取 28% —— 1.45:1，见浅色档同名校验注释。 */
+	--ld-border-card: hsl(var(--hue-theme) 10% 28%);
+	/*
+	 * 深色档的阴影**必须比浅色档淡得多**。`--c-bg-a50`（10% 黑 / 50%）压在
+	 * 已近黑的 `--c-bg-1`(10%) 上只会糊成一团黑、把双层阴影叠成一块脏斑；
+	 * 浅色档 50% 的黑是「投影」，深色档同等不透明度只能算「污渍」。
+	 * 32% 让边缘仍能看出层次，同时不再压过卡片自己的边界。
+	 */
+	--ld-shadow: hsl(var(--hue-theme) 10% 4% / 32%);
 
 	color-scheme: dark;
 }

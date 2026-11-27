@@ -26,6 +26,14 @@
  *   - 文字类令牌（text / primary 作为文字色）≥ 4.5:1（WCAG AA 正文）
  *   - 边界类令牌（border-strong）≥ 3:1（WCAG 1.4.11 非文本对比度）
  *
+ * 另有两组**成对**判据（`bg` 字段显式指定对手，不跟 `--c-bg` 比）：
+ *   - `--ld-border-card` vs `--ld-bg-card` ≥ 1.3:1
+ *   - `--c-text-3` vs `--ld-bg-card` ≥ 4.5:1
+ * 卡片是全站最常见的文字载体，而卡片底（`--c-bg-3` 18%）与页面底
+ * （`--c-bg-1` 10%）都是深色，对着页面底色算达标**不代表**对着卡片底也达标。
+ * 深色档实测过 20% 边界压在 18% 卡片底上只有 1.07:1——
+ * 边框在数学上存在、在屏幕上不存在，所有几何门禁都看不见。
+ *
  * 只覆盖**已在本仓库实测过、且被大量消费**的核心令牌，不做全站扫描：
  * 全量扫描要解析所有继承与叠色，判据会复杂到没法证伪。
  *
@@ -39,6 +47,11 @@
  *
  * 把 `color.css` 里的 `--c-text-3` 调回 70%，本脚本应变红并报出实测比值；
  * 还原后应变绿。**没被看过变红的门禁等于没有门禁。**
+ *
+ * 卡片那一对同理：把深色档的 `--ld-border-card` 从 `28%` 改回 `20%`，
+ * 应对 `--ld-border-card` 报 `1.07:1 < 门槛 1.3:1`；还原后回绿。
+ * 这条自证必须做——它正是本次引入它的理由，而 1.07:1 是**真实踩过的值**，
+ * 不是构造出来的。
  *
  * 用法：node scripts/check-contrast.mjs
  * 退出码：0 = 通过；1 = 有令牌不达标；2 = 脚本自身出错
@@ -121,6 +134,27 @@ function token(blockSrc, name) {
 	return [HUE, Number(m[1]), Number(m[2])]
 }
 
+/**
+ * 取令牌，必要时顺着 `var(--x)` 往下跟一跳。
+ *
+ * `--ld-bg-card` 这类语义层令牌是 `var(--c-bg-3)` 而不是字面 hsl，
+ * 直接丢给 `token()` 会得到 null 并被判成「算不了」——判据静默失效。
+ * 只跟有限跳数：语义层就一跳，出现环说明令牌表本身坏了。
+ */
+function resolve(theme, name) {
+	let cur = name
+	for (let i = 0; i < 4; i++) {
+		const v = token(theme.src, cur)
+		if (v)
+			return v
+		const m = theme.src.match(new RegExp(`(?:^|[\\s;])${cur}:\\s*var\\((--[\\w-]+)\\)`))
+		if (!m)
+			return null
+		cur = m[1]
+	}
+	return null
+}
+
 function hslToRgb([h, s, l]) {
 	s /= 100
 	l /= 100
@@ -173,6 +207,17 @@ const CHECKS = [
 	 * 深色档配近黑字，各自对着 `--c-bg` 算都说明不了问题，必须对着彼此算。
 	 */
 	{ fg: '--c-primary-solid-text', bg: '--c-primary-solid', need: 4.5, why: '实心激活胶囊上的文字' },
+	/*
+	 * 卡片面与卡片边界。这一对**只对着彼此**算，与页面底色无关：
+	 * 卡片浮起靠的是「自己的边界能从自己的底色里分离出来」。
+	 * 深色档实测过 20% 边界压在 18% 卡片底上（1.07:1）——
+	 * 边框在数学上存在、在屏幕上不存在，而所有几何门禁都看不见。
+	 * 门槛取 1.3 而非 3:1：`--ld-border-card` 是卡片形状的**装饰性**分隔，
+	 * WCAG 1.4.11 管的是「识别控件所必需」的边界，卡片内容本身可读，
+	 * 卡不卡 3:1 都有争议；1.3 是「肉眼可分辨」的下限，也是这次修的起点。
+	 */
+	{ fg: '--ld-border-card', bg: '--ld-bg-card', need: 1.3, why: '卡片边界 vs 卡片底' },
+	{ fg: '--c-text-3', bg: '--ld-bg-card', need: 4.5, why: '元信息压在卡片底上' },
 ]
 
 const THEMES = [
@@ -191,13 +236,13 @@ for (const theme of THEMES) {
 
 	console.log(`--- ${theme.name}（底色 --c-bg）---`)
 	for (const { fg, bg: bgToken, need, why } of CHECKS) {
-		const v = token(theme.src, fg)
+		const v = resolve(theme, fg)
 		if (!v) {
 			console.log(`  SKIP  ${fg} 不是 hsl(var(--hue-theme) …) 形态，本脚本算不了`)
 			continue
 		}
 		// 给了 bg 就对着那枚令牌算；没给才用主题底色
-		const on = bgToken ? token(theme.src, bgToken) : bg
+		const on = bgToken ? resolve(theme, bgToken) : bg
 		if (!on) {
 			console.error(`${theme.name} 的 ${bgToken} 解析失败，脚本自身出错`)
 			process.exit(2)

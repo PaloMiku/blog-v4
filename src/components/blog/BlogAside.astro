@@ -189,11 +189,19 @@ const filled = Boolean(hasAside) || metaNames.length > 0
 			padding-bottom: 6rem;
 		}
 
-		/* widget 由 BlogWidget 渲染（带它自己的 scope），必须 :global() */
+		/*
+		 * widget 由 BlogWidget 渲染（带它自己的 scope），必须 :global()。
+		 *
+		 * 抽屉态把整块 aside 做成一张磨砂卡，内部的 `.widget-card` 会被
+		 * BlogWidget 自己再画一层卡片 —— 两层描边 + 两层阴影套在一起，
+		 * 视觉上是「卡片里还嵌着一张卡」。这里只留外层面板，
+		 * 内层由 BlogWidget 的 `@media (max-width: 1080px)` 抹平。
+		 */
 		> :global(.blog-widget) {
 			padding: 0.5rem;
+			border: 1px solid var(--ld-border-card);
 			border-radius: 1rem;
-			box-shadow: var(--box-shadow-1), var(--box-shadow-2);
+			box-shadow: var(--box-shadow-card);
 			background-color: var(--ld-bg-blur);
 			backdrop-filter: blur(0.5rem);
 		}

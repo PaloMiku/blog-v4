@@ -125,7 +125,7 @@ function escapeAttr(s: string) {
 const tocHtml = links.length ? renderToc(links) : ''
 ---
 
-<BlogWidget title="文章目录" shrink class={className} style={{ minHeight: `clamp(4rem, ${headingCount}rem, 20rem)` }}>
+<BlogWidget card title="文章目录" shrink class={className} style={{ minHeight: `clamp(4rem, ${headingCount}rem, 20rem)` }}>
 	<Fragment slot="action">
 		<!-- use <a> for anchor -->
 		{/*
