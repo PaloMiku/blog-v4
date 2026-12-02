@@ -143,6 +143,15 @@ const panelHtml = tabs.map((_, i) => Astro.slots.render(`tab${i + 1}`))
 
 		const panels = [...root.querySelectorAll('[data-tab-panel]')]
 
+		// 面板 HTML 由 Astro.slots.render() 生成，不经过 rehypeProseChrome 的
+		// img 分支；这里补上 loading/decoding，避免隐藏面板里的图片抢首屏带宽。
+		for (const img of root.querySelectorAll('.tab-panel img')) {
+			if (!img.hasAttribute('loading'))
+				img.setAttribute('loading', 'lazy')
+			if (!img.hasAttribute('decoding'))
+				img.setAttribute('decoding', 'async')
+		}
+
 		function select(index) {
 			for (const btn of root.querySelectorAll('[data-tab-select]')) {
 				const on = Number(btn.dataset.tabSelect) === index

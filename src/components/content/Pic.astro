@@ -54,14 +54,25 @@ const {
  */
 const imgSrc = getImgUrl(src, mirror)
 
+/** 允许纯数字与 `100` 这类字符串，统一补 px；百分比等其它单位原样保留 */
+function ensurePx(val?: number | string) {
+	return val !== '' && Number.isFinite(Number(val)) ? `${val}px` : val
+}
+
 /*
  * Nuxt 侧是 `:style="{ cursor: zoom && 'zoom-in' }"`（与 `@click="zoom && open()"` 同一个开关）。
  * 这里合进已有的 filter 内联样式；zoom 默认 true，与 Nuxt 的 withDefaults 一致，
  * 故「配了图、没显式关掉」的文章配图都带这个光标。
+ *
+ * 同时传宽高时约束 `max-width: min(100%, 宽)` 与 `max-height: 高`：
+ * 文章全局规则是 `height: auto; max-width: 100%`，只靠 HTML 属性会在窄屏把
+ * 高度放开；这里给尺寸上限，既不放大原图，也保留等比缩放。
  */
 const imgStyle = Object.assign(
 	filter ? { filter } : {},
 	zoom ? { cursor: 'zoom-in' } : {},
+	width && height ? { maxWidth: `min(100%, ${ensurePx(width)})` } : {},
+	height ? { maxHeight: ensurePx(height) } : {},
 )
 ---
 

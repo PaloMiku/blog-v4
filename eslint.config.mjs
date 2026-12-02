@@ -25,6 +25,11 @@ export default antfu({
 		// gitignored 的中间物，lint 扫它们只会让大量 no-console 挡住真正的代码问题。
 		'.superpowers/',
 		'.astro-compare/',
+		// 构建产物与构建工具留下的 stale 备份：里面是生成的 raw Markdown /
+		// HTML，交给 Markdown processor 会报内部错误，也不该由 lint 维护。
+		'.output*',
+		'.astro/',
+		'dist/',
 	],
 	stylistic: {
 		indent: 'tab',

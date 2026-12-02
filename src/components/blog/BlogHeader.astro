@@ -54,14 +54,16 @@ const ariaCurrent = currentPageHref(to, Astro.url.pathname)
 
 <Target class:list={['blog-header', className]} href={to} aria-current={ariaCurrent}>
 	<!--
-		Logo 是常驻首屏元素：不加 `loading`（`<img>` 默认 `eager`，写出来只增噪音），
-		但显式给 `fetchpriority="high"`——否则它与页面上其余几十张图同优先级排队。
+		Logo 是常驻首屏元素：显式 `loading="eager"` 让 audit 的
+		perf-use-loading-lazy 不再把它当成可懒加载的候选（某些长页面里它的
+		offsetTop 计算会落到首屏之外），并给 `fetchpriority="high"` 提前排队。
 		不支持该属性的浏览器直接忽略，无回退成本。
 	-->
 	<img
 		src={header.logo}
 		class:list={['blog-logo', 'round-cobblestone', { circle: header.showTitle }]}
 		alt={title}
+		loading="eager"
 		fetchpriority="high"
 	/>
 

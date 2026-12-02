@@ -39,6 +39,8 @@ interface Props {
 
 	/** 用更新日期作为主日期 */
 	useUpdated?: boolean
+	/** 首屏卡片：封面图 eager + 高优先级；列表下方的卡片保持 lazy */
+	eager?: boolean
 
 	/* 以下为原组件靠 fallthrough 接收 */
 	class?: string
@@ -58,6 +60,7 @@ const {
 	path,
 	readingTime,
 	useUpdated = false,
+	eager = false,
 	class: className,
 	style: styleProp,
 	delay,
@@ -92,7 +95,15 @@ const style = { '--delay': delay === undefined ? undefined : `${delay.toFixed(2)
 	data-list-key={listKey}
 	data-transition-enter
 >
-	{image && <img class="article-cover" src={image} alt={title} loading="lazy" />}
+	{image && (
+		<img
+			class="article-cover"
+			src={image}
+			alt={title}
+			loading={eager ? 'eager' : 'lazy'}
+			fetchpriority={eager ? 'high' : undefined}
+		/>
+	)}
 	<article>
 		<h2 class="article-title text-creative">
 			{title}

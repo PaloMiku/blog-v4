@@ -151,6 +151,17 @@ pnpm build   # 产物在 dist/（SSG）
 pnpm preview # 本地预览产物
 ```
 
+### 检测友链状态
+
+```sh
+pnpm check:feed # 交互搜索友链（默认探测标题/生成器与订阅源）
+pnpm check:feed example.com # 直接检测域名或完整 URL，支持 --fast / --json
+pnpm check:feed/all # 批量检测全部友链并输出汇总，支持 --concurrency 20 / --inspect / --with-feed / --with-assets / --json / --strict
+```
+
+检测可访问性、跳转、证书有效期、CNAME 与框架/托管推断，批量报告保存到 `logs`。
+托管商与架构信息由响应头和页面特征推断，仅供参考。
+
 ### 部署指南
 
 本仓库的部署：GitHub Actions（`.github/workflows/build.yml`，push main 触发）跑

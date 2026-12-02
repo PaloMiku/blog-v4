@@ -370,6 +370,15 @@
 	.domain-icon {
 		margin-inline-end: 0.1em;
 	}
+
+	&:has(img) {
+		display: inline-block;
+		vertical-align: middle;
+
+		img {
+			margin: 0;
+		}
+	}
 }
 
 /* v-tip 浮层：对应 ProseA.vue:10-13。文案（data-tip）由 plugins/prose.ts 在

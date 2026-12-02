@@ -45,7 +45,7 @@ const focusKey = `link-banner:${link}`
 	rel={relValue}
 	data-list-key={focusKey}
 >
-	{banner && <img class="link-banner-bg" src={banner} alt="" />}
+	{banner && <img class="link-banner-bg" src={banner} alt="" loading="lazy" decoding="async" />}
 	<div class="link-banner-header" />
 	<div class="link-banner-info">
 		<div class="link-banner-title">

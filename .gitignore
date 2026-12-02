@@ -1,6 +1,6 @@
 # Build outputs
 dist
-.output
+.output*
 .astro
 .pnpm-store
 

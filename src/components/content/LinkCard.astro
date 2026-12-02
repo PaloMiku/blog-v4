@@ -47,7 +47,7 @@ const relValue = target === '_blank' ? 'noopener noreferrer' : undefined
 		</div>
 	</div>
 	<slot name="icon">
-		{icon && <img class="link-card-icon" src={icon} alt="" />}
+		{icon && <img class="link-card-icon" src={icon} alt="" loading="lazy" decoding="async" />}
 	</slot>
 </a>
 

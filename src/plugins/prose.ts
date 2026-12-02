@@ -386,7 +386,7 @@ export const CODEBLOCK = appConfig.component.codeblock
 
 /** meta 未指定时，语言属于「天然需要缩进」的那批。 */
 function resolveIndent(lang: string) {
-	if (['md', 'mdc', 'json', 'jsonc', 'yaml', 'yml'].includes(lang))
+	if (['md', 'mdc', 'json', 'jsonc', 'toml', 'yaml', 'yml'].includes(lang))
 		return String(CODEBLOCK.indent)
 	return String(CODEBLOCK.tabSize)
 }
@@ -788,6 +788,14 @@ export function rehypeProseChrome() {
 					return buildInlineCode(node)
 				case 'a':
 					return buildLink(node)
+				case 'img':
+					// 正文图片默认在首屏之外；显式 lazy 让浏览器按视口加载。
+					// 已手写 loading 的图片不覆盖（作者可能刻意 eager）。
+					if (getAttr(node, 'loading') === undefined)
+						setAttr(node, 'loading', 'lazy')
+					if (getAttr(node, 'decoding') === undefined)
+						setAttr(node, 'decoding', 'async')
+					return undefined
 				case 'p':
 					addClass(node, 'prose-paragraph')
 					// 引用按钮依赖评论组件（#twikoo）运行时才出现，

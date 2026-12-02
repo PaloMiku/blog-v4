@@ -72,13 +72,13 @@ const collapsible = excerpt.length > 80
 		{/*
 			正文拆成两个 span：脚本要分别重写「已输出文本」和「光标」，
 			对应 Nuxt 版的 `{{ excerpt }}{{ caret }}` 两个插值。
-			SSR 阶段 caret 为空，aria-expanded 与 Nuxt 侧初值一致（isFolded 初值 true）。
+			`aria-expanded` 只属于控制它的按钮；放在 role="region" 上会被
+			Astro audit 的 a11y-role-supports-aria-props 判为不支持的 ARIA 属性。
 		*/}
 		<div
 			id="excerpt-content"
 			class="ai-excerpt-content"
 			role="region"
-			aria-expanded="false"
 			data-excerpt-content
 		>
 			<span data-excerpt-text>{excerpt}</span><span data-excerpt-caret />

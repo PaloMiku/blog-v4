@@ -1,7 +1,7 @@
 {
   "name": "clarity",
   "type": "module",
-  "version": "3.8.0",
+  "version": "3.8.1",
   "private": true,
   "packageManager": "pnpm@12.5.1",
   "license": "(MIT OR CC-BY-NC-SA-4.0)",
@@ -16,15 +16,18 @@
     "build": "astro build",
     "preview": "astro preview",
     "sync": "astro sync",
-    "test": "node --test --experimental-transform-types --import ./tests/harness.mjs \"tests/*.test.mjs\"",
+    "test": "node --test --import ./tests/harness.mjs \"tests/*.test.mjs\" \"tests/*.test.ts\"",
     "typecheck": "astro sync && tsc -p tsconfig.check.json",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
+    "check:fast": "pnpm typecheck && pnpm lint && pnpm test",
     "accept": "node scripts/accept.mjs",
     "accept:maintenance": "node scripts/accept.mjs --profile maintenance",
     "interaction-check": "node scripts/interaction-check.mjs",
-    "new": "node scripts/new-blog.ts",
-    "summary": "node --env-file-if-exists=.env --experimental-transform-types scripts/summary.ts"
+    "new": "node --import ./scripts/lib/ts-resolve.mjs scripts/new-blog.ts",
+    "check:feed": "node --import ./scripts/lib/ts-resolve.mjs scripts/check-feed.ts",
+    "check:feed/all": "node --import ./scripts/lib/ts-resolve.mjs scripts/check-all-feeds.ts",
+    "summary": "node --env-file-if-exists=.env --import ./scripts/lib/ts-resolve.mjs scripts/summary.ts"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "catalog:content",

@@ -123,7 +123,7 @@ const projectKey = (card: ProjectItem) => `project:${card.title}`
 					<span class="project-icon"><Icon name={card.resolved.value} /></span>
 				)}
 				{card.resolved?.type === 'img' && (
-					<img class="project-icon-img" src={card.resolved.value} alt={card.title} />
+					<img class="project-icon-img" src={card.resolved.value} alt={card.title} loading="lazy" decoding="async" />
 				)}
 				<div class="project-info">
 					<div class="project-title">
@@ -147,7 +147,7 @@ const projectKey = (card: ProjectItem) => `project:${card.title}`
 					<span class="project-icon"><Icon name={card.resolved.value} /></span>
 				)}
 				{card.resolved?.type === 'img' && (
-					<img class="project-icon-img" src={card.resolved.value} alt={card.title} />
+					<img class="project-icon-img" src={card.resolved.value} alt={card.title} loading="lazy" decoding="async" />
 				)}
 				<div class="project-info">
 					<div class="project-title">
@@ -188,7 +188,7 @@ const projectKey = (card: ProjectItem) => `project:${card.title}`
 								<span class="project-icon"><Icon name={card.resolved.value} /></span>
 							)}
 							{card.resolved?.type === 'img' && (
-								<img class="project-icon-img" src={card.resolved.value} alt={card.title} />
+								<img class="project-icon-img" src={card.resolved.value} alt={card.title} loading="lazy" decoding="async" />
 							)}
 							<div class="project-info">
 								<div class="project-title">
@@ -213,7 +213,7 @@ const projectKey = (card: ProjectItem) => `project:${card.title}`
 								<span class="project-icon"><Icon name={card.resolved.value} /></span>
 							)}
 							{card.resolved?.type === 'img' && (
-								<img class="project-icon-img" src={card.resolved.value} alt={card.title} />
+								<img class="project-icon-img" src={card.resolved.value} alt={card.title} loading="lazy" decoding="async" />
 							)}
 							<div class="project-info">
 								<div class="project-title">

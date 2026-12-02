@@ -46,14 +46,14 @@ const relValue = target === '_blank' ? 'noopener noreferrer' : undefined
 {
 	link ? (
 		<a href={link} class="badge" class:list={{ round }} target={target} rel={relValue}>
-			{img && <img class="badge-icon" src={img} alt="" />}
+			{img && <img class="badge-icon" src={img} alt="" loading="lazy" decoding="async" />}
 			<span class="badge-text">
 				<slot>{text}</slot>
 			</span>
 		</a>
 	) : (
 		<span class="badge" class:list={{ round }}>
-			{img && <img class="badge-icon" src={img} alt="" />}
+			{img && <img class="badge-icon" src={img} alt="" loading="lazy" decoding="async" />}
 			<span class="badge-text">
 				<slot>{text}</slot>
 			</span>

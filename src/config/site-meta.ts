@@ -22,8 +22,8 @@
 /** 主题包名，渲染时经 `pascalCase()` 得到 `Clarity` */
 export const themeName = 'clarity'
 
-/** 主题版本号，渲染为「主题: Clarity 3.8.0」等处 */
-export const themeVersion = '3.8.0'
+/** 主题版本号，渲染为「主题: Clarity 3.8.1」等处 */
+export const themeVersion = '3.8.1'
 
 /**
  * `<meta name="generator" data-github-repo>` 的值。

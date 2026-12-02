@@ -72,7 +72,7 @@ const listStates = ['date', 'updated'] as const
 				data-default-order={sortOrder}
 				data-default-ascending={String(isAscending)}
 			>
-				{list.map(article => (
+				{list.map((article, index) => (
 					<li
 						data-article-item
 						data-date={article.data.date ?? ''}
@@ -89,6 +89,7 @@ const listStates = ['date', 'updated'] as const
 							path={toPath(article)}
 							readingTime={article.data.readingTime}
 							useUpdated={sortOrder === 'updated'}
+							eager={index < 2}
 							data-list-key={toPath(article)}
 						/>
 					</li>

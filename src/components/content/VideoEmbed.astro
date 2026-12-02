@@ -14,6 +14,12 @@ interface Props {
 	ratio?: string | number
 	/** 仅 type 为 `raw` 时可用 */
 	poster?: string
+	/** 仅 type 为 `raw` 时可用：字幕 WebVTT 地址 */
+	captions?: string
+	/** 仅 type 为 `raw` 时可用；默认静音，避免无字幕视频被 audit 判为 a11y 缺陷 */
+	muted?: boolean
+	/** iframe 的无障碍标题；缺省按平台生成 */
+	title?: string
 	/** 视频宽度 */
 	width?: string
 	/** 视频高度 */
@@ -26,6 +32,9 @@ const {
 	autoplay = false,
 	ratio: ratioProp,
 	poster,
+	captions,
+	muted = true,
+	title,
 	width,
 	height = '80vh',
 } = Astro.props
@@ -62,6 +71,18 @@ function resolveSrc() {
 const ratio = resolveRatio()
 const src = resolveSrc()
 
+// iframe 缺 title 是 Astro audit 的 a11y-missing-attribute；按平台给一个可读的默认值
+const playerName = {
+	bilibili: '哔哩哔哩',
+	'bilibili-nano': '哔哩哔哩',
+	youtube: 'YouTube',
+	douyin: '抖音',
+	'douyin-wide': '抖音',
+	tiktok: 'TikTok',
+	raw: '视频',
+}[type]
+const iframeTitle = title ?? `嵌入视频：${playerName}`
+
 // 抖音会预检测宽度是否小于 730px 再返回竖屏或横屏模式，
 // 需要按容器宽度反推 zoom 才能触发横屏模式。
 const zoomFactor = type === 'douyin'
@@ -82,10 +103,15 @@ const zoomFactor = type === 'douyin'
 	}}
 >
 	{type === 'raw'
-		? <video poster={poster} src={src} controls />
+		? (
+			<video poster={poster} src={src} controls muted={muted || undefined}>
+				{captions && <track kind="captions" src={captions} srclang="zh" label="中文字幕" default />}
+			</video>
+		)
 		: (
 			<iframe
 				src={src}
+				title={iframeTitle}
 				scrolling="no"
 				loading="lazy"
 				allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture"

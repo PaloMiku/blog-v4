@@ -31,28 +31,30 @@ export function getGithubAvatar(name = '', options = { size: 120 }) {
 
 export const getGithubIcon = (name = '') => getWsrvGhAvatar(name, { size: 32, mask: 'circle' })
 
-export enum OicqAvatarSize {
-	Size1080,
-	Size40,
-	Size40_,
-	Size100,
-	Size140,
-	Size640,
-	Size40__ = 40,
-	Size100_ = 100,
-	Size640_ = 640,
-}
+// 用 const 对象而不是 enum：Node 原生 TypeScript 的 strip-only 模式不支持 enum，
+// 而友链检测脚本要在 plain Node 下 import 本模块。
+export const OicqAvatarSize = {
+	Size1080: 0,
+	Size40: 1,
+	Size40_: 2,
+	Size100: 3,
+	Size140: 4,
+	Size640: 5,
+	Size40__: 40,
+	Size100_: 100,
+	Size640_: 640,
+} as const
 
 // https://users.qzone.qq.com/fcg-bin/cgi_get_portrait.fcg?uins=
 export function getOicqAvatar(qq = '', size = OicqAvatarSize.Size140) {
 	return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=${size}`
 }
 
-export enum QgroupAvatarSize {
-	Size640,
-	Size100 = 100,
-	Size640_ = 640,
-}
+export const QgroupAvatarSize = {
+	Size640: 0,
+	Size100: 100,
+	Size640_: 640,
+} as const
 
 export function getOciqGroupAvatar(group = '', size = QgroupAvatarSize.Size100) {
 	return `https://p.qlogo.cn/gh/${group}/${group}/${size}/`

@@ -84,11 +84,6 @@ import { twikoo } from '../../config/integrations'
 </section>
 
 <script>
-	// 注：原先这里内联复刻了 `safelyDecodeUriComponent`，理由是 `lib/shared.ts` 会把
-	// 4.4 KB 站点配置拖进客户端 chunk。现已抽出 `lib/client.ts` 作为客户端安全入口，
-	// 故改为从那里 import。
-	import { safelyDecodeUriComponent } from '../../lib/client'
-
 	/** twikoo 脚本挂在 window 上，这里给出最小类型，避免污染全局声明 */
 	type Twikoo = {
 		init: (options: { envId: string, el: string }) => void
@@ -126,11 +121,51 @@ import { twikoo } from '../../config/integrations'
 		}, 50)
 	}
 
+	/**
+	 * Twikoo 的运行时 DOM 有几处 Astro audit 的 a11y 红灯：
+	 * - 无个人主页的用户名渲染成 `<a href="#">`；
+	 * - Markdown 帮助链接把文案写在 `<a alt>` 上，链接本身没有可读名称；
+	 * - 部分头像/内容图片没有 `alt`。
+	 * 这些都是上游模板生成的，改不了 Twikoo CDN，只能在渲染后补齐。
+	 */
+	function fixTwikooA11y(root) {
+		for (const link of root.querySelectorAll('a.tk-ruser[href="#"]'))
+			link.setAttribute('href', '#twikoo')
+
+		for (const link of root.querySelectorAll('a.tk-submit-action-icon')) {
+			if (!link.hasAttribute('aria-label')) {
+				const label = link.getAttribute('alt') || link.getAttribute('title') || 'Markdown 语法帮助'
+				link.setAttribute('aria-label', label)
+			}
+			link.removeAttribute('alt')
+		}
+
+		for (const img of root.querySelectorAll('img')) {
+			if (!img.hasAttribute('alt'))
+				img.setAttribute('alt', '')
+			if (!img.hasAttribute('loading'))
+				img.setAttribute('loading', 'lazy')
+			if (!img.hasAttribute('decoding'))
+				img.setAttribute('decoding', 'async')
+		}
+	}
+
+	function watchTwikooA11y(root) {
+		fixTwikooA11y(root)
+		// 评论分页 / 回复 / 提交都会重建子树；attribute 修改不会触发 childList，
+		// 所以这里不会因为自己补 aria-label 而自激。
+		new MutationObserver(() => fixTwikooA11y(root)).observe(root, {
+			childList: true,
+			subtree: true,
+		})
+	}
+
 	function initTwikoo(root) {
 		const env = root.dataset.twikooEnv
 		if (!env)
 			return
 		whenTwikooReady((twikoo) => {
+			watchTwikooA11y(root)
 			// `twikoo.init()` 返回 promise，走的是 twikoo.sotkg.com。
 			// CDN 或后端抖动时它会 reject，而这里既不 await 也不 catch，
 			// 就会变成一条 unhandled rejection——无消息、无堆栈，
@@ -143,10 +178,13 @@ import { twikoo } from '../../config/integrations'
 					// twikoo 会把挂载后的元素变为 #twikoo
 					el: '#twikoo',
 				}) as unknown
-				if (result && typeof (result as Promise<unknown>).catch === 'function')
-					(result as Promise<unknown>).catch((error: unknown) => {
-						console.warn('[comment] twikoo init failed; keeping the placeholder', error)
-					})
+				if (result && typeof (result as Promise<unknown>).catch === 'function') {
+					(result as Promise<unknown>)
+						.then(() => fixTwikooA11y(root))
+						.catch((error: unknown) => {
+							console.warn('[comment] twikoo init failed; keeping the placeholder', error)
+						})
+				}
 			}
 			catch (error) {
 				console.warn('[comment] twikoo init threw synchronously; keeping the placeholder', error)
@@ -178,9 +216,10 @@ import { twikoo } from '../../config/integrations'
 			root.removeAttribute('data-popover-open')
 		}
 
-		function show(anchor) {
+		function show(anchor, rectIndex = 0) {
 			const sectionRect = root.getBoundingClientRect()
-			const rect = anchor.getBoundingClientRect()
+			// 多行链接 / 链接内图片会有多个 client rect，按点击行取，避免浮层飘到整块下方
+			const rect = anchor.getClientRects()[rectIndex] ?? anchor.getBoundingClientRect()
 			// 先显示再量宽，否则 offsetWidth 恒为 0，无法做右边界收拢
 			popover.hidden = false
 			popover.style.top = `${rect.bottom - sectionRect.top + 4}px`
@@ -189,7 +228,7 @@ import { twikoo } from '../../config/integrations'
 		}
 
 		function confirmOpen() {
-			window.open(input.textContent, '_blank')
+			window.open(input.textContent, '_blank', 'noopener')
 		}
 
 		input.addEventListener('input', checkUndoable)
@@ -221,10 +260,11 @@ import { twikoo } from '../../config/integrations'
 
 			e.preventDefault()
 			hide()
-			jumpTo = safelyDecodeUriComponent(link.href)
+			const rectIndex = [...link.getClientRects()].findIndex(r => e.clientY >= r.top && e.clientY <= r.bottom)
+			jumpTo = link.href
 			input.textContent = jumpTo
 			checkUndoable()
-			show(link)
+			show(link, rectIndex)
 		}, { capture: true })
 
 		// 浮层交互式：点外部或按 Esc 收起（对应 vue-tippy 的 focusin 触发语义）
