@@ -26,10 +26,12 @@ pnpm new                     # 新建文章（写 src/content/posts/<年>/<名>.
 pnpm summary                 # 摘要增量预览（只列待生成，不写盘）；--write 才调模型并写盘
 pnpm accept                  # 发布档（release）：构建 + 发布必需门禁；清单只在 scripts/accept.mjs
 pnpm accept:maintenance      # 深度维护审计：发布档全量 + CSS/DOM/台账/CDN 等深度门禁
+pnpm check:fast              # 快档：typecheck + lint + test，不构建、不开浏览器
 pnpm interaction-check       # 交互门禁，**单独跑**，刻意不进验收流水线
-node scripts/accept.mjs --skip-build          # 复用现有 dist/，只跑门禁
+node scripts/accept.mjs --skip-build          # 复用现有 dist/，只跑门禁（**需要构建日志**，否则 exit 2）
 node scripts/accept.mjs --only check-dates    # 只跑某几道（调试用）
 node scripts/accept.mjs --print-policies      # 只打印门禁的跳过策略矩阵，不跑门禁
+node scripts/accept.mjs --skip-build --no-build-warnings   # 明确放弃「零构建告警」这一条
 ACCEPT_FORCE_CI=1 node scripts/accept.mjs     # 本机按 CI 判定跑（验 CI 上的判据）
 node scripts/check-expirations.mjs --selftest # 豁免台账门禁的自检（不读真实台账）
 ```
@@ -455,6 +457,10 @@ GitHub Actions（push main 触发）：`pnpm build` 后把 `dist/` 推送到 `Pa
       中文没有 `\b`，照搬英文那两条 `TODO`/`stub` 的「单词」写法必然误伤正常文案。
       修法不是改文案迁就门禁，是给中文标记加**上下文**约束（这里用
       `(?:=|return)\s*["']…["']` 并排除 `placeholder`/`label` 这类「本就是提示用户」的字段）。
+      ⚠️ 2026-12-02 又踩了同一族的第二个坑：`src/layouts/Base.astro` 的 **HTML 注释**里
+      写着「整块真的删掉而非留空壳」，`COMMENT_LINE` 只跳过 `//`、`/*` 开头的行，
+      多行 `<!-- -->` 被当代码扫 ⇒ 该门禁从 2026-10-18 起**恒红 45 天**。
+      已加 `maskHtmlComments()`（等长空白替换、保留行号）。**判据的对象是实现，不是注释。**
     - **永绿**：已删除的 `check-anchor-classes` 曾用 `.article` 与 `max-width:100%` 两条
       **子串**判据，实测命中分别来自 `.article-card` 与 `fit-content`/`min-width` 里的无关规则，
       而目标文件早已被打进共享 bundle、不再是独立文件。**它因此从不报红，最后被删掉**——
@@ -481,6 +487,8 @@ GitHub Actions（push main 触发）：`pnpm build` 后把 `dist/` 推送到 `Pa
 
 | 项 | 证据 | 状态 |
 | --- | --- | --- |
+| 豁免台账 11 条到期于 2026-11-04 未处理 | `node scripts/check-expirations.mjs` 逐条列出（Tab/OrderToggle/Slide/Tip/PostHeader/Excerpt/BlogTech/CommGroup 的顶层 `:global()`） | **未处理**。三个出口：补锚点后删条目 / 复核后重写理由 / 直接删。**批量续期是改数据迁就门禁**，不能悄悄做 |
+| 搜索流程没有产物侧门禁覆盖 | 覆盖搜索的 `interaction-check.mjs` 刻意不进流水线（`build.yml` 有理由）；`check-runtime-dom` 的 3 页是首页/组件示例/归档 | **已知缺口**，见 `docs/gate-inventory.md` 第 5 节 |
 | 产物 CSS 里有约四分之一类名在全站找不到落点 | 其中一部分是**运行时才有**的类：Twikoo 渲染的 `tk-*`、Shiki 的内部类名、以及原生 `<script>` 挂上的 `*-enter-active` 等 | **未处理**，且**不要照「迁移残留」去删**。⚠️ 那些 `*-enter-*` **名字像 Vue transition，实现是手写 transition**：`src/styles/animation.css` 定义 `.collapse-enter-*` / `.float-in-*`，由 `src/components/blog/BlogSidebar.astro` 用 `COLLAPSE_ENTER`/`COLLAPSE_LEAVE` 数组在运行时切换（`src/components/content/Tab.astro` 另有 `.dropdown-enter-*`）。**删掉它们会直接删坏折叠动画。** 真正无人接手的是死 CSS：`audit-dead-scope.mjs` 明确把这一族排除在外，`check-dead-css` 已于 2026-10-04 退役。要现状就自己 grep **产物**重新统计，别引用任何文档里的数字 |
 | Twikoo 评论库查不到任何评论 | 对全站文章调 `GET_COMMENTS_COUNT`，带/不带尾斜杠都返回 `count: 0` | **pending**（envId 那处已修，见 incidents 档案；若预期有历史评论，要查 Netlify 上那个函数的数据库） |
 | `AI excerpt` / `excerpt-content` 两条断言的自动覆盖 | 原 `check-integration` 有这两条，精简时移交给了 `interaction-check.mjs`——但那道门禁**不进流水线** | **未处理**。若要它们自动生效，应加进 `check-affordances`（release 档、只读 dist）而不是加回 `check-integration` |

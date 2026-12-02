@@ -1,8 +1,20 @@
 // preview-guard 的真实自检：起真的 preview、问真的登记、验真的没被杀
+//
+// ⚠️ Windows 专属：端口探测走 `Get-NetTCPConnection`、杀进程走 `taskkill`。
+// 在 Linux/macOS 上这两条命令都不存在，本脚本以前会**带着堆栈直接崩**（exit 1），
+// 而 `accept.mjs` 给它的 skip 策略是 env-dependent（本机跳过→绿）——策略要生效，
+// 前提是脚本自己打 SKIP 并以 0 退出。崩掉的话策略永远读不到，于是 maintenance
+// 档在任何非 Windows 机器上恒红，四道红里的一道就是它。这里补上前置判定。
 import { spawn, spawnSync } from 'node:child_process'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { claimPreviewSlot } from './lib/preview-guard.mjs'
+
+if (process.platform !== 'win32') {
+	console.log(`SKIP: Windows 专属自检（当前平台 ${process.platform}）`)
+	console.log('  依赖 taskkill / Get-NetTCPConnection，结构性不可运行。这不是判据变绿。')
+	process.exit(0)
+}
 
 const ROOT = process.cwd()
 const MINE = 4393

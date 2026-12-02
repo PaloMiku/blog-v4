@@ -1,5 +1,6 @@
 /**
- * 门禁：dist/subscriptions.opml 的去重、created 语义与可复现前提。
+ * 门禁：订阅源的两份产物——dist/subscriptions.opml 的去重与 created 语义，
+ * 以及 dist/atom.xml 的结构完整性。
  *
  * ## 判据（两条 + 自证）
  * 1. **myFeed 恰好 1 个**：`src/pages/subscriptions.opml.ts` 曾在分组之外再
@@ -15,8 +16,10 @@
  * 3. **自证**：opml 缺失、outline 解析数为 0、纪元常量找不到（created 退回
  *    构建时钟的形态）都判 FAIL——样本为空不许静默通过。
  *
- * 纯静态读产物，不起浏览器。产物可复现（两次 build 无 diff）由验收流程的
- * 双构建 diff 验，本门禁钉的是「created 不偷取当前时间」这一语义根因。
+ * 纯静态读产物，不起浏览器。本门禁钉的是「created 不偷取当前时间」这一语义根因。
+ * ⚠️ 早先这里写着「产物可复现（两次 build 无 diff）由验收流程的双构建 diff 验」——
+ * 验收流程里**从来没有**这一步（accept.mjs 只 build 一次）。话已收回：可复现性
+ * 目前只有本条语义判据在守，没有逐字节对拍。真要加，得单独一次双构建 + diff。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -101,11 +104,60 @@ for (const attrs of outlines) {
 }
 
 console.log(`检查 ${outlines.length} 个 outline；允许 created 集合：${[...allowed.values()].join(' / ') || '（空）'}${epoch ? ` ∪ ${epoch}` : ''}`)
+
+/* ── 判据 4：atom.xml 本身的结构（2026-12-02 补）──
+ *
+ * 实测的覆盖盲区：把 `dist/atom.xml` 里全部 `<entry>` 删掉（0 条），
+ * **所有产物门禁照样绿**——check-feeds 当时只核 OPML，其余门禁不认识 Atom。
+ * 而订阅源是发布契约的一部分：URL 变了、entry 空了、`id`/`updated` 缺了，
+ * 读者与聚合器静默收不到更新，站内却一切正常。
+ *
+ * 判据只查「结构在不在 + 条数对得上」，不比对逐字节（那要另一套 XML 快照）：
+ *   1. 文件存在且能被 `<?xml` 开头、`<feed`/`</feed>` 成对
+ *   2. `<entry>` 数 ≥ 1，且等于 OPML 里本站那条之外的文章数…… 这里不做跨源计数
+ *      （两者集合本就不同），只要求「非空」与「每条 entry 有 id/title/updated/link」
+ *   3. 站点自述（feed 的 `<id>`、`<title>`、`<link rel="self">`）非空
+ */
+const atomFile = join(DIST, 'atom.xml')
+if (!existsSync(atomFile)) {
+	problems.push('dist/atom.xml 不存在——订阅源没有被构建出来')
+}
+else {
+	const atom = readFileSync(atomFile, 'utf8')
+	if (!/^<\?xml/.test(atom.trimStart()))
+		problems.push('atom.xml 不以 <?xml 声明开头')
+	if (!/<feed\b/.test(atom) || !/<\/feed>/.test(atom))
+		problems.push('atom.xml 缺 <feed> 根元素或未闭合')
+	const entries = [...atom.matchAll(/<entry\b[\s\S]*?<\/entry>/g)].map(m => m[0])
+	if (!entries.length) {
+		problems.push('atom.xml 里 <entry> 数为 0 —— 订阅源是空的，读者收不到任何文章')
+	}
+	else {
+		entries.forEach((e, i) => {
+			for (const tag of ['id', 'title']) {
+				if (!new RegExp(`<${tag}\\b`).test(e))
+					problems.push(`atom.xml 第 ${i + 1} 条 entry 缺 <${tag}>`)
+			}
+			// 时间戳只要求二选一：本站多数文章只有一个日期，产物写法是
+			// `<published>`；有修订记录的才带 `<updated>`。实测 35 条里
+			// 只有 6 条有 updated，所以判据不能死认 updated——那是拿判据
+			// 去改产物的形状，不是查产物。
+			if (!/<updated\b/.test(e) && !/<published\b/.test(e))
+				problems.push(`atom.xml 第 ${i + 1} 条 entry 既没有 <updated> 也没有 <published>`)
+			if (!/<link\b/.test(e))
+				problems.push(`atom.xml 第 ${i + 1} 条 entry 缺 <link>`)
+		})
+	}
+	if (!/<link\b[^>]+rel="self"/.test(atom))
+		problems.push('atom.xml 缺 <link rel="self">——聚合器无法自引用')
+	console.log(`检查 atom.xml：${entries.length} 条 entry`)
+}
+
 if (!problems.length) {
-	console.log(`RESULT: OK - myFeed 恰好 1 个，${outlines.length} 个条目的 created 全部 ∈ {各条目 date} ∪ {固定纪元}`)
+	console.log(`RESULT: OK - myFeed 恰好 1 个，${outlines.length} 个条目的 created 全部 ∈ {各条目 date} ∪ {固定纪元}；atom.xml 结构完整`)
 	process.exit(0)
 }
 for (const p of problems)
 	console.error(`  - ${p}`)
-console.error(`RESULT: FAIL - ${problems.length} 条 OPML 问题`)
+console.error(`RESULT: FAIL - ${problems.length} 条订阅源问题（OPML / Atom）`)
 process.exit(1)

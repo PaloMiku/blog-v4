@@ -7,16 +7,26 @@
  *
  * 判据三条：HTTP 200、响应是 JS 而非 HTML、**内容含配置中那一版版本号**。
  * 第三条才是关键——CDN 撤版本或路径拼错到别的文件，前两条可能仍成立。
- * 版本号从 blogConfig 解析，不写死。
+ * 版本号从配置解析，不写死。
  *
  * 联网；网络不通时 SKIP 而非 FAIL（一次网络抖动不该把部署卡死）。
+ *
+ * ## 配置路径会搬，判据不能跟着瞎
+ *
+ * 这段配置原先在 `src/config/blog.ts`，后来被拆进 `src/config/integrations.ts`
+ * （脚本清单 `scripts[]` 与 `twikoo` 对象都搬过去了，见该文件头部）。本门禁当时
+ * 只认死 `blog.ts`，于是从拆分那天起**一直红着**——而它在 maintenance 档、CI 不跑，
+ * 没有人看见。2026-12-02 修：路径改指 integrations.ts，并在找不到时把「找过哪个
+ * 文件」一起打出来，免得下一个人只看到一句「找不到配置」。
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { REPO_ROOT } from './lib/paths.mjs'
 
-const CONFIG = join(REPO_ROOT, 'src', 'config', 'blog.ts')
+const CONFIG_CANDIDATES = ['integrations.ts', 'blog.ts']
+	.map(f => join(REPO_ROOT, 'src', 'config', f))
+const CONFIG = CONFIG_CANDIDATES.find(p => existsSync(p))
 
 /**
  * 从配置里取出 twikoo 那条脚本的 URL 与版本，不写死任何一处。
@@ -38,10 +48,10 @@ function readTwikooScript() {
 	return { url, version }
 }
 
-const conf = readTwikooScript()
+const conf = CONFIG ? readTwikooScript() : null
 if (!conf) {
-	console.error('FAIL: 在 src/config/blog.ts 里找不到 twikoo 脚本配置')
-	console.error('  这本身是问题：评论系统要么被删了、要么配置写法变了，门禁应当跟着改。')
+	console.error(`FAIL: 没找到 twikoo 脚本配置（找过：${CONFIG_CANDIDATES.map(p => p.replace(`${REPO_ROOT}/`, '')).join(' / ')}）`)
+	console.error('  这本身是问题：评论系统要么被删了、要么配置又搬了，门禁应当跟着改。')
 	process.exit(1)
 }
 

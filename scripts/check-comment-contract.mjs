@@ -267,6 +267,20 @@ function stripCssComments(css) {
 }
 
 /**
+ * 只取 `.astro` 里的 `<style>` 块。
+ *
+ * 判据 4 的对象是**样式**，不是整个组件文件：`Comment.astro` 的 `<script>`
+ * 里有 `document.querySelector('a.tk-ruser')` 一类运行时选择器，那是修
+ * Twikoo 生成 DOM 的无障碍属性，既不是样式、也没有第二条来源。
+ * 早先这里直接读整份文件，于是新增一条 JS 选择器就会被误报成「组件里又写了
+ * 评论区样式」。
+ */
+function componentStyleSource(source) {
+	const blocks = [...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+	return blocks.length ? blocks.map(m => m[1]).join('\n') : source
+}
+
+/**
  * 从这个 CSS 里抽出被当作**选择器**使用的 `tk-*` / `OwO-*` 类名。
  *
  * ⚠️ 必须先剥注释、且只在选择器位（`{` 之前）取类名——坑位 28：
@@ -820,6 +834,15 @@ const SELF_TESTS = [
 		art: { ...goodInput(), runtime: new Set(['tk-demo', 'tk-admin-container', 'tk-panel', 'OwO-body', 'OwO']), contract: `${GOOD_BASE}\n#twikoo .tk-panel { border: 1px solid var(--c-border-strong); border-radius: 1rem; background-color: var(--ld-bg-card); box-shadow: var(--box-shadow-3); }` },
 		expect: [],
 	},
+	{
+		// 判据 4 只看 <style>：<script> 里的运行时选择器不是样式来源
+		name: 't) 组件 <script> 里的 tk-* 选择器 → 不报',
+		art: {
+			...goodInput(),
+			component: componentStyleSource('<style>.z-comment { margin: 0; }\n:global(#twikoo .tk-admin-container) { position: fixed; }</style><script>document.querySelector("a.tk-ruser")</script>'),
+		},
+		expect: [],
+	},
 ]
 
 function runSelfTests() {
@@ -966,7 +989,7 @@ function distHtmlHas(dir, cls) {
 
 const { problems, stats } = evaluate({
 	contract: readFileSync(CONTRACT, 'utf8'),
-	component: readFileSync(COMPONENT, 'utf8'),
+	component: componentStyleSource(readFileSync(COMPONENT, 'utf8')),
 	entry: readFileSync(ENTRY, 'utf8'),
 	runtime,
 	productClasses,

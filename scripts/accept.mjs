@@ -22,6 +22,8 @@ import path from 'node:path'
  *   要各档的门禁道数与跳过策略，跑 `--print-policies`——别在本文件里复述计数（已漂过）。
  *   node scripts/accept.mjs --only check-dates     # 只跑某几道（调试用，逗号分隔）
  *   node scripts/accept.mjs --print-policies       # 只打印门禁的跳过策略矩阵，不跑门禁
+ *   node scripts/accept.mjs --skip-build --no-build-warnings
+ *                                                  # 复用 dist 且明确放弃「零构建告警」这一条
  *   ACCEPT_FORCE_CI=1 node scripts/accept.mjs      # 本机按 CI 判定跑（验 CI 行为，见下）
  *
  * 分档原则（EC-003；分类依据是「这道门禁依赖不依赖基线或外网」——不依赖才进 CI）：
@@ -33,6 +35,8 @@ import path from 'node:path'
  *   0  全绿
  *   1  有门禁红，或出现违规跳过
  *   2  用法错 / 环境跑不起来 / 门禁进程被杀
+ *      （含 `--skip-build` 却没有构建日志：那时 check-build-warnings 无从判定，
+ *        记 SKIP 等于「没跑也算绿」，所以判 2）
  *
  * ⚠️ **门禁自己的退出码比这套多，本 runner 一律按「非 0 = FAIL」处理**，
  * 也就是说门禁的细分码到这一层就压平了。目前有一处已知会被压平：
@@ -215,13 +219,15 @@ const PROFILES = {
 const BUILD_WARNING_GATE = 'check-build-warnings'
 
 function parseArgs(argv) {
-	const opt = { profile: 'release', skipBuild: false, only: null, printPolicies: false }
+	const opt = { profile: 'release', skipBuild: false, only: null, printPolicies: false, noBuildWarnings: false }
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i]
 		if (a === '--profile')
 			opt.profile = argv[++i]
 		else if (a === '--skip-build')
 			opt.skipBuild = true
+		else if (a === '--no-build-warnings')
+			opt.noBuildWarnings = true
 		else if (a === '--only')
 			opt.only = argv[++i].split(',').map(s => s.trim()).filter(Boolean)
 		else if (a === '--print-policies')
@@ -484,19 +490,30 @@ function main() {
 	// --skip-build 时仍然跑，只要那份日志还在——CI 正是这么用的：它自己 build，
 	// 把日志 tee 到同一个路径，然后 `--skip-build` 复用产物。这样「零告警构建」
 	// 在 CI 里也自动获得覆盖，而不用再手写一遍门禁列表。
-	if (!opt.only || opt.only.includes(BUILD_WARNING_GATE)) {
+	//
+	// ⚠️ 日志不存在时**必须报错，不能记 SKIP**。以前这里是
+	// `record(..., skipped)` + `SKIP` + 最终 exit 0，形态上等于「这道检查没跑，
+	// 但结论是全绿」。而 CI 的覆盖**完全依赖** tee 那一句：tee 路径一改、
+	// tee 管道一断、`--skip-build` 用到别的 checkout，构建告警就永久静默失效，
+	// 且绿灯与「跑过并通过」长得一模一样。这条正是本 runner 要治的病，
+	// 只是这次发生在 runner 自己身上。
+	// 真要在没有日志时跑验收（调试用），显式加 --no-build-warnings。
+	if (!opt.noBuildWarnings && (!opt.only || opt.only.includes(BUILD_WARNING_GATE))) {
 		section('构建告警（读构建日志）')
-		if (opt.skipBuild && !fs.existsSync(BUILD_LOG)) {
-			record(`${BUILD_WARNING_GATE} (skipped)`, 0, 0, '没有构建日志可读', true)
-			console.log(`  SKIP  ${BUILD_WARNING_GATE}（--skip-build，且 ${path.relative(ROOT, BUILD_LOG)} 不存在）`)
+		if (!fs.existsSync(BUILD_LOG)) {
+			console.error(`FAIL: 没有构建日志可读：${path.relative(ROOT, BUILD_LOG)}`)
+			console.error('  check-build-warnings 的全部判据都作用在那份日志上——没有日志，它只能什么都不测。')
+			console.error('  `--skip-build` 复用的是「别处构建好的 dist」，但「零告警」这件事没有别的来源，')
+			console.error('  只能读那次构建自己写下的日志。CI 里它由 `pnpm build 2>&1 | tee <该路径>` 生成。')
+			console.error('  处置：先跑一次不带 --skip-build 的验收，或确认 tee 路径没变；')
+			console.error('  确实不想查构建告警时，显式加 --no-build-warnings（这是一行带理由的 diff，不是静默放过）。')
+			process.exit(2)
 		}
-		else {
-			const t0 = process.hrtime.bigint()
-			const r = runNode(`${BUILD_WARNING_GATE}.mjs`, ['--log', BUILD_LOG])
-			const secs = Number(process.hrtime.bigint() - t0) / 1e9
-			record(BUILD_WARNING_GATE, r.status, secs, lastResultLine(r.text), r.status === 0 && SKIP_MARKERS.test(r.text))
-			console.log(`  ${r.status !== 0 ? 'FAIL' : 'OK  '}  ${BUILD_WARNING_GATE.padEnd(26)} ${secs.toFixed(1)}s  ${lastResultLine(r.text)}`)
-		}
+		const t0 = process.hrtime.bigint()
+		const r = runNode(`${BUILD_WARNING_GATE}.mjs`, ['--log', BUILD_LOG])
+		const secs = Number(process.hrtime.bigint() - t0) / 1e9
+		record(BUILD_WARNING_GATE, r.status, secs, lastResultLine(r.text), r.status === 0 && SKIP_MARKERS.test(r.text))
+		console.log(`  ${r.status !== 0 ? 'FAIL' : 'OK  '}  ${BUILD_WARNING_GATE.padEnd(26)} ${secs.toFixed(1)}s  ${lastResultLine(r.text)}`)
 	}
 
 	// ── 汇总 ─────────────────────────────────────────────────────────────────

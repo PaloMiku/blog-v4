@@ -144,9 +144,30 @@ const COMMENT_LINE = /^\s*(?:\/\/|[/*])/
 
 /** 递归列出 dir 下所有文件；排序只为让报告逐次可复现，不影响判据。 */
 
+/**
+ * 把 HTML 注释（`<!-- … -->`）替换成等长空白，**保留换行**，行号与原文一致。
+ *
+ * ## 为什么必须遮
+ *
+ * `COMMENT_LINE` 只跳「整行以 `//` 或 `/`、`*` 开头」的行，那是 JS/TS 的注释形态。
+ * `.astro` 里的 HTML 注释是多行块，首行是 `<!--`、中间行以中文正文开头，
+ * 于是一整块**都被当代码扫**。
+ *
+ * 实测代价（2026-12-02）：`src/layouts/Base.astro:340` 有一段注释记录设置面板
+ * 「已整体移除」，里面写着「整块真的删掉而非留空壳」——注释在讲**已经删掉**，
+ * 却命中了「留空」这条延后判据。该注释自 2026-10-18（ab6be26）起就在，
+ * 于是 maintenance 档**恒红 45 天**，四道红里的一道就是它。
+ *
+ * 判据的对象是**实现**，不是注释：注释里谈「留空」不构成「实现是空的」。
+ * 同类问题的修法与坑位 38 一致——修判据的判读边界，不改文案迁就门禁。
+ */
+function maskHtmlComments(text) {
+	return text.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\r\n]/g, ' '))
+}
+
 /** 切行按 .NET `File.ReadAllLines` 的语义：`\r\n` / `\r` / `\n` 都算断行。 */
 function readLines(file) {
-	return readFileSync(file, 'utf8').split(/\r\n|\r|\n/)
+	return maskHtmlComments(readFileSync(file, 'utf8')).split(/\r\n|\r|\n/)
 }
 
 // `Get-ChildItem -Recurse -File -Include *.astro,*.ts` 的等价物。

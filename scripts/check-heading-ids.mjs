@@ -1,10 +1,20 @@
 /**
- * 门禁：dist 里所有标题锚点 id 必须与 Nuxt Content 的算法逐字一致。
+ * 门禁：标题锚点 id 必须满足「锚点契约」——四条结构不变式 + 两条跨数据通路一致。
+ *
+ * ## 这不是「与 Nuxt 对比」
+ *
+ * 本文件曾经的第一行写着「必须与 Nuxt Content 的算法逐字一致」。**那句话已经不成立**：
+ * Nuxt 源码树在 2026-10-03 就删了，没有任何东西可供对比，`baseline/` 也不在 checkout 里。
+ *
+ * 现在成立的是另一件事：**历史锚点已经被那套算法冻结了**。已发布 URL 形如
+ * `/2024/03/takagi#某个锚点`，改算法就等于改外链、目录与搜索结果的落点。
+ * 所以判据从「像 Nuxt」改成「满足那四条不变式」——不变式是那三个后处理的可判定形式，
+ * 与具体实现与框架无关，换掉 Astro 也依然成立。
  *
  * ## 判据（哪四条）
  *
- * Nuxt 用 `@nuxtjs/mdc` 的 `compileHast` 给标题写 id，规则是
- * **github-slugger + 三个后处理**（`@nuxtjs/mdc/dist/runtime/parser/compiler.js:41`）：
+ * 锚点契约的历史来源是 `@nuxtjs/mdc` 的 `compileHast`：**github-slugger + 三个后处理**
+ * （`@nuxtjs/mdc/dist/runtime/parser/compiler.js:41`）：
  *
  * ```js
  * String(node.properties?.id || slugs.slug(toString(node)))
