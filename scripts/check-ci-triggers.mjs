@@ -21,7 +21,7 @@
  *      顺序上是安全的，但报错信息离原因很远）。
  *   6. 部署流水线**必须**通过 `scripts/accept.mjs` 跑门禁，而不是手抄一份名单。
  *      手抄那份已经漂过：本地新增的门禁没同步到 CI，而抓到真缺陷最多的
- *      `check-affordances` 就因此只在本地跑。判据从「CI 列了哪些门禁」改成
+ *      一道本地门禁就因此没有在 CI 跑。判据从「CI 列了哪些门禁」改成
  *      「CI 有没有调用那个唯一事实源」，漂移就无处可藏。
  *   7. `accept.mjs` 名单里的每一道脚本都真实存在——「写了没接线」在本地就红，
  *      而不是等到某次验收静默 `SKIP`。
@@ -128,7 +128,7 @@ for (const d of deployers) {
 	const runs = wfSteps.map(s => s.run).filter(r => typeof r === 'string')
 	if (!runs.some(r => /node\s+scripts\/accept\.mjs/.test(r))) {
 		problems.push('部署流水线没有通过 `node scripts/accept.mjs` 跑门禁。手抄的 `- name: Gate: x` 清单已经漂过一次：'
-			+ '本地新增的门禁没同步到 CI，抓到真缺陷最多的 check-affordances 就因此只在本地跑。')
+			+ '本地新增的门禁没同步到 CI，导致它只在本地运行。')
 	}
 	const { BUILD_WARNING_GATE, gateName, gatePolicy, gateScriptOf, MAINTENANCE_GATES, RELEASE_GATES } = await import('./accept.mjs')
 	// 名单元素是字符串或 { name, script?, skip?, why }，脚本名必须过 gateScriptOf——

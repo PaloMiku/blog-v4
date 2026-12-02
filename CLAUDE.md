@@ -25,7 +25,7 @@ pnpm test                    # node --test，纯逻辑直测，不构建
 pnpm new                     # 新建文章（写 src/content/posts/<年>/<名>.mdx）
 pnpm summary                 # 摘要增量预览（只列待生成，不写盘）；--write 才调模型并写盘
 pnpm accept                  # 发布档（release）：构建 + 发布必需门禁；清单只在 scripts/accept.mjs
-pnpm accept:maintenance      # 深度维护审计：发布档全量 + CSS/DOM/台账/CDN 等深度门禁
+pnpm accept:maintenance      # 深度维护审计：发布档全量 + CSS 域与豁免台账检查
 pnpm check:fast              # 快档：typecheck + lint + test，不构建、不开浏览器
 pnpm interaction-check       # 交互门禁，**单独跑**，刻意不进验收流水线
 node scripts/accept.mjs --skip-build          # 复用现有 dist/，只跑门禁（**需要构建日志**，否则 exit 2）
@@ -135,17 +135,16 @@ node scripts/check-expirations.mjs --selftest # 豁免台账门禁的自检（�
 
 - `release`（`pnpm accept`）= 一次 `pnpm build` + 发布必需门禁。零外网，只连 localhost。
   CI 跑的就是这一档。
-- `maintenance`（`pnpm accept:maintenance`）= 发布档全量 + 深度审计（CSS 域 / 台账治理 /
-  CDN 合同 / Windows 专属自测等）。
+- `maintenance`（`pnpm accept:maintenance`）= 发布档全量 + CSS 域 / 台账治理 / 内容专项检查。
 
 改动时别破坏下面三条原则。先说一个前提：**「不在名单里」有三种，别混为一谈。**
 名单是唯一事实源，但以下脚本**刻意不入档**，不是漏接线——`check-summaries-red.mjs` 与
 `tab-panels-red.mjs`（红控自检，每例要跑一次真门禁或整次 `pnpm build`，太贵，**单跑**）；
-`interaction-check.mjs`（真浏览器交互门禁，`pnpm interaction-check` 单独跑）。另有两个特例：
+`interaction-check.mjs`（真浏览器交互门禁，`pnpm interaction-check` 单独跑）。
+另有一个特例：
 `check-build-warnings` 由 `accept.mjs` 的 `BUILD_WARNING_GATE` 常量单独接线（读第一步写的
-日志，CI 正是自己 build 后 `--skip-build` 复用）；`preview-guard.selftest.mjs` **其实在
-maintenance 档**，只是以 `script:` 字段改名挂成 `preview-guard-selftest`。**⇒ 判断「某道门禁
-有没有接上」要看 `--print-policies` 的输出，不是拿文件名 grep 名单。**
+日志，CI 正是自己 build 后 `--skip-build` 复用）。**⇒ 判断「某道门禁有没有接上」要看
+`--print-policies` 的输出，不是拿文件名 grep 名单。**
 
 三条原则：
 
@@ -267,7 +266,7 @@ GitHub Actions（push main 触发）：`pnpm build` 后把 `dist/` 推送到 `Pa
     ⚠️ 它在 Astro 侧**默认开着**（`@astrojs/markdown-remark` 判的是 `smartypants !== false`），
     本仓库靠 `astro.config.mjs` 显式写 `smartypants: false` 关掉——**别把它打开**，
     正文的字面形态是内容合同。判据必须是**逐字符计数不等式**（产物次数 ≤ 源次数），
-    即 `check-text-literal.mjs`。**一个从不报错的门禁比没有门禁更糟**：它的第一版判「每个
+    按逐字符计数判定。**一个从不报错的门禁比没有门禁更糟**：第一版判「每个
     `…` 在源里都出现过」，结果源里本来就有，注入 `smartypants: true` 照样 exit 0。
 14. **「把字符串当 HTML 吐出去」= 静默空白；判据必须是「未求值即失败」。** 存字符串而非节点树
     ⇒ 侧栏 widget 整个空白，**页高看不见**（空白也是合法盒子），**计算样式看不见**
@@ -453,7 +452,7 @@ GitHub Actions（push main 触发）：`pnpm build` 后把 `dist/` 推送到 `Pa
     实测产物：`$meta.model = "deepseek/deepseek-flash"` ⇒ 每页徽章渲染为 `Flash`（不是完整 ID）。
 38. **⚠️ 判据要能被证伪，而「中文没有词边界」是最常见的永红来源。**
     精简门禁时实测到两类绿灯失效，形态不同但同一根因——**没人注入过真实缺陷**：
-    - **永红**：`audit-deferred` 的 `/留空/` 命中了 `placeholder: '留空表示未更新'`。
+    - **永红**：源码扫描里的 `/留空/` 命中了 `placeholder: '留空表示未更新'`。
       中文没有 `\b`，照搬英文那两条 `TODO`/`stub` 的「单词」写法必然误伤正常文案。
       修法不是改文案迁就门禁，是给中文标记加**上下文**约束（这里用
       `(?:=|return)\s*["']…["']` 并排除 `placeholder`/`label` 这类「本就是提示用户」的字段）。
@@ -472,16 +471,10 @@ GitHub Actions（push main 触发）：`pnpm build` 后把 `dist/` 推送到 `Pa
     要判唯一性就用**集合成员判定**（`cls.split(/\s+/).includes('article')`）或带否定前瞻的整词正则。
     这也是 CLAUDE.md 坑位 16「键必须选稳定的那一层」在选择器一侧的同型。
 39. **合并门禁前先证明重复是「逐字」或「真子集」，否则是在搬代码不是去重。**
-    实测（这一例**已完成**：`check-flip-gates` 已并入 `check-list-controls` 并删除，
-    本条留的是判据不是待办）：两道门禁的 Toggle/Slider 选择器判据
+    实测：两道门禁的 Toggle/Slider 选择器判据
     **md5 相同**、连报错文案都一样，`maskNonCode` 在三道门禁里也是逐字副本。
-    判据是真子集时才可删：list-controls 的 wrapper 判据覆盖 3 页且多两个更严的
-    `data-list-transition-*` 钩子，flip-gates 只覆盖 2 页的 class 形态 ⇒ 后者是前者子集。
-    **⚠️ 但判据「不相交」时不要硬合**：`check-icon-swap`（`<use>`/symbol 闭包）与
-    `check-icon-box`（CSS display 几何）看着都是「图标」，实则一个要 CSS 规则解析器、
-    一个没有，合进来等于把两套解析器和两套自检体系缝在一起——那是**变复杂**不是变简单。
-    那种情况该做的是补齐弱的那道（icon-box 当时零自检，补完 7 例当场抓出
-    「父级 flex 上下文只计数、不满足判据」的真缺陷），而不是删掉或合并。
+    判据是真子集时才可删；但判据「不相交」时不要硬合，否则会把不同解析器和自检体系缝在一起。
+    要么各自独立，要么在确有重复维护成本时重做边界。
 
 ## 开放项
 
@@ -491,7 +484,7 @@ GitHub Actions（push main 触发）：`pnpm build` 后把 `dist/` 推送到 `Pa
 | 搜索流程没有产物侧门禁覆盖 | 覆盖搜索的 `interaction-check.mjs` 刻意不进流水线（`build.yml` 有理由）；`check-runtime-dom` 的 3 页是首页/组件示例/归档 | **已知缺口**，见 `docs/gate-inventory.md` 第 5 节 |
 | 产物 CSS 里有约四分之一类名在全站找不到落点 | 其中一部分是**运行时才有**的类：Twikoo 渲染的 `tk-*`、Shiki 的内部类名、以及原生 `<script>` 挂上的 `*-enter-active` 等 | **未处理**，且**不要照「迁移残留」去删**。⚠️ 那些 `*-enter-*` **名字像 Vue transition，实现是手写 transition**：`src/styles/animation.css` 定义 `.collapse-enter-*` / `.float-in-*`，由 `src/components/blog/BlogSidebar.astro` 用 `COLLAPSE_ENTER`/`COLLAPSE_LEAVE` 数组在运行时切换（`src/components/content/Tab.astro` 另有 `.dropdown-enter-*`）。**删掉它们会直接删坏折叠动画。** 真正无人接手的是死 CSS：`audit-dead-scope.mjs` 明确把这一族排除在外，`check-dead-css` 已于 2026-10-04 退役。要现状就自己 grep **产物**重新统计，别引用任何文档里的数字 |
 | Twikoo 评论库查不到任何评论 | 对全站文章调 `GET_COMMENTS_COUNT`，带/不带尾斜杠都返回 `count: 0` | **pending**（envId 那处已修，见 incidents 档案；若预期有历史评论，要查 Netlify 上那个函数的数据库） |
-| `AI excerpt` / `excerpt-content` 两条断言的自动覆盖 | 原 `check-integration` 有这两条，精简时移交给了 `interaction-check.mjs`——但那道门禁**不进流水线** | **未处理**。若要它们自动生效，应加进 `check-affordances`（release 档、只读 dist）而不是加回 `check-integration` |
+| `AI excerpt` / `excerpt-content` 两条断言的自动覆盖 | 当前由 `interaction-check.mjs` 手动覆盖，不进流水线 | **未处理**。不因单个缺口自动新增长期门禁 |
 
 ## Agent skills
 

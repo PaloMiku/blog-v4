@@ -60,7 +60,7 @@ function controlClass(control?: string) {
 	/*
 	 * ⚠️ 这四条 `> .chat-*` 规则**必须留在 `.chat` 内部**（花括号深度 1），
 	 * 不能挪回顶层。原因见 `PostSurround.astro:95` 的同款写法与
-	 * `scripts/check-dropped-css.mjs`：
+	 * 样式规则的取舍依据：
 	 *
 	 * 顶层（深度 0）的裸子代选择器 `> .chat-body { … }` 是**非法**的顶层 CSS。
 	 * 浏览器与压缩器在顶层遇到 `>` 会直接丢弃整条规则，**报错都没有**：

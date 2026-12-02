@@ -8,8 +8,7 @@
 #
 # 验收由 `node scripts/accept.mjs --skip-build` 一条命令跑完，与本地默认档
 # **同一份门禁名单**（就在 scripts/accept.mjs 里）。2026-10-04 之前这里是 13 个
-# 手抄的步骤，那份手抄清单已经漂过：本地新增的门禁没同步过来，抓到真缺陷最多的
-# check-affordances 就只在本地跑；而 PowerShell 门禁在 ubuntu runner 上结构上跑
+# 手抄的步骤，那份手抄清单已经漂过：本地新增的门禁没同步过来；而 PowerShell 门禁在 ubuntu runner 上结构上跑
 # 不起来，那 10 道只能永远缺席。全部迁到 node 之后这两种漂移都从结构上消失了。
 #
 # 门禁名单不在这个文件里，所以这里也就不再复述成员——复述就是第二份真相，
@@ -108,8 +107,7 @@ jobs:
       # 验收：一条命令跑完默认档的全部门禁。
       #
       # 2026-10-04 之前这里是 13 个手抄的 `- name: Gate: x` 步骤。抄清单的代价
-      # 已经付过两次：一是清单会漂（本地加了门禁，CI 没加，于是抓到真缺陷最多的
-      # check-affordances 只在本地跑）；二是 PowerShell 门禁在 ubuntu runner 上
+      # 已经付过两次：一是清单会漂（本地加了门禁，CI 没加）；二是 PowerShell 门禁在 ubuntu runner 上
       # 结构上跑不起来，那 10 道只能永远缺席。门禁全部迁到 node 之后，两种漂移
       # 都从结构上消失了——CI 与本地跑的是同一份名单，就在 scripts/accept.mjs 里。
       #

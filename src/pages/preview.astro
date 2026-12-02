@@ -11,8 +11,7 @@
  *    没有 FLIP 包装——这里按任务要求给三个列表页统一接上，好让排序也有过渡动画。
  *    两层 wrapper 都不参与高度（`.list-transition-content` 只是 `display: flow-root`），
  *    对页高门禁无影响。
- *    **别把它删掉去「对齐线上」**：`scripts/check-list-controls.mjs` 把这段标记当成
- *    不变式（还有一条负控：摘掉 wrapper 必须让该门禁变红）。
+ *    **别把它删掉去「对齐线上」**：这层 wrapper 是排序过渡动画所需的不变式。
  * 2. **条目仍包在 `<li>` 里**。`Article.astro` 不接受任意 `data-*`
  *    （Astro 没有 attribute fallthrough），而页面脚本要靠 `data-date` / `data-category`
  *    排序与筛选，只能由外层 `<li>` 承接。Nuxt 侧是卡片直接挂在 `<menu>` 下。

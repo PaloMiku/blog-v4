@@ -117,8 +117,7 @@ const KNOWN = [
 		 * 原先还有第二条 `:where(.tk-preview-container,.tk-content)`：它按「DOM 出现
 		 * 0 次 ⇒ 不变式按 0 自动成立」入册，迁走之后连可复算的对象都没有了。
 		 * 留着它正是本文件头警告的那种例外——一条指向空气的 KNOWN 会掩盖
-		 * 「有人又把规则写回组件里」。那个方向现在由 `check-comment-contract`
-		 * 判据 4 正面接管（组件 `<style>` 里出现任何 `tk-` 选择器即红）。
+		 * 「有人又把规则写回组件里」。Twikoo 组件样式合同目前没有自动门禁，改动时需人工复核。
 		 *
 		 * 键只能是 `#twikoo`：`subjectOf()` 取的是选择器的**第一个复合选择器**，
 		 * `.tk-admin-container` 不在主体位上，写成整条会永远对不上。

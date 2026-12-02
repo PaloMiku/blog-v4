@@ -114,7 +114,7 @@ function initialIcon() {
  * `<Icon class="tip-icon icon-copy" />` 传下去的，落到 astro-icon 子组件自己的
  * 根元素上，带的是**子组件的** scope id，本组件的 scoped 选择器永远匹配不到。
  * 漏写时的症状很隐蔽——`audit-dead-scope` 报的是「1 条 scoped 规则够不到任何元素」，
- * 而这条规则本该命中 128 个元素（audit-css-blocks 口径），
+ * 而这条规则本该命中大量元素，
  * 页面高度与计算样式对比**都看不见**（只差一个 `vertical-align`）。
  */
 :global(.tip-icon) {

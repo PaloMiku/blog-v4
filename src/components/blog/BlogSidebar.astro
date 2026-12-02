@@ -302,8 +302,8 @@ const iconNav = appConfig.footer.iconNav
 	/**
 	 * Vue <Transition name="collapse"> 用的类名。写成完整字面量（而不是
 	 * `collapse-${phase}-from` 拼字符串），一是 animation.css 里的规则名要能
-	 * 逐字对上，二是产物 JS 里必须留有这六个名字——`scripts/check-affordances.mjs`
-	 * 正是靠它们判定「类名真的被代码打上」（只存在于 CSS 里等于没接）。
+		 * 逐字对上；产物 JS 里也必须留有这六个名字，才能确认类名真的由代码打上，
+		 * 而不是只存在于 CSS 里。
 	 */
 	const COLLAPSE_ENTER = ['collapse-enter-from', 'collapse-enter-active', 'collapse-enter-to']
 	const COLLAPSE_LEAVE = ['collapse-leave-from', 'collapse-leave-active', 'collapse-leave-to']
@@ -683,7 +683,7 @@ const iconNav = appConfig.footer.iconNav
 	 * 且计算值与线上（flex item 被块化成 `block`）一致。
 	 *
 	 * 页脚早就有这条（`.sidebar-footer menu a .nav-icon .iconify{display:block}`），
-	 * 只有导航项漏了。`scripts/check-icon-box.mjs` 盯住这一条。
+	 * 只有导航项漏了。
 	 */
 	display: block;
 }

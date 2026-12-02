@@ -29,7 +29,7 @@
  * 都会被它反压回去（`OwO-body` 的圆角曾是 0 就是这条）。本文件的应对是
  * **用 `#twikoo` 前缀换来 (1,x,0) 的特异性**，而不是 `!important`；
  * 代价是 Twikoo 内部若也用带 id 的写法（`.twikoo` 是它的类名，不是 id），
- * 我们仍然领先（见 `check-comment-contract` 判据 2——它要求每条 `tk-*` 都带锚点）。
+ * 我们仍然领先：每条 `tk-*` 选择器都应带组件锚点。
  *
  * ## 顺序：必须排在 `main.css` 之后
  *
@@ -620,9 +620,9 @@
  * （`.OwO .OwO-body.OwO-body` 是 (0,3,0)，压过 Twikoo 的 0,2,0，且不依赖 id）。
  * 不用 `!important`：类重复已经够了，而它会把读者自己的浏览器扩展样式一起压掉。
  *
- * 门禁 `check-comment-contract` 判据 2 为此留了一个**具名例外**：
+ * 为此留了一个**具名例外**：
  * 只有 `.OwO` 这一族可以不带 `#twikoo` 锚点，且必须靠重复类达到 (0,3,0)
- * （见那边的 `NO_ANCHOR_ALLOWED` 与特异性判据）。 */
+ * （见选择器下方的特异性规则）。 */
 .OwO .OwO-body.OwO-body {
 	border: 1px solid var(--c-border-strong);
 	border-radius: 1rem;
@@ -694,8 +694,7 @@
  * 实测症状：`.tk-admin-container` 尺寸 1265×900 = 视口 99%，
  * 底色 `rgb(41,44,50)`，整页只剩一块灰，且所有点击穿透到下面（看不见的东西）。
  *
- * 判据：`check-comment-contract` 的 `MOUNT_POINTS` 会拒收这条选择器上的
- * 任何涂装属性（`background*` / `border*` / `box-shadow` / `outline`），
+ * 维护时需确认这条选择器上没有涂装属性（`background*` / `border*` / `box-shadow` / `outline`），
  * 只允许定位与层级。外观一律写在内层 `.tk-admin` / `.tk-panel` 上。
  */
 

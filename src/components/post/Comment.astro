@@ -74,7 +74,7 @@ import { twikoo } from '../../config/integrations'
 
 			⚠️ 这段标记是**契约的一部分**：`comment.css` 的 §0 按
 			`.comment-placeholder` 选择，删掉 class 会让契约里的那条规则变成
-			死规则，门禁 `check-comment-contract` 会红。
+			死规则，改动评论样式时需确认该规则仍有对应的运行时元素。
 		*/}
 		<div class="comment-placeholder" data-comment-placeholder>
 			<div class="comment-placeholder-bar"></div>
@@ -307,10 +307,8 @@ import { twikoo } from '../../config/integrations'
  * 而 Twikoo 2.0.12 会渲染约 160 个，剩下的部分保持默认蓝 `#409eff` 与
  * `#909399` 灰阶；更要命的是同一属性有两处来源，改样式时只能靠猜。
  *
- * 判据：`scripts/check-comment-contract.mjs` 会把本文件里**任何**
- * `tk-` / `OwO-` 选择器判红（只放行上面那条固定的 `tk-admin-container`
- * 定位规则），所以「顺手在这里补一条」的下一步是红门禁，
- * 而不是再次出现两套来源。
+ * 评论样式维护时应避免在本文件增加 `tk-` / `OwO-` 选择器（只保留上面那条固定的
+ * `tk-admin-container` 定位规则），以免重新出现两套来源。
  */
 .z-comment {
 	/* 原版由 tippy 负责浮层定位（fixed），这里改为 absolute，需要一个定位参照 */

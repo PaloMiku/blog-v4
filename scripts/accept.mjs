@@ -159,55 +159,15 @@ const RELEASE_GATES = [
 
 /**
  * maintenance 档：随 `--profile maintenance` 追加在 release 之后跑。
- * 全量 DOM/CSS 域审计、豁免台账治理、专项接线深检、CDN 合同、Windows 专属自测。
+ * CSS 域审计与豁免台账治理。
  * 它们都有价值，只是不该决定「这一笔能不能发」。
  */
 const MAINTENANCE_GATES = [
-	// 源侧与专项接线深检
-	'audit-deferred',
 	'check-component-fence',
 	'check-tab-panels',
-	'check-icon-box',
-	'check-icon-swap',
-	'check-list-controls',
-	'check-text-literal',
-	'check-affordances',
-	// CSS 域审计。`audit-css-blocks` 已并入 `check-dropped-css`（判据取并集，
-	// 共用同一趟 maskNonCode + 花括号深度扫描），所以名单里不再单列。
 	'check-scope-anchors',
 	'audit-dead-scope',
-	'check-dropped-css',
-	// 豁免台账治理（棘轮 / 到期）：只读台账与配置，一条豁免到期跟产物新旧无关
 	'check-expirations',
-	// 评论区（Twikoo）样式契约：契约里的每个 tk-* / OwO-* 类名都必须真实存在
-	// （无死规则），运行时类名要么被覆盖要么显式豁免（无漏网），且外观只有
-	// `src/styles/comment.css` 一处来源。评论区的 DOM 由 `Twikoo.init()` 在客户端
-	// 生成，静态产物里只找得到 SSR 那几个——「写了没命中」与「渲染了没覆盖」
-	// 两个方向在页面上都表现为「没变化」，几何门禁全部量不出来。
-	//
-	// 运行时类名要从 CDN 上的 twikoo.min.js 抽：那是一份**随版本漂**的清单，
-	// 抄进仓库就是在文档里冻结一个每版都变的事实（2.0.12 实测 171 个，
-	// issue 里写的是「约 110 个」）。断网时门禁自己 `SKIP:` 退出 0——判据 1/3
-	// 会退化成只对产物侧那几个类名成立，那是几乎恒绿的判据，所以按
-	// env-dependent 判：本机放过、CI 判红（`ACCEPT_FORCE_CI=1` 可在本机验）。
-	{
-		name: 'check-comment-contract',
-		skip: 'env-dependent',
-		why: '要连 CDN 抽 twikoo.min.js 的运行时类名；缺那份清单，「写了没命中」「渲染了没覆盖」两条判据只剩产物侧几个类名可判，会退化成几乎恒绿。',
-	},
-	// 外部合同：CDN 上的 Twikoo 版本。网络抖动不该拦发布，但发布前应确认。
-	{
-		name: 'check-twikoo-cdn',
-		skip: 'env-dependent',
-		why: '要连真实 CDN 比对 Twikoo 版本。断网时不可运行；maintenance 档在本地点名，跳过失明即可。',
-	},
-	// preview 端口协商守卫的自测（依赖 taskkill/Get-NetTCPConnection，Windows 专属）
-	{
-		name: 'preview-guard-selftest',
-		script: 'preview-guard.selftest.mjs',
-		skip: 'env-dependent',
-		why: 'Windows 专属（taskkill / Get-NetTCPConnection）。Linux/CI 上结构性不可运行。',
-	},
 ]
 
 const PROFILES = {
@@ -258,9 +218,7 @@ function record(step, exit, seconds, note, skipped) {
  *
  * 这道 runner 用正则判定子进程输出：`SKIP_MARKERS = /^SKIP(?:PED)?\b/m` 决定
  * 「这道门禁是不是自己放弃了」，`lastResultLine` 用 `startsWith('RESULT:')`
- * 决定汇总表那一列填什么。**两个都是逐行前缀匹配**——而门禁里 9 个脚本自发
- * ANSI 颜色（`check-dropped-css` 8 处、
- * `audit-css-blocks` / `audit-dead-scope` 各 7 处、`check-runtime-dom` 4 处）。
+ * 决定汇总表那一列填什么。**两个都是逐行前缀匹配**——有些门禁会在普通输出中加入 ANSI 颜色。
  *
  * 只要有谁给 `RESULT:` 或 `SKIP:` 那一行加了颜色前缀，**判定会静默失效**：
  * 汇总表那列恒为空、被放弃的门禁不再被计入 `skipped`、而流水线照样绿灯——

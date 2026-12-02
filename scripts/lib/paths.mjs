@@ -27,9 +27,8 @@
  * ## 为什么路径必须从 `import.meta.url` 解析
  *
  * 不能用 `process.cwd()`。门禁既可能被 `accept.mjs` 以 `cwd: ROOT` 起，也可能被
- * 人从任意目录手工 `node scripts/xxx.mjs`；`check-runtime-dom.mjs:35` 与
- * `preview-guard.selftest.mjs:7` 现在就写着 `process.cwd()`，它们只是**恰好**
- * 总是被以仓库根为 CWD 调起。`Resolve-Path '..\x'` 跟的是进程 CWD 而不是脚本
+ * 人从任意目录手工 `node scripts/xxx.mjs`；`check-runtime-dom.mjs:35` 现在就写着
+ * `process.cwd()`，它只是**恰好**总是被以仓库根为 CWD 调起。`Resolve-Path '..\x'` 跟的是进程 CWD 而不是脚本
  * 位置（坑位 25 已经为此付过一次学费）。
  */
 import fs from 'node:fs'

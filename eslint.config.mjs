@@ -6,8 +6,8 @@ import { defineConfig } from 'eslint/config'
 //   - 删掉全部 `vue/*` 规则与 `app/pages/**/*.vue` 覆盖段：Nuxt 源码树（`app/`）已删除，
 //     `src/` 下现在 **0 个 .vue 文件**（`vue()` 集成是最后残留，见下）。
 //   - `content/**` → `src/content/**`：内容根搬了家。
-//   - CSS 块从 `app/**/*.css` 改指 `src/styles/**/*.css`：那是现在唯一存活的 .css 来源；
-//     组件内的 `<style>` 块由 audit-css-blocks.mjs 与 astro 自带的样式处理覆盖。
+//   - CSS 块从 `app/**/*.css` 改指 `src/styles/**/*.css`：那是仓库里的独立 CSS 文件来源；
+//     组件样式随 Astro 组件维护。
 //
 // `vue` / `@astrojs/vue` 这两个依赖现在只服务于 astro.config.mjs 里的 `vue()` 一行，
 // 摘掉它是接管后的可选清理（先确认没有 .vue 文件，再删那两行），本次没做。

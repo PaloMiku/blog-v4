@@ -8,7 +8,7 @@
  *     walk(dir, out = [])            ×10   最常见：`readdirSync` + `statSync`，无过滤
  *     walk(dir)                       ×2   同上但返回新数组、且对目录不存在时返回 []
  *     walk(dir, ext)                  ×1   按扩展名筛（`check-scope-anchors`）
- *     walk(dir, test, out = [])       ×2   按自定义谓词筛（`check-mdc-eval` / `check-text-literal`）
+ *     walk(dir, test, out = [])       ×2   按自定义谓词筛（`check-mdc-eval` / 其它调用方）
  *     箭头函数                        ×2   额外跳过若干目录（`compare-remote-sitemap`）
  *     walkFiles(dir)                  ×1   `withFileTypes` 版，只收 `isFile()`
  *     walkMdx(dir, out = [])          ×1   硬编码 `.mdx`
@@ -30,8 +30,7 @@
  *    遍历顺序逐条插入 Map，不排序时报告里 3 条规则的先后就跟着文件系统走。
  *    把它改成默认排序，一句话的 diff 让它的输出整段换了顺序——而这次重构的硬约束
  *    是「输出逐字不变」，所以**排序必须是 opt-in，不能是默认**。
- *    两个真需要可复现顺序的门禁显式声明：`audit-deferred`（注释写着「排序只为让
- *    报告逐次可复现」）与 `check-content-preservation`（「顺序决定 unmapped 列表的
+ *    真需要可复现顺序的门禁显式声明：`check-content-preservation`（「顺序决定 unmapped 列表的
  *    「前 10 个」」）。顺带记一笔：**其余那些不排序的门禁，报告顺序本来就不可复现**
  *    ——同��份源码两次跑可能给出不同的条目次序。这不是本次要改的（改了就是行为变更），
  *    但要改的话得单独一次改动、逐个门禁对着基线验。
