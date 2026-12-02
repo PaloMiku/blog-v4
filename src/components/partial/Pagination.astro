@@ -206,7 +206,13 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 	display: flex;
 	max-width: calc(100vw);
 	margin: 1rem auto;
-	border: 1px solid var(--c-border-strong);
+	/*
+	 * 描边跟卡片一族走 `--ld-border-card`，不用 `--c-border-strong`：
+	 * 后者是**控件识别边界**（56% / 48%），压在 `--ld-bg-card` 上是 3.4:1 / 2.6:1，
+	 * 而卡片只需要「看得出有个边」——实测 88% / 28% 对应 1.33:1 / 1.45:1。
+	 * 分页条本身已靠双层阴影与页面底分离，再加一道重线就成了双框。
+	 */
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5rem;
 	box-shadow: var(--box-shadow-card);
 	background-color: var(--ld-bg-card);
