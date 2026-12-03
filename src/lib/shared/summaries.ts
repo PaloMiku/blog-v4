@@ -4,8 +4,7 @@
  * mdx 管**写了什么**，JSON 管**怎么向读者描述它**。
  *
  * 本模块无 astro 依赖，`pnpm summary` 与 `scripts/check-summaries.mjs`
- * 与站点构建共用同一份规则（见 CLAUDE.md 坑位 23 的同族教训：
- * 判据与写入口若各持一份算法，漂移只是时间问题）。
+ * 与站点构建共用同一份摘要规则。
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -21,9 +20,9 @@ export interface SummaryEntry {
 
 export interface SummaryFile {
 	$meta?: {
-		/** 完整的模型 ID（复现调用需要的那个字符串），空串 ⇒ 徽章不渲染 */
+		/** 完整的模型 ID（复现调用需要的那个字符串），空串 ⇒ 未记录模型 */
 		model?: string
-		/** 徽章显示用的短名；缺省时由 deriveModelLabel 从 model 推导 */
+		/** 模型短名；缺省时由 deriveModelLabel 从 model 推导 */
 		modelLabel?: string
 	}
 	entries?: Record<string, SummaryEntry>
@@ -62,7 +61,7 @@ export function hashSource(body: string): string {
 	return createHash('sha256').update(normalizeSource(body), 'utf8').digest('hex').slice(0, 16)
 }
 
-/** 徽章短名的长度上限；超了说明推导没起到「给人话看」的作用 */
+/** 模型短名的长度上限；超出时保留原始模型 ID */
 const LABEL_MAX = 40
 
 /**
@@ -107,7 +106,7 @@ function splitWords(text: string): string[] {
 }
 
 /**
- * 拼出徽章要显示的词组。
+ * 从模型 ID 派生可读短名。
  *
  * ## 只用型号段，不拼厂商名
  *
@@ -142,19 +141,13 @@ function titleize(word: string): string {
 }
 
 /**
- * 从模型 ID 推出给人看的短名。
+ * 从模型 ID 派生可读短名，用作摘要来源元数据。
  *
- * ## 为什么需要它
+ * 模型 ID 是**路由标识**不是产品名：`deepseek/deepseek-v3.1-terminus:free`
+ * 有 35 个字符，`moonshotai/kimi-k2-0905-preview` 有 31 个。JSON 保留完整 ID
+ * 供复现调用，`modelLabel` 保存短名，方便阅读和后续展示。
  *
- * 徽章是 `0.75rem` 加粗胶囊，和「智能摘要」标签并排。模型 ID 是**路由标识**不是产品名：
- * `deepseek/deepseek-v3.1-terminus:free` 35 个字符，`moonshotai/kimi-k2-0905-preview`
- * 31 个 —— 原样塞进徽章既占地方又读不懂。JSON 里存完整 ID（复现调用需要那个字符串），
- * 界面显示短名，两件事分开。
- *
- * ## 推导不出就退回原值
- *
- * 宁可让徽章长着，也不要空，也不要只剩 `4 70B` 这种碎片 —— 那比原样显示还糟，
- * 读者完全不知道是什么模型。剥到空、或剥完超出长度上限，都退回完整 ID。
+ * 推导不出可读短名时，或结果只剩 `4 70B` 这类碎片时，退回完整 ID。
  *
  */
 export function deriveModelLabel(model?: string, label?: string): string {
@@ -180,6 +173,67 @@ export function deriveModelLabel(model?: string, label?: string): string {
 	const words = labelWords(vendor, tail).filter(w => !VERSION_STAMP.test(w))
 	const titled = words.map(titleize).join(' ')
 	return titled.length > LABEL_MAX ? id : titled
+}
+
+/**
+ * 厂商 slug → `simple-icons` 图标名。
+ *
+ * 键取模型 ID 里 `/` 之前的那一段（小写）。别名（`mistral` / `moonshot` /
+ * `alibaba`）不是笔误：OpenRouter 的 slug 与厂商自己的写法并不总一致，
+ * 而这段代码只负责「能认出是哪家」，认不出时返回空串即可，不必穷举。
+ */
+const VENDOR_ICONS: Record<string, string> = {
+	'alibaba': 'simple-icons:qwen',
+	'anthropic': 'simple-icons:anthropic',
+	'baidu': 'simple-icons:baidu',
+	'bytedance': 'simple-icons:bytedance',
+	'deepseek': 'simple-icons:deepseek',
+	'google': 'simple-icons:googlegemini',
+	'meta': 'simple-icons:meta',
+	'meta-llama': 'simple-icons:meta',
+	'mistral': 'simple-icons:mistralai',
+	'mistralai': 'simple-icons:mistralai',
+	'moonshot': 'simple-icons:moonshotai',
+	'moonshotai': 'simple-icons:moonshotai',
+	'openai': 'simple-icons:openai',
+	'qwen': 'simple-icons:qwen',
+	'x-ai': 'simple-icons:x',
+	'xai': 'simple-icons:x',
+}
+
+/**
+ * 型号家族 → 图标。给**没有厂商段的裸 ID** 用（自建端点常见 `kimi-k2`、`gpt-4o`）。
+ * 判据只看型号首词，与 `labelWords` 的去重判据同源。
+ */
+const FAMILY_ICONS: Record<string, string> = {
+	claude: 'simple-icons:anthropic',
+	deepseek: 'simple-icons:deepseek',
+	gemini: 'simple-icons:googlegemini',
+	gpt: 'simple-icons:openai',
+	grok: 'simple-icons:x',
+	kimi: 'simple-icons:moonshotai',
+	llama: 'simple-icons:meta',
+	mistral: 'simple-icons:mistralai',
+	qwen: 'simple-icons:qwen',
+}
+
+/**
+ * 从模型 ID 派生厂商图标（`simple-icons:*`），认不出时返回空串。
+ *
+ * 只认厂商段与型号首词，**不猜**：模型 ID 是路由标识，`vendor/preview`
+ * 这类没有信息量的尾部照样会走到这里，此时返回空串，由调用方决定只显示名字。
+ */
+export function deriveModelIcon(model?: string): string {
+	const id = typeof model === 'string' ? model.trim().toLowerCase() : ''
+	if (!id)
+		return ''
+	const slash = id.indexOf('/')
+	const vendor = slash > 0 ? id.slice(0, slash) : ''
+	if (vendor && VENDOR_ICONS[vendor])
+		return VENDOR_ICONS[vendor]
+	const tail = slash > 0 ? id.slice(slash + 1) : id
+	const family = splitWords(tail)[0]?.toLowerCase() ?? ''
+	return FAMILY_ICONS[family] ?? ''
 }
 
 /** 读出后 `$meta` / `entries` 一定存在（缺字段时补空对象），调用方不必再判空 */

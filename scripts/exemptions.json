@@ -7,9 +7,9 @@
     "overdueRule": "默认 0：任何一条 expires 早于「站点时区的今天」即红。放宽成允许 N 条逾期是被允许的出路，但把 maxOverdue 从 0 调大本身就是一行 diff，必须写清为什么现在能容忍 N 条——那行 diff 就是 review 的落点。三个出口：给规则补锚点（删条目）/ 复核后写清具体理由（重写条目）/ 直接删。批量续期要改这个文件，有 diff。绝不降级成只警告不失败——那等于回到原状。",
     "expiryBatch": "31 条同一天（2026-11-04）到期，所以 2026-11-05 起门禁会一次性全红。这是有意的：一次偿还比每天红一条更容易被当成一件正事做；而错开到期日只会把 31 次红摊成 31 天、每次都「先改一条再说」。",
     "timezone": "Asia/Shanghai",
-    "timezoneRule": "与 src/config/blog.ts 的 blogConfig.timeZone 必须一致；不一致即红。日期一律按纯日期（YYYY-MM-DD）比较，不依赖跑门禁那台机器的本地时区（坑位 26：check-dates 在 TZ=UTC 的 CI runner 上红过 40 页）。",
+    "timezoneRule": "与 src/config/blog.ts 的 blogConfig.timeZone 必须一致；不一致即红。日期一律按纯日期（YYYY-MM-DD）比较，按站点时区计算今天。",
     "opened": "2026-10-04",
-    "history": "2026-10-04 从 check-scope-anchors.mjs 迁出。迁移前条数在文档里漂过多次：门禁头写「32」、CLAUDE.md 开放项写「33」、那边又说「2026-10-04 删掉两条 tippy 宿主规则后是 29」——而数组里实际是 31 条。三处全错，且没有一个是对着数组数的。baseline 因此取实测值 31 而不是计划里写的 29：把基线设在 29 会让门禁一上线就红，而「上线即红」在这里分不清是真欠债还是抄错了数，实测数才是唯一能站住的那个。成因见 history 后半段：只靠注释标记的债务，19 种 test smell 里 9 种既不快也不慢。"
+    "history": "基线来自台账迁出时的实际条目数。"
   },
   "exemptions": [
     {
@@ -110,13 +110,13 @@
     },
     {
       "key": "Pagination\t:global(::view-transition-group(article-pagination)), :global(::view-transition-new(article-pagination))",
-      "reason": "分页条要关掉过渡动画。Astro 里同层嵌套的 :global 不会传播给内部选择器（CLAUDE.md 坑位 2），所以原本两条嵌套的规则必须各自写全，并且都写平。",
+      "reason": "分页条要关掉过渡动画。Astro 里同层嵌套的 :global 不会传播给内部选择器，所以原本两条嵌套的规则必须各自写全，并且都写平。",
       "added": "2026-10-04",
       "expires": "2026-11-04"
     },
     {
       "key": "Pagination\t:global(::view-transition-old(article-pagination))",
-      "reason": "分页条快照的旧快照一侧，同样要 animation: none。写成扁平的顶层规则是因为 Astro 里同层嵌套的 :global 不会传播给内部选择器（CLAUDE.md 坑位 2），两条一起写进 group/new 那条会失效。",
+      "reason": "分页条快照的旧快照一侧，同样要 animation: none。写成扁平的顶层规则是因为 Astro 里同层嵌套的 :global 不会传播给内部选择器，两条一起写进 group/new 那条会失效。",
       "added": "2026-10-04",
       "expires": "2026-11-04"
     },
@@ -171,12 +171,6 @@
     {
       "key": "Tip\t:global(.tip-icon)",
       "reason": "class 通过 <Icon class=\"tip-icon icon-copy\" /> 传下去，落在 astro-icon 子组件自己的根上，主体确实拿不到本组件的锚点。2026-10-03 补上：此前写成 scoped .tip-icon，永不匹配，丢了 display:inline-block / font-size:1em / vertical-align:top。",
-      "added": "2026-10-04",
-      "expires": "2026-11-04"
-    },
-    {
-      "key": "Excerpt\t:global(.ai-gpt-icon)",
-      "reason": "模板里经 <Icon class=\"ai-gpt-icon\" /> 传给子组件，元素由 astro-icon 渲染、带着它自己的 cid；写 scoped 会编译成带 Excerpt 自己的 cid 的选择器，永不匹配。该 class 全站只此一处使用，改 global 不会波及别处（findings §50）。",
       "added": "2026-10-04",
       "expires": "2026-11-04"
     },

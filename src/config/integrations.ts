@@ -36,6 +36,3 @@ export const twikoo = {
 	// preconnect 用 origin 即可，不必写到函数路径。
 	preload: 'https://twikoo.sotkg.com/',
 }
-
-/** 摘要块（`Excerpt.astro`）的静态文案；生成来源徽章是数据，取自 summaries.json，不在这里 */
-export const excerptLabel = '智能摘要'

@@ -7,48 +7,34 @@
  * 动画与折叠交给原生 `<script>` 在挂载后接管。
  *
  * ═══ 与 Nuxt 版的差异 ═══
- * 1. label 的真相源是 `src/config/integrations.ts` 的 `excerptLabel`（含硬编码
- *    的 animation / caret 默认值，见下方 excerptConfig 的注释）。
- * 2. `isNarrowScreen` 不再是响应式状态：折叠开关的**长度**条件
- *    （`excerpt.length > 80`）是构建期常量，直接决定是否输出按钮；
- *    **屏幕宽度**条件沿用原组件自带的 `.hide-on-wide` 媒体查询，可见行为一致。
- * 3. `import.meta.dev` 下对 props 的 `watch`（HMR 时重播动画）不移植：
+ * 1. 摘要入口在所有屏宽下都显示，点击后展开或收起完整摘要。
+ * 2. `import.meta.dev` 下对 props 的 `watch`（HMR 时重播动画）不移植：
  *    静态产物没有 props 更新，那段逻辑只服务 Vue 的开发体验。
- * 4. `isReducedMotion` 只在渲染时读一次（见 renderExcerpt），
+ * 3. `isReducedMotion` 只在渲染时读一次（见 renderExcerpt），
  *    原版额外注册的 `prefers-reduced-motion` change 监听没有可观察效果，一并省掉。
  */
+
 import Icon from '../Icon.astro'
-import { excerptLabel } from '../../config/integrations'
 
 interface Props {
 	/** 完整长摘要，来自 `src/data/summaries.json`（loader 注入的 `summary`） */
 	excerpt: string
-	/**
-	 * 徽章上显示的**短名**，构建期已由 `deriveModelLabel` 从完整模型 ID 推导好。
-	 * **空串 / 缺省时不渲染徽章**——没有可信的来源就不标，
-	 * 宁可空着也不显示一个猜的模型名。
-	 */
+	/** 摘要来源模型的短名（`summaryModel`），空串时胶囊退化为「AI 摘要」 */
 	model?: string
+	/** 同一模型的厂商图标名（`summaryModelIcon`），认不出时为空 */
+	modelIcon?: string
 }
 
-const { excerpt, model } = Astro.props
+const { excerpt, model = '', modelIcon = '' } = Astro.props
 
-
-/*
- * ⚠️ 同源内联，非重复定义：label 的真相源是 `src/config/integrations.ts` 的
- * `excerptLabel`（集成/文案域）；animation / caret 是硬编码默认值，
- * badge 是数据（`src/data/summaries.json` 的 `$meta.modelLabel`）由 prop 传入。
- */
 const excerptConfig = {
 	animation: true,
 	caret: '_',
-	label: excerptLabel,
-	/** 空串 ⇒ 徽章整块不输出 */
-	badge: model ?? '',
 }
 
-/** 折叠开关的长度条件，对应 Nuxt 版的 `excerpt.length > 80` */
-const collapsible = excerpt.length > 80
+/** 胶囊文案：模型名优先，没有来源元数据时退回中性的「AI 摘要」 */
+const sourceLabel = model || 'AI 摘要'
+
 ---
 
 {/* 对应原模板的 `v-if="excerpt"`：JSON 里没有该条目的 summary 时整块不输出 */}
@@ -59,14 +45,26 @@ const collapsible = excerpt.length > 80
 		data-excerpt-caret-char={excerptConfig.caret}
 		data-excerpt-animation={String(excerptConfig.animation)}
 	>
-		<div class="ai-excerpt-header">
-			<div class="ai-excerpt-title">
-				<span class="ai-icon-gpt">
-					<Icon name="simple-icons:openai" class="ai-gpt-icon" />
+		<div class="ai-excerpt-toggle-outer">
+			<button
+				class="ai-excerpt-toggle"
+				type="button"
+				aria-controls="excerpt-content"
+				aria-expanded="false"
+				data-excerpt-toggle-btn
+			>
+				<span class="ai-excerpt-toggle-leading">
+					<span class="ai-excerpt-toggle-sparkle"><Icon name="tabler:sparkles" /></span>
+					<span>AI</span>
 				</span>
-				<span class="ai-excerpt-label">{excerptConfig.label}</span>
-			</div>
-			{excerptConfig.badge && <span class="ai-excerpt-badge">{excerptConfig.badge}</span>}
+				<span class="ai-excerpt-toggle-trailing">
+					<span class="ai-excerpt-source">
+						{modelIcon && <Icon name={modelIcon} />}
+						<span class="ai-excerpt-source-text">{sourceLabel}</span>
+					</span>
+					<span class="ai-excerpt-toggle-chevron"><Icon name="tabler:chevron-down" /></span>
+				</span>
+			</button>
 		</div>
 
 		{/*
@@ -83,22 +81,6 @@ const collapsible = excerpt.length > 80
 		>
 			<span data-excerpt-text>{excerpt}</span><span data-excerpt-caret />
 		</div>
-
-		{collapsible && (
-			<div class="ai-excerpt-toggle-outer hide-on-wide" data-excerpt-toggle>
-				<div class="ai-excerpt-toggle-wrap">
-					<button
-						class="ai-excerpt-toggle"
-						type="button"
-						aria-controls="excerpt-content"
-						aria-expanded="false"
-						data-excerpt-toggle-btn
-					>
-						展开全部
-					</button>
-				</div>
-			</div>
-		)}
 	</div>
 )}
 
@@ -106,20 +88,6 @@ const collapsible = excerpt.length > 80
 	/*
 	 * 打字机动画。Nuxt 版是 `for (const char of content) { ...; await delay(50) }`，
 	 * 这里换成原生 setTimeout 链——固定 50ms 的延时不值得把工具库打进客户端 chunk。
-	 *
-	 * ⚠️ 下面这个 768 是全站断点之一，**刻意没有提成常量**。试过
-	 * `import { NARROW_VIEWPORT_PX } from '../../lib/app-config'`，实测代价：
-	 *   1. `app-config.ts` 顶层 `import { Temporal } from 'temporal-polyfill'`，
-	 *      rollup 没有把它 tree-shake 掉，于是 56 KB 的 temporal-polyfill
-	 *      被拉进 Excerpt 的 chunk；而 Excerpt 挂在 `[...slug].astro` 上，
-	 *      等于**38 篇文章每篇都多下一个 56 KB 依赖**去换一个常量；
-	 *   2. 本脚本原先是**内联**进 HTML 的（实测 38 页皆如此），
-	 *      一旦有 import 就会被抽成独立 chunk，38 页的 HTML 全部变化。
-	 * 为 1 个数字付这个代价不划算，故维持字面量。
-	 * 真要统一断点，得先让 `app-config` 能被安全 tree-shake，
-	 * 或者把断点放进一个无依赖的小模块——两者都超出纯重构的范围。
-	 *
-	 * 改断点时记得 CSS 侧那 11 处 768（本组件的 `.ai-excerpt-*` 规则也在其中）要同改。
 	 */
 	function typeExcerpt(root, textEl, caretEl, full) {
 		textEl.textContent = ''
@@ -149,27 +117,18 @@ const collapsible = excerpt.length > 80
 			return
 
 		const full = textEl.textContent ?? ''
-		// 断点 768：与 CSS 侧那 11 处硬编码同值，改动需两处同改（理由见 <script> 头注）
-		const narrow = window.matchMedia('(max-width: 768px)')
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-		// 对应 Nuxt 版的 isFolded 初值 true；宽屏时下面两个 class 都不会加上
-		let folded = true
+		let expanded = false
 
 		function applyFold() {
-			const isNarrow = narrow.matches
-			box.classList.toggle('ai-excerpt-content-folded', isNarrow && folded)
-			box.classList.toggle('ai-excerpt-content-unfolded', isNarrow && !folded)
-			if (toggleBtn) {
-				toggleBtn.setAttribute('aria-expanded', String(!folded))
-				toggleBtn.textContent = folded ? '展开全部' : '收起'
-			}
+			box.hidden = !expanded
+			toggleBtn?.setAttribute('aria-expanded', String(expanded))
 		}
 
 		toggleBtn?.addEventListener('click', () => {
-			folded = !folded
+			expanded = !expanded
 			applyFold()
 		})
-		narrow.addEventListener('change', applyFold)
 		applyFold()
 
 		// 关闭动画、或用户要求减少动效时保持 SSR 输出的完整文本
@@ -190,123 +149,64 @@ const collapsible = excerpt.length > 80
 </script>
 
 <style>
-.ai-excerpt {
-	--excerpt-folded-max-height: 4.8em;
-	--excerpt-unfolded-max-height: 28em;
-
-	margin: 1rem 0.5rem;
-	padding: 0.8rem;
-	border: 1px solid var(--ld-border-card);
-	border-radius: 0.5em;
-	box-shadow: var(--box-shadow-card);
-	background: var(--ld-bg-card);
-	color: var(--c-text);
-	transition: box-shadow 0.3s ease, transform 0.2s ease;
-}
-
-.ai-excerpt-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin-bottom: 0.6rem;
-}
-
-.ai-excerpt-title {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.32rem;
-	font-weight: 700;
-	color: var(--c-primary);
-}
-
-.ai-icon-gpt {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.25rem;
-	height: 1.25rem;
-	border-radius: 0.5em;
-	background: linear-gradient(135deg, var(--c-primary), var(--c-primary-soft));
-	color: var(--c-bg);
-}
-
 /*
- * `:global()` 是必须的，不是保险起见。
+ * 整块做成与 `.post-header` 同一族的卡片：同样的外边距（0.5rem）、圆角（1rem）、
+ * 描边（`--ld-border-card`）和双层阴影（`--box-shadow-card`），底色取 `--c-bg-2`。
+ * 标题栏与正文都收在卡片内部，不再在卡外单独画一个按钮框——
+ * 之前那个 `--c-bg-1` 按钮框压在页面底上，和文章头是两种形态，看着像掉了样式。
  *
- * 模板里这个 class 是经 `<Icon class="ai-gpt-icon" />` 传给子组件的，
- * 元素最终由 astro-icon 渲染、带着**它自己的** cid；而写在这里的 `.ai-gpt-icon`
- * 会被编译成 `.ai-gpt-icon[data-astro-cid-<Excerpt 的 cid>]`，**永不匹配**。
- * Vue 侧不存在这个问题，因为子组件根元素会同时带父 scope id。
- *
- * 该 class 全站只此一处使用，改成 :global 不会波及别处。
- * 见 git: a4603b0^:docs/astro-phase1-findings.md §50，scripts/audit-dead-scope.mjs 可复现。
+ * ⚠️ 窄屏**不摘圆角、也不摘描边**，这与 `.post-header` 的处理刻意不同：
+ * 那个组件在 ≤768px 时是全宽出血（它要贴边的是一张封面图），而摘要卡没有图，
+ * 摘掉圆角后它与页面底之间只剩一条 1px 分隔线——卡片就消失了。
+ * 单列布局下 `#main-content` 撑满视口，所以这里只把外边距收小到 0.5rem，
+ * 让卡片仍留出可见的圆角轮廓。
  */
-:global(.ai-gpt-icon) {
-	width: 0.85rem;
-	height: 0.85rem;
-}
-
-.ai-excerpt-label {
-	font-size: 0.95rem;
-}
-
-.ai-excerpt-badge {
-	padding: 0.15rem 0.5rem;
-	border-radius: 999px;
-	background: var(--c-primary-soft);
-	font-size: 0.75rem;
-	font-weight: 600;
-	color: var(--c-primary);
+.ai-excerpt {
+	overflow: hidden;
+	margin: 0.5rem;
+	border: 1px solid var(--ld-border-card);
+	border-radius: 1rem;
+	box-shadow: var(--box-shadow-card);
+	background-color: var(--c-bg-2);
+	color: var(--c-text);
 }
 
 .ai-excerpt-content {
-	overflow: hidden;
+	padding: 0.8rem 1rem;
+	border-top: 1px solid var(--ld-border-card);
 	overflow-wrap: break-word;
-	opacity: 1;
-	max-height: none;
-	padding: 0.75rem;
-	border-radius: 0.5em;
-	background: var(--c-bg-1);
 	font-size: 0.88rem;
 	line-height: 1.6;
 	white-space: pre-wrap;
 	color: var(--c-text-2);
-	transition: max-height 0.28s ease, opacity 0.22s ease;
 }
 
-.ai-excerpt-content-folded {
-	opacity: 0.96;
-	max-height: var(--excerpt-folded-max-height);
-}
-
-.ai-excerpt-content-unfolded {
-	max-height: var(--excerpt-unfolded-max-height);
-}
-
-.hide-on-wide {
-	@media (min-width: 769px) {
-		display: none;
-	}
+.ai-excerpt-content[hidden] {
+	display: none;
 }
 
 .ai-excerpt-toggle-outer {
-	margin-top: 0.5rem;
+	margin: 0;
 }
 
-.ai-excerpt-toggle-wrap {
-	display: flex;
-	justify-content: flex-end;
-}
-
+/*
+ * 卡片内的标题行：不再自带描边和底色，悬停时只把整行提亮到 `--c-bg-3`，
+ * 圆角交给卡片的 `overflow: hidden` 裁。
+ */
 .ai-excerpt-toggle {
-	padding: 0.3rem 0.75rem;
-	border: 1px solid var(--c-border-strong);
-	border-radius: 999px;
-	background: var(--c-primary-soft);
-	font-size: 0.8rem;
-	font-weight: 700;
-	color: var(--c-primary);
-	transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	width: 100%;
+	padding: 0.7rem 1rem;
+	border: none;
+	background: transparent;
+	font-size: 0.75rem;
+	font-weight: 500;
+	text-align: left;
+	color: var(--c-text-2);
+	transition: background 0.15s ease;
 	cursor: pointer;
 }
 
@@ -314,10 +214,77 @@ const collapsible = excerpt.length > 80
 	background: var(--c-bg-3);
 }
 
+/* 卡片裁掉了溢出，焦点环必须画在内部才看得见 */
+.ai-excerpt-toggle:focus-visible {
+	outline: 2px solid var(--c-primary);
+	outline-offset: -2px;
+}
+
+.ai-excerpt-toggle-leading,
+.ai-excerpt-toggle-trailing {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6rem;
+	/* 长模型名必须能在这里被截断，否则会把标题行撑出卡片、被 overflow 裁掉 */
+	min-width: 0;
+}
+
+.ai-excerpt-toggle-sparkle {
+	display: inline-flex;
+	align-items: center;
+	color: var(--c-primary);
+}
+
+/* 图标容器不参与收缩，被压缩的只能是右侧的模型名 */
+.ai-excerpt-toggle-sparkle,
+.ai-excerpt-toggle-chevron {
+	flex-shrink: 0;
+}
+
+/*
+ * 来源胶囊：模型图标 + 模型名。
+ *
+ * 图标尺寸**不单独写规则**：`main.css` 的 `:where(.iconify)` 给的是 1.2em，
+ * 而胶囊自己是 0.7rem，图标自然落在 0.84rem——比正文小一档，正合适。
+ * 若在这里写 `.ai-excerpt-source :where(.iconify)`，Astro 会把后代也加上本组件的
+ * cid，而图标是 `Icon` 渲染的、只带 astro-icon 自己的类（`Icon.astro` 没有 `<style>`，
+ * 刻意不产 cid），于是编译出的选择器永不匹配——实测就是一条死规则。
+ */
+.ai-excerpt-source {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-width: 0;
+	padding: 0.1rem 0.55rem;
+	border: 1px solid var(--ld-border-card);
+	border-radius: 999px;
+	background: var(--c-bg-3);
+	font-size: 0.7rem;
+	font-weight: 600;
+	line-height: 1.6;
+	color: var(--c-text-2);
+}
+
+/* 派生短名最长 40 字符（`deriveModelLabel` 的上限），必须能省略，不能撑破卡片 */
+.ai-excerpt-source-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ai-excerpt-toggle-chevron {
+	display: inline-flex;
+	align-items: center;
+	transition: transform 0.2s ease;
+}
+
+.ai-excerpt-toggle[aria-expanded='true'] .ai-excerpt-toggle-chevron {
+	transform: rotate(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.ai-excerpt,
-	.ai-excerpt-content,
-	.ai-excerpt-toggle {
+	.ai-excerpt-toggle,
+	.ai-excerpt-toggle-chevron {
 		transition: none;
 	}
 }

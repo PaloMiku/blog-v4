@@ -11,6 +11,8 @@
  *    不同哈希，于是每次构建都判定全部待生成）。这类失效在本机看不出来。
  * 3. `readSummaries` 对残缺 JSON 的容错——`$meta` / `entries` 缺失时补空对象，
  *    调用方（loader）因此不必判空。
+ * 4. `deriveModelIcon` 的厂商映射——它决定 Excerpt 标题行那枚来源胶囊显示哪个图标；
+ *    渲染侧解析不到图标只降级成占位符、不报错，所以「图标名真实存在」必须在这里钉住。
  */
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -20,6 +22,7 @@ import { describe, it } from 'node:test'
 import { REPO_ROOT } from '../scripts/lib/paths.mjs'
 import {
 	clampDescription,
+	deriveModelIcon,
 	hashSource,
 	normalizeSource,
 	readSummaries,
@@ -131,14 +134,70 @@ describe('readSummaries', () => {
 		assert.deepEqual(r.entries, {})
 	})
 
-	it('model 为空串时是合法值（徽章据此不渲染）', () => {
+	it('model 为空串时是合法值（无来源时胶囊退化为「AI 摘要」）', () => {
 		const r = readSummaries(writeTmp({ $meta: { model: '' }, entries: {} }))
 		assert.equal(r.$meta.model, '')
 	})
 })
 
-describe('门禁常量与 seo.ts 同值', () => {
-	/*
+/*
+ * 摘要来源胶囊的图标名。判据是「认得出的厂商指向**真实存在**的图标」——
+ * 渲染侧解析失败只降级成占位符、不报错（`Icon.astro` 刻意不 throw），
+ * 于是一个拼错的厂商名会安静地变成一枚虚线方块，构建和门禁全绿。
+ */
+describe('deriveModelIcon', () => {
+	it('按厂商段取图标', () => {
+		assert.equal(deriveModelIcon('deepseek/deepseek-flash'), 'simple-icons:deepseek')
+		assert.equal(deriveModelIcon('moonshotai/kimi-k2'), 'simple-icons:moonshotai')
+		assert.equal(deriveModelIcon('anthropic/claude-sonnet-4.5'), 'simple-icons:anthropic')
+	})
+
+	it('厂商别名与大小写都能认', () => {
+		assert.equal(deriveModelIcon('Moonshot/kimi-k2'), 'simple-icons:moonshotai')
+		assert.equal(deriveModelIcon('meta-llama/llama-4-70b'), 'simple-icons:meta')
+		assert.equal(deriveModelIcon('x-ai/grok-4'), 'simple-icons:x')
+	})
+
+	it('裸 ID 按型号家族认（自建端点常见）', () => {
+		assert.equal(deriveModelIcon('kimi-k2'), 'simple-icons:moonshotai')
+		assert.equal(deriveModelIcon('gpt-4o-mini'), 'simple-icons:openai')
+	})
+
+	it('认不出时返回空串，不猜一个相近的', () => {
+		assert.equal(deriveModelIcon('vendor/preview'), '')
+		assert.equal(deriveModelIcon('some-internal-model'), '')
+		assert.equal(deriveModelIcon(''), '')
+		assert.equal(deriveModelIcon(undefined), '')
+	})
+
+	it('返回的图标名在 simple-icons 集合里真实存在', () => {
+		const icons = JSON.parse(readFileSync(
+			join(REPO_ROOT, 'node_modules', '@iconify-json', 'simple-icons', 'icons.json'),
+			'utf8',
+		))
+		const models = [
+			'deepseek/deepseek-flash',
+			'moonshotai/kimi-k2',
+			'openai/gpt-5',
+			'anthropic/claude-sonnet-4.5',
+			'google/gemini-2.5-pro',
+			'qwen/qwen3',
+			'mistralai/mistral-large',
+			'meta-llama/llama-4-70b-instruct',
+			'x-ai/grok-4',
+			'baidu/ernie-4',
+			'bytedance/doubao',
+		]
+		for (const model of models) {
+			const full = deriveModelIcon(model)
+			assert.ok(full, `${model} 没有解析出图标`)
+			const name = full.slice(full.indexOf(':') + 1)
+			assert.ok(name in icons.icons || name in (icons.aliases ?? {}), `simple-icons 里没有 "${name}"（来自 ${model}）`)
+		}
+	})
+})
+
+describe('门禁常量与 seo.ts 同值', () => {	/*
 	 * `scripts/check-summaries.mjs` 刻意不 import `.ts`（accept.mjs 的 runNode
 	 * 不带 --experimental-transform-types），所以它持有一份字面量。
 	 * 那份字面量与 `seo.ts` 的漂移是静默的：门禁会按另一个上限判红绿，

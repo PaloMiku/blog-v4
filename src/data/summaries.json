@@ -1,7 +1,7 @@
 {
   "$meta": {
     "model": "deepseek/deepseek-flash",
-    "modelLabel": "Flash"
+    "modelLabel": "DeepSeek Flash"
   },
   "entries": {
     "2024/03/takagi": {

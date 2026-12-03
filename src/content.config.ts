@@ -111,13 +111,15 @@ export const collections = {
 			 *
 			 * - `summary`：完整长摘要，Excerpt / JSON-LD / Atom / llms.txt / 列表卡片
 			 * - `seo`：≤150 字，meta description 与 og:description
-			 * - `summaryModel`：全局单值的生成来源，空串表示「暂无来源可标」，徽章不渲染
+			 * - `summaryModel`：摘要生成模型的短标签（可选来源元数据）
+			 * - `summaryModelIcon`：同一模型的厂商图标名（`simple-icons:*`），认不出时为空
 			 *
-			 * 三个都 optional：非文章条目（games/* 等 25 条）在 JSON 里没有键。
+			 * 四个都 optional：非文章条目（games/* 等 25 条）在 JSON 里没有键。
 			 */
 			summary: z.string().optional(),
 			seo: z.string().optional(),
 			summaryModel: z.string().optional(),
+			summaryModelIcon: z.string().optional(),
 		}),
 	}),
 }

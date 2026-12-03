@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createProcessor } from '@mdx-js/mdx'
 import readingTimeOf from 'reading-time'
 import remarkGFM from 'remark-gfm'
-import { deriveModelLabel, readSummaries } from '../lib/shared/summaries'
+import { deriveModelIcon, deriveModelLabel, readSummaries } from '../lib/shared/summaries'
 
 /**
  * 取文本规则必须逐字对齐 `remark-reading-time@2.1.0`：
@@ -43,14 +43,15 @@ const mdxProcessor = createProcessor({ jsx: true })
 const SUMMARIES_PATH = fileURLToPath(new URL('../data/summaries.json', import.meta.url))
 const summaries = readSummaries(SUMMARIES_PATH)
 /**
- * 徽章显示用的短名，**构建期**算好，不进 schema 也不进组件。
- *
- * 模型 ID 是路由标识不是产品名（`moonshotai/kimi-k2-0905-preview` 31 字符），
- * 原样塞进 `0.75rem` 的胶囊里既占地方又读不懂。完整 ID 仍留在 JSON 里
- * （复现调用需要那个字符串），界面只显示这个短名。推导规则见
+ * 摘要生成模型的可读短名，在构建期预先派生并作为 `summaryModel` 注入文章数据。
+ * 完整模型 ID 保留在 JSON 中供复现调用；推导规则见
  * `scripts/lib/summary-core.mjs` 的 deriveModelLabel。
+ *
+ * `summaryModelIcon` 是同一模型的厂商图标（`simple-icons:*`），供 Excerpt 的
+ * 来源胶囊使用；认不出厂商时是空串，胶囊退化为只显示名字。
  */
 const summaryModelLabel = deriveModelLabel(summaries.$meta.model ?? '', summaries.$meta.modelLabel ?? '')
+const summaryModelIcon = deriveModelIcon(summaries.$meta.model)
 
 interface MdastNode {
 	type?: string
@@ -163,6 +164,7 @@ export function withArticleMeta(inner: Loader): Loader {
 				if (rec?.seo)
 					withSummary.seo = rec.seo
 				withSummary.summaryModel = summaryModelLabel
+				withSummary.summaryModelIcon = summaryModelIcon
 
 				if (entry.data.isPost !== undefined && entry.data.readingTime) {
 					// 派生字段齐了，但摘要仍要写盘——JSON 可能变了而正文没变。

@@ -134,8 +134,14 @@ const jsonLd: Record<string, unknown>[] = [
 		/>
 	)}
 
-	{/* 无摘要条目（JSON 里没键）整块不输出 */}
-	{entry.data.summary && <Excerpt excerpt={entry.data.summary} model={entry.data.summaryModel} />}
+	{/* 无摘要条目（JSON 里没键）整块不输出；来源模型与图标同期由 loader 注入 */}
+	{entry.data.summary && (
+		<Excerpt
+			excerpt={entry.data.summary}
+			model={entry.data.summaryModel}
+			modelIcon={entry.data.summaryModelIcon}
+		/>
+	)}
 
 	{/*
 	 * 合集块：位于正文**之前**（移植自 plumz.me 的 playlist 位置——文章 meta 之后、
