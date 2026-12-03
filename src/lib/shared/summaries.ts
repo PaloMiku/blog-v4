@@ -16,13 +16,21 @@ export interface SummaryEntry {
 	seo?: string
 	/** 上次生成时正文的 sha256，用于增量跳过（见 hashSource） */
 	sourceHash?: string
+	/** 上次生成时进入提示词的标题、日期、分类和标签指纹 */
+	promptHash?: string
+	/** 生成本条摘要时使用的模型完整 ID */
+	model?: string
+	/** 本条摘要的模型展示名；缺省时从 model 推导 */
+	modelLabel?: string
+	/** 本条摘要最近一次成功生成的 ISO 8601 时间（UTC）；旧记录缺失表示历史时间未知 */
+	generatedAt?: string
 }
 
 export interface SummaryFile {
 	$meta?: {
-		/** 完整的模型 ID（复现调用需要的那个字符串），空串 ⇒ 未记录模型 */
+		/** 旧条目的模型 ID 回退值；新生成的摘要在 entries[id] 单独记录 */
 		model?: string
-		/** 模型短名；缺省时由 deriveModelLabel 从 model 推导 */
+		/** 旧条目的模型短名回退值；缺省时由 deriveModelLabel 从 model 推导 */
 		modelLabel?: string
 	}
 	entries?: Record<string, SummaryEntry>
@@ -39,10 +47,8 @@ export { clampDescription, SEO_DESCRIPTION_MAX } from './seo'
 /**
  * 正文的规范化指纹，用作增量判据。
  *
- * ⚠️ **frontmatter 必须整段排除**：否则指纹会随 frontmatter 的任何改动而变，
- * 而 frontmatter 里恰恰存着与摘要生成相关的字段（title / tags / categories
- * 都进了 prompt）。整段排除后指纹只反映**正文**——「文章内容改了才重新生成摘要」
- * 这个判据才成立。代价是改标题不会触发重生成，但对摘要而言标题本就不是主输入。
+ * frontmatter 中实际进入提示词的字段由 `hashPromptMetadata` 单独追踪，
+ * 因而这个指纹只表示正文，且升级元数据判据时不会让旧摘要全部过期。
  *
  * 换行统一为 `\n`，并剥掉 BOM：`src/content` 里 CRLF / LF 混用，而 git 配置、
  * Windows 与 CI 的 checkout 会给出不同的实际字节；不归一会让同一份内容
@@ -59,6 +65,22 @@ export function normalizeSource(body: string): string {
 /** sha256 前 16 位十六进制，够短以便人眼比对，又足以避免日常碰撞 */
 export function hashSource(body: string): string {
 	return createHash('sha256').update(normalizeSource(body), 'utf8').digest('hex').slice(0, 16)
+}
+
+/** 提示词 frontmatter 字段指纹，与正文分开保存以兼容已有 sourceHash。 */
+export function hashPromptMetadata(fields: {
+	title?: string
+	date?: string
+	categories?: string[]
+	tags?: string[]
+}): string {
+	const normalized = JSON.stringify({
+		title: fields.title ?? '',
+		date: fields.date ?? '',
+		categories: fields.categories ?? [],
+		tags: fields.tags ?? [],
+	})
+	return createHash('sha256').update(normalized, 'utf8').digest('hex').slice(0, 16)
 }
 
 /** 模型短名的长度上限；超出时保留原始模型 ID */

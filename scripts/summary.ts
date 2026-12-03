@@ -3,9 +3,9 @@
  *
  * ## 增量判据
  *
- * 每个条目存 `sourceHash`（正文 sha256 前 16 位，见 `summaries.ts` 的 hashSource，
- * 整段排除 frontmatter + 归一换行）。正文没变 ⇒ 哈希相同 ⇒ **跳过，不调模型、不写盘**。
- * 因此「每次更新不重复更新」由 sourceHash 保证，不靠人工记忆。
+ * 每个条目分别存正文 `sourceHash` 与提示词元数据 `promptHash`（标题、日期、分类、标签）。
+ * 正文或这些元数据改变时才重生成；旧条目缺少 `promptHash` 时，`--write` 会先按当前值
+ * 建立基线，不重写摘要，以免这次规则升级导致所有已有摘要过期。
  *
  * 手工改过 summary 文字后，源哈希未变 ⇒ 默认**不会**被覆盖（这是刻意的：
  * 人工润色应当胜过机器重写）。想强制重写用 `--force` 或 `--only <id>`。
@@ -13,22 +13,23 @@
  * ## 失败绝不标记完成
  *
  * 调用失败或返回形状不对时，`applyEntry` **一个字都不碰那个键**，
- * sourceHash 保持旧值 ⇒ 下次自动回到待生成列表。若失败也盖上新哈希，
+ * 正文与提示词元数据指纹保持旧值 ⇒ 下次自动回到待生成列表。若失败也盖上新哈希，
  * 那篇文章的摘要将永远判成 unchanged：命令报「已同步」、`check-summaries` 报绿，
  * 唯独它再也不会生成。
  *
- * ## $meta.model 的署名规则
+ * ## 模型来源
  *
- * 只有**真的生成过东西**才更新署名，一次都没生成就不动它——否则跑个 no-op
- * 就能把 38 篇的来源标注全改掉。`--model` 显式给了就听它的。
+ * 来源按文章保存。生成成功时写入该条目的 `model` / `modelLabel`；旧记录仍可从 `$meta`
+ * 读取兼容回退值。`--model` 和 `--model-label` 只覆盖本次实际生成的条目。
  *
  * ## 用法
  *
  *   pnpm summary                 增量：只列出「该生成但还没生成 / 源变了」的条目
  *   pnpm summary --write         真正写入（先打 diff 预览，再调模型落盘）
- *   pnpm summary --force         忽略 sourceHash，全部重算（覆盖人工润色）
+ *   pnpm summary --force         忽略两类输入指纹，全部重算（覆盖人工润色）
  *   pnpm summary --only <id>     只处理指定条目 id
- *   pnpm summary --model <name>  写入 $meta.model（摘要来源元数据）
+ *   pnpm summary --model <id>    覆盖本次生成条目的来源模型 ID
+ *   pnpm summary --model-label <name> 覆盖本次生成条目的展示名
  *
  * 模型配置读 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`，由 package.json 里
  * `--env-file-if-exists=.env` 注入，见 `.env.example`。**不读 dry-run 之外的东西。**
@@ -37,10 +38,11 @@
  *
  * 仓库路径由 `scripts/lib/paths.mjs` 按脚本位置解析。
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import process from 'node:process'
-import { deriveModelLabel, hashSource } from '../src/lib/shared/summaries.ts'
+import { deriveModelLabel, hashPromptMetadata, hashSource } from '../src/lib/shared/summaries.ts'
 import { complete, readConfig } from './lib/llm.mjs'
 import { REPO_ROOT } from './lib/paths.mjs'
 import { applyEntry, buildPrompt, parseSummaryResponse, SUMMARY_SYSTEM_PROMPT } from './lib/summary-core.mjs'
@@ -72,6 +74,18 @@ if (!existsSync(SUMMARIES)) {
 const json = JSON.parse(readFileSync(SUMMARIES, 'utf8'))
 json.$meta ??= {}
 json.entries ??= {}
+
+function writeSummariesAtomically() {
+	const tempPath = `${SUMMARIES}.${process.pid}.${randomUUID()}.tmp`
+	try {
+		writeFileSync(tempPath, JSON.stringify(json, null, 2), { encoding: 'utf8', flag: 'wx' })
+		renameSync(tempPath, SUMMARIES)
+	}
+	finally {
+		if (existsSync(tempPath))
+			unlinkSync(tempPath)
+	}
+}
 
 /** 与 content-id.ts 的 generateId 同源（离线版，无 loader） */
 function entryIdFor(normContentPath, permalink) {
@@ -119,6 +133,7 @@ function promptFields(frontmatter, body) {
 
 const toProcess = []
 const unchanged = []
+const promptHashBackfill = []
 let scanned = 0
 
 for (const full of walkFiles(CONTENT_ROOT, { ext: '.mdx' })) {
@@ -133,18 +148,22 @@ for (const full of walkFiles(CONTENT_ROOT, { ext: '.mdx' })) {
 	const permalink = fm[1].match(/^permalink[ \t]*:[ \t]*(\S+)/m)?.[1]
 	const id = entryIdFor(norm.replace('src/content/', ''), permalink)
 	const hash = hashSource(src)
+	const post = promptFields(fm[1], src.slice(fm[0].length))
+	const promptHash = hashPromptMetadata(post)
 	const rec = json.entries[id]
 
-	// ⚠️ `--only` 必须压过 `--force`，不能是 OR：`pnpm summary --force --only x/y`
-	// 表达的是「只重算这一条」。写成 `FORCE || ONLY === id` 会让 only 被 force 吃掉，
-	// 于是 --force --only 静默变成全量重算 38 篇，把人工润色全刷掉——
-	// 而命令照常打印列表，看着完全正常。
+	// `--only` 压过 `--force`，表示只重算指定条目。
 	const need = ONLY
 		? id === ONLY
-		: FORCE || !rec || rec.sourceHash !== hash
-	if (need)
-		toProcess.push({ id, hash, hasSummary: !!rec?.summary, post: promptFields(fm[1], src.slice(fm[0].length)) })
-	else unchanged.push(id)
+		: FORCE || !rec || rec.sourceHash !== hash || (rec.promptHash !== undefined && rec.promptHash !== promptHash)
+	if (need) {
+		toProcess.push({ id, hash, promptHash, hasSummary: !!rec?.summary, post })
+	}
+	else {
+		unchanged.push(id)
+		if (!ONLY && rec && rec.promptHash === undefined)
+			promptHashBackfill.push({ id, promptHash })
+	}
 }
 
 if (ONLY && !toProcess.length && !unchanged.includes(ONLY)) {
@@ -152,13 +171,14 @@ if (ONLY && !toProcess.length && !unchanged.includes(ONLY)) {
 	process.exit(1)
 }
 
-console.log(`scanned posts      : ${scanned}`)
-console.log(`unchanged (skip)   : ${unchanged.length}`)
-console.log(`to (re)generate    : ${toProcess.length}`)
+console.log(`scanned posts       : ${scanned}`)
+console.log(`unchanged (skip)    : ${unchanged.length}`)
+console.log(`to (re)generate     : ${toProcess.length}`)
+console.log(`prompt hash baseline: ${promptHashBackfill.length}`)
 if (MODEL !== undefined)
-	console.log(`$meta.model        : ${json.$meta.model || '(空)'} → ${MODEL || '(清空)'}`)
+	console.log(`entry model override: ${MODEL || '(使用配置模型)'}`)
 if (MODEL_LABEL !== undefined)
-	console.log(`$meta.modelLabel   : ${json.$meta.modelLabel || '(空)'} → ${MODEL_LABEL || '(清空，改回自动推导)'}`)
+	console.log(`entry label override: ${MODEL_LABEL || '(改回自动推导)'}`)
 
 if (toProcess.length) {
 	console.log('')
@@ -170,6 +190,17 @@ if (toProcess.length) {
 if (!WRITE) {
 	console.log('')
 	console.log('(dry run — 加 --write 才会真正调用模型并写入)')
+	process.exit(0)
+}
+
+for (const { id, promptHash } of promptHashBackfill)
+	json.entries[id].promptHash = promptHash
+if (promptHashBackfill.length) {
+	writeSummariesAtomically()
+	console.log(`已为 ${promptHashBackfill.length} 条旧摘要记录当前提示词元数据指纹。`)
+}
+if (!toProcess.length) {
+	console.log('没有需要生成的摘要。')
 	process.exit(0)
 }
 
@@ -221,39 +252,21 @@ for (const [i, p] of toProcess.entries()) {
 		continue
 	}
 	const before = json.entries[p.id]?.summary ?? ''
-	applyEntry(json, p.id, result, p.hash)
+	const model = MODEL ?? config.model
+	const modelLabel = deriveModelLabel(model, MODEL_LABEL)
+	applyEntry(json, p.id, result, {
+		sourceHash: p.hash,
+		promptHash: p.promptHash,
+		generatedAt: new Date().toISOString(),
+		model,
+		modelLabel,
+	})
 	const after = json.entries[p.id].summary
 	const tag = before ? (before === after ? '内容相同' : '已改写') : '新增'
-	console.log(`${tag}（summary ${before.length} → ${after.length} 字，seo ${json.entries[p.id].seo.length} 字）`)
 	succeeded.push({ id: p.id, from: before, to: after })
+	writeSummariesAtomically()
+	console.log(`${tag}（summary ${before.length} → ${after.length} 字，seo ${json.entries[p.id].seo.length} 字）`)
 }
-
-/*
- * `$meta.modelLabel` 与 `$meta.model` 的连带更新规则。
- *
- * 短名**跟着 model 一起更新**，避免来源元数据不一致。
- * `--model-label ''` 是显式「改回自动推导」，不是「清空」。
- */
-if (MODEL !== undefined)
-	json.$meta.model = MODEL
-else if (succeeded.length)
-	json.$meta.model = config.model
-
-if (MODEL_LABEL !== undefined) {
-	json.$meta.modelLabel = MODEL_LABEL
-}
-else if (succeeded.length || MODEL !== undefined) {
-	const label = deriveModelLabel(json.$meta.model)
-	// 推导失败（退回原 ID）时**删掉**旧的显式 label，
-	// 否则 model 换了自己还挂着上一个模型的短名
-	if (label === json.$meta.model && json.$meta.modelLabel === label)
-		delete json.$meta.modelLabel
-	else
-		json.$meta.modelLabel = label
-}
-
-// 只写一次盘：中途崩溃不会留下半截 JSON
-writeFileSync(SUMMARIES, `${JSON.stringify(json, null, 2)}`, 'utf8')
 
 console.log('')
 console.log(`succeeded ${succeeded.length}${failed.length ? ` / failed ${failed.length}` : ''}`)
@@ -263,7 +276,7 @@ if (succeeded.length) {
 }
 if (failed.length) {
 	console.log('')
-	console.log('失败的条目**没有**被写入，sourceHash 保持旧值，下次运行会自动重试：')
+	console.log('失败的条目**没有**被写入，输入指纹保持旧值，下次运行会自动重试：')
 	for (const id of failed)
 		console.log(`  ${id}`)
 	process.exit(1)

@@ -132,8 +132,8 @@ export function parseSummaryResponse(raw) {
  *
  * ## 失败时必须**完全不动这个键**
  *
- * 这是整个增量机制的地基。若失败也盖上新的 `sourceHash`，下一次跑
- * `hashSource(src) === rec.sourceHash` 成立 ⇒ 判成 `unchanged` ⇒ 那篇文章
+ * 这是整个增量机制的地基。若失败也盖上新的 `sourceHash` / `promptHash`，下一次跑
+ * `hashSource(src) === rec.sourceHash` 且元数据指纹相同 ⇒ 判成 `unchanged` ⇒ 那篇文章
  * 的摘要**再也不会生成**，而 `pnpm summary` 报「已同步」、`check-summaries` 报绿。
  * 一次网络抖动就变成永久静默丢失，且没有任何信号。
  *
@@ -150,15 +150,15 @@ export function parseSummaryResponse(raw) {
  * @param {{ entries: Record<string, unknown> }} json 原地修改
  * @param {string} id
  * @param {{ summary: string, seo?: string } | null} result null = 本次失败
- * @param {string} hash 本次正文指纹，仅成功时写入
+ * @param {{ sourceHash: string, promptHash: string, generatedAt: string, model: string, modelLabel: string }} metadata 本次成功生成的追踪信息
  */
-export function applyEntry(json, id, result, hash) {
+export function applyEntry(json, id, result, metadata) {
 	if (!result || !result.summary)
 		return false
 	// ⚠️ 判据必须先 trim 再判空：`'  '` 是 truthy，`result.seo || result.summary`
 	// 挡不住它，会让 clampDescription('') 产出空串 seo（空串非 nullish，
 	// `[...slug].astro` 的 `??` 兜不住，meta description 直接空白）。
 	const seo = clampDescription(result.seo?.trim() || result.summary)
-	json.entries[id] = { ...json.entries[id], summary: result.summary, seo, sourceHash: hash }
+	json.entries[id] = { ...json.entries[id], summary: result.summary, seo, ...metadata }
 	return true
 }

@@ -73,7 +73,7 @@ describe('clampDescription', () => {
 })
 
 describe('normalizeSource / hashSource', () => {
-	it('frontmatter 整段排除：改标题不改哈希', () => {
+	it('hashSource 只追踪正文：改标题不改正文指纹', () => {
 		const a = '---\ntitle: 甲\n---\n\n正文。\n'
 		const b = '---\ntitle: 乙\n---\n\n正文。\n'
 		assert.equal(hashSource(a), hashSource(b), 'frontmatter 变了但正文没变，指纹必须相同')

@@ -43,15 +43,9 @@ const mdxProcessor = createProcessor({ jsx: true })
 const SUMMARIES_PATH = fileURLToPath(new URL('../data/summaries.json', import.meta.url))
 const summaries = readSummaries(SUMMARIES_PATH)
 /**
- * 摘要生成模型的可读短名，在构建期预先派生并作为 `summaryModel` 注入文章数据。
- * 完整模型 ID 保留在 JSON 中供复现调用；推导规则见
- * `scripts/lib/summary-core.mjs` 的 deriveModelLabel。
- *
- * `summaryModelIcon` 是同一模型的厂商图标（`simple-icons:*`），供 Excerpt 的
- * 来源胶囊使用；认不出厂商时是空串，胶囊退化为只显示名字。
+ * 模型来源优先读取每篇文章的记录；旧记录回退到 `$meta` 中的全局来源。
+ * 名称与图标在注入文章数据时按该条目的模型派生。
  */
-const summaryModelLabel = deriveModelLabel(summaries.$meta.model ?? '', summaries.$meta.modelLabel ?? '')
-const summaryModelIcon = deriveModelIcon(summaries.$meta.model)
 
 interface MdastNode {
 	type?: string
@@ -156,6 +150,14 @@ export function withArticleMeta(inner: Loader): Loader {
 			for (const entry of context.store.values()) {
 				const id = entry.id
 				const rec = summaries.entries[id]
+				const hasEntryModel = rec?.model !== undefined
+				const legacyMeta = hasEntryModel ? undefined : summaries.$meta
+				const summaryModel = hasEntryModel ? rec?.model ?? '' : legacyMeta?.model ?? ''
+				const summaryModelLabel = deriveModelLabel(
+					summaryModel,
+					rec?.modelLabel ?? legacyMeta?.modelLabel ?? '',
+				)
+				const summaryModelIcon = deriveModelIcon(summaryModel)
 				// summary / seo 与正文无关（来自 JSON），但仍要在 continue 之前注入：
 				// 跳过分支会跳过整个循环体，摘要只在这里挂一次的话会漏。
 				const withSummary: Record<string, unknown> = { ...entry.data }
