@@ -9,8 +9,7 @@
 > **2026-10-03 起本站从 Nuxt 4 迁移到 Astro 7**（迁移提交 `00c4401`）。本文的「目录结构 /
 > 快速开始 / 部署指南」按 Astro 现实改写；耻辱柱、友链清单、特性等主题内容继承自上游
 > Clarity 主题（[L33Z22L11/blog-v3](https://github.com/L33Z22L11/blog-v3)）。
-> 迁移期的交接文档 `MIGRATION.md` / `MIGRATION-BRIEF.md` 已随迁移完成删除，它们记的陷阱
-> 收进了 `CLAUDE.md` 的「坑位」一节，历史过程在 git 里（tag `archive/astro-migration-2026`）。
+> 当前工程规则见 [AGENTS.md](AGENTS.md)，迁移过程见 Git 标签 `archive/astro-migration-2026`。
 
 ## 耻辱柱 / Hall of Shame
 
@@ -88,7 +87,7 @@ Astro 7 项目结构（站点根即仓库根）：
 │   │   ├── post # 文章组件
 │   │   ├── util # 功能组件
 │   │   └── widget # 侧栏小组件
-│   ├── config # blog.ts（内容/分类/友链）/ integrations.ts（第三方脚本、评论、摘要文案）
+│   ├── config # blog.ts（内容/分类/友链）/ integrations.ts（第三方脚本、评论）
 │   │          / compat.ts（迁移兼容开关）/ site-meta.ts（主题标识）★
 │   ├── content # 文章与页面内容（.mdx）
 │   │   ├── posts # 正式文章
@@ -107,7 +106,7 @@ Astro 7 项目结构（站点根即仓库根）：
 ├── scripts # 门禁与工具（accept.mjs 是单一验收入口，也是门禁名单的事实源）
 ├── astro.config.mjs # Astro 配置
 ├── edgeone.json # EdgeOne 控制台配置（仅在控制台侧生效，不被流水线消费）
-├── CLAUDE.md # 工程决策、坑位与验收规则★
+├── AGENTS.md # 仓库开发、验收与发布规则
 └── package.json # pnpm 12，版本经 pnpm-workspace.yaml 的 catalogs 集中管理
 ```
 
@@ -124,13 +123,13 @@ pnpm i
 ### 初始配置
 
 配置分工：内容/分类/友链、站点地址与建站时间改 `src/config/blog.ts`；第三方脚本、评论
-（Twikoo）与摘要文案改 `src/config/integrations.ts`；导航/页脚/交互默认值改
+（Twikoo）改 `src/config/integrations.ts`；导航/页脚/交互默认值改
 `src/lib/app-config.ts`；内容 schema 与 loader 改 `src/content.config.ts`。
 主题标识（名称与版本，用于 `generator` 等）在 `src/config/site-meta.ts`；为对齐上游
 旧行为而保留的兼容开关在 `src/config/compat.ts`。
 
 文章 URL 可在 frontmatter 用 `permalink` 自定义；`hidePostPrefix` 开启时 `/posts/xxx`
-显示为 `/xxx`。建站流程与门禁规则以 `CLAUDE.md` 为准。
+显示为 `/xxx`。仓库开发与验收规则见 [AGENTS.md](AGENTS.md)。
 
 ### 创建文章
 
