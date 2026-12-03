@@ -84,7 +84,8 @@ const nextKey = next ? `surround:next:${toPath(next)}` : 'surround:next'
 	display: flex;
 	flex-wrap: wrap;
 	gap: 1rem;
-	margin: 3rem 1rem;
+	/* 水平 0.5rem：与文章头 / 摘要卡 / 页脚 / 正文同一条左边缘（见 article.css 的 `.article`） */
+	margin: 3rem 0.5rem;
 }
 
 .surround-link {

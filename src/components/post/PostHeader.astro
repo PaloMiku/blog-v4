@@ -99,6 +99,19 @@ const showUpdated = Boolean(updated) && isTimeDiffSignificant(date, updated!, 1)
 </div>
 
 <style scoped>
+/*
+ * 窄屏**不摘外边距、也不摘圆角**（2026-12-03 起）。
+ *
+ * 原版是 `@media (max-width: 768px) { margin: 0; border-radius: 0 }`，理由是
+ * 封面图要全宽出血。但那条规则同时把标题区一起拉直、贴边，于是在 ≤768px 下
+ * 一屏里出现两种形态：这张卡是直角贴边的，紧邻的 `.ai-excerpt` 摘要卡却是
+ * 圆角带边距的——中间只剩一条 1px 描边，看着像样式掉了。
+ *
+ * 现在的取舍是「整页只有一套卡片语言」：封面图仍然随卡片走，卡片本身在
+ * 窄屏保留 0.5rem 边距与 1rem 圆角，因此封面会从出血变成圆角矩形。
+ * 若哪天要恢复出血，正确做法是**只把封面拉出去**（负外边距 + 上方圆角归零），
+ * 不要连标题区一起拉直——那正是这条规则当初的问题。
+ */
 .post-header {
 	overflow: hidden;
 	margin: 0.5rem;
@@ -108,11 +121,6 @@ const showUpdated = Boolean(updated) && isTimeDiffSignificant(date, updated!, 1)
 	background-color: var(--c-bg-2);
 	color: var(--c-text);
 	transition: transform 0.2s ease;
-
-	@media (max-width: 768px) {
-		margin: 0;
-		border-radius: 0;
-	}
 
 	&:hover {
 		transform: translateY(-2px);

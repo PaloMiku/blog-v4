@@ -313,7 +313,8 @@ import { twikoo } from '../../config/integrations'
 .z-comment {
 	/* 原版由 tippy 负责浮层定位（fixed），这里改为 absolute，需要一个定位参照 */
 	position: relative;
-	margin: 3rem 1rem;
+	/* 水平 0.5rem：与文章头 / 摘要卡 / 页脚 / 正文同一条左边缘（见 article.css 的 `.article`） */
+	margin: 3rem 0.5rem;
 
 	> h3 {
 		margin-top: 3rem;
@@ -349,7 +350,7 @@ import { twikoo } from '../../config/integrations'
 
 	/*
 	 * 访问按钮来自 partial/Button.astro，是独立 scope 的子组件，
-	 * 拿不到本组件的 scope 属性，必须 :global()（见 CLAUDE.md 坑位 2）。
+	 * 拿不到本组件的 scope 属性，必须 :global()。
 	*/
 	:global(button) {
 		flex-shrink: 0;

@@ -33,8 +33,12 @@
 	 * 所以**换正文字体不影响文章内的标题**——这是有意的（用户只要「段落」），
 	 * 不是漏写；但那条规则同时没有 font-size，标题用的是 UA 默认的 em 相对值，
 	 * 所以**调字号会连带把标题一起缩放**。
+	 *
+	 * 水平外边距 0.5rem 与 `.post-header` / `.ai-excerpt` / `.post-footer` 同值：
+	 * 那些是卡片，正文不是，但四者的左右边缘必须落在同一条线上，
+	 * 否则整页读起来像两套网格（实测 738px 下单列布局里曾是 8px vs 16px 两档）。
 	 */
-	margin: 1rem;
+	margin: 1rem 0.5rem;
 	font-family: var(--font-article);
 	font-size: var(--font-size-article);
 
