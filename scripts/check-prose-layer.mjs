@@ -77,7 +77,10 @@ else {
 		// `.z-link-tip`（外链提示图标的 class）会把它顶替成假绿——判据 2 的旧写法
 		// 就是这么长期测不到东西的。`.z-codeblock` / `.md-table` 无同族前缀，仍直接找。
 		[/\.z-codeblock(?![\w-])/, '.z-codeblock'],
-		[/\.prose-paragraph(?![\w-])/, '.prose-paragraph'],
+		// `.prose-paragraph` **不在这里**：2026-12-03 起它已没有任何样式声明
+		// （段落悬浮按钮整体移除，1.8em 右内边距随之消失），压缩器会把空规则丢掉。
+		// 这个类现在只剩标记作用——菜单判定「选区是否在正文段落内」、
+		// 以及上面那条产物断言都靠它。为它硬留一条空规则属于为门禁造样式。
 		[/\.z-link(?![\w-])/, '.z-link'],
 		[/\.md-table(?![\w-])/, '.md-table'],
 	]) {
@@ -113,7 +116,7 @@ else miss('全站找不到任何 ProseA 域名图标')
 // 来自 `.article-card`(7) / `.article-item`(2) / `.article-info` / `.article-description`，
 // 而 `article.css` 早已被打进共享 bundle、不再是独立文件；`max-width:100%` 的命中
 // 则来自 `fit-content`、`min-width:140px` 等无关规则。两条报红的机会与真实缺陷无关，
-// 留着只会给出虚假安全感（CLAUDE.md 坑位 13：一个从不报错的门禁比没有门禁更糟）。
+// 新增产物断言时，用实际缺陷验证它能报错。
 console.log('--- 3. 正文 <article> 带 article 锚点 class ---')
 //
 // ⚠️ 一页里可能有多个 `<article>`：首页 / /preview 的**卡片**就是

@@ -571,9 +571,7 @@ function buildLink(node: HastNode): HastNode | undefined {
  *
  * 显隐与 500ms 延迟全部交给 CSS 的 transition-delay，不用 JS。
  * 按钮初始是 `opacity: 0` 而不是 `display: none` / `visibility: hidden`：
- * 前者会让 Playwright 的可见性检查失败（scripts/interaction-check.mjs 直接
- * `click('[data-md-table-action]')`，没有 hover 就没有 500ms），后者也一样；
- * `opacity` 还能顺带保住键盘可达性。
+ * 不透明度只隐藏视觉呈现，不会把按钮移出键盘焦点顺序；后两者都会让按钮不可聚焦。
  */
 function buildTable(node: HastNode): HastNode {
 	addClass(node, 'scrollcheck-x', 'scroll')
@@ -679,7 +677,7 @@ async function highlightInlineCode(tree: HastNode) {
  * 行内代码：补 `copy` 行为与结构类。
  *
  * 语料里写 `` `pnpm dev`{lang="sh" copy} ``，在 MDX 里是
- * `<code lang="sh" copy={true}>`，产物形状（CSS 与 interaction-check 都按它匹配）：
+ * `<code lang="sh" copy={true}>`，产物形状由样式规则消费：
  *
  *   <code class="copyable language-sh shiki">…<span icon/><button class="copy-button"/></code>
  *
@@ -798,24 +796,11 @@ export function rehypeProseChrome() {
 					return undefined
 				case 'p':
 					addClass(node, 'prose-paragraph')
-					// 引用按钮依赖评论组件（#twikoo）运行时才出现，
-					// 无法在构建期判定，故统一输出标记，由客户端脚本决定显隐。
-					//
-					// ⚠️ 图标名：`tabler:message-circle-quote` 在 `@iconify-json/tabler`
-					// 里**不存在**（Iconify API 直接 404），别照任何旧文档用它；
-					// 这里取同一家族里真实存在、最接近意图（对话气泡）的那个：
-					// `tabler:message-circle-2`。字形只允许一处来源：构建期出内联 SVG，
-					// 客户端兜底直接克隆这颗按钮的图标（prose-enhance.ts 的
-					// fallbackQuoteIcon），不要在客户端脚本另写图标名——两条路各画
-					// 各的，产物里会同时出现两种字形。
-					node.children = [
-						...(node.children ?? []),
-						el(
-							'button',
-							{ 'type': 'button', 'class': 'paragraph-quote-btn', 'aria-label': '引用整段到评论区', 'data-paragraph-quote': '', 'hidden': true },
-							[iconElement('tabler:message-circle-2')],
-						),
-					]
+					// 「引用到评论区」的入口已改为**划选文本后弹出的菜单**
+					// （src/lib/prose-enhance.ts 的 initSelectionMenu，2026-12-03）。
+					// 这里不再给每段注入隐藏按钮：那颗按钮给正文右侧白留了 1.8em，
+					// 且只对桌面指针设备可用。段落 class 仍是样式、门禁与菜单判定
+					// 「选区是否落在正文段落里」的共同锚点，不能删。
 					return undefined
 				case 'table':
 					return buildTable(node)
