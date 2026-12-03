@@ -127,9 +127,7 @@ const filled = Boolean(hasAside) || metaNames.length > 0
 			 * **两套并行的实现**——规格要求「BlogAside 的 media-query 监听须统一走
 			 * 同一可见性函数，避免 resize 把折叠栏重新暴露」，两套正是那条缺陷的来源。
 			 *
-			 * 桌面常驻列不写 `aria-hidden` 这条语义保持不变：
-			 * `scripts/check-runtime-dom.mjs` 的 E1 断言 1280px 下
-			 * `#blog-aside` 的 `aria-hidden` 不是 `"true"`。
+			 * 桌面常驻列始终暴露给辅助技术；`aria-hidden` 只跟随移动端抽屉的开合状态。
 			 */
 
 			// 点侧栏自身（而非其内容）时关闭抽屉

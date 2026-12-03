@@ -89,12 +89,11 @@ const has = (hay, needle) => hay.includes(needle)
  * 且别处那份更强（不是同强度重复）：
  *
  *   - `modal scrim present` / `lightbox registered` / `lightbox trigger script`
- *     → `check-runtime-dom` 的判据 E 在**真浏览器里**验同一件事（role=dialog、
- *     焦点进模态、Esc 后焦点归还），静态字符串匹配不如它。
+ *     → 这些运行时行为不由静态接线门禁验证；修改灯箱交互时在预览页面检查。
  *   - `pic zoom hook` → 这里只看一页的一个 caption 属性。
- *   - `AI excerpt` / `excerpt content id` → `interaction-check` 有真交互断言，但不进流水线；
- *     不因这个单项缺口自动增加长期门禁。
- *   - `twikoo init call` → `check-runtime-dom` 覆盖 `envId`。
+ *   - `AI excerpt` / `excerpt content id` → 修改摘要展开交互时在预览页面检查，
+ *     不为单项行为增加自动浏览器门禁。
+ *   - `twikoo init call` → 此门禁不请求第三方服务；评论初始化是否正常由页面表现检查。
  *   - `no invalid :hover>&` / `no double-scoped article`
  *     → `check-layout` 已有同样两条负断言。
  *

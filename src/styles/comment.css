@@ -5,7 +5,7 @@
  *
  * 评论区是唯一一块**不由本站渲染**的页面区域：`Twikoo.init()` 之后
  * `#twikoo` 里会长出约 160 个 `tk-*` 类名的 DOM，这些节点拿不到任何
- * `data-astro-cid`（坑位 2/3）。此前的做法是在 `Comment.astro` 的 `<style>`
+ * `data-astro-cid`。此前的做法是在 `Comment.astro` 的 `<style>`
  * 里逐条打补丁（`#twikoo .tk-avatar` / `.tk-time` / `.tk-content` …），
  * 覆盖了十几个类名；剩下的部分保持 Twikoo 自带的「后台管理面板」语言——
  * 默认蓝 `#409eff`、`#909399` 灰阶、`4px` 圆角、原生 `<input>` 边框。

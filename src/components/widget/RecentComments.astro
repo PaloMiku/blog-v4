@@ -296,7 +296,7 @@ const PAGE_SIZE = 3
 /*
  * ⚠️ 这里用**锚定的** `:global(...)`，不是顶层裸 `:global()`。
  *
- * 坑位 4 的形态：`renderItem()` 用 `innerHTML` 在**运行期**拼出整条 `<li>`，
+ * `renderItem()` 用 `innerHTML` 在**运行期**拼出整条 `<li>`，
  * 而 `data-astro-cid-*` 是**构建期**写进 HTML 的属性，脚本重建的节点一个都没有。
  * 不加 `:global()` 时编译出的 `.recent-item[data-astro-cid-x]` 永不匹配，
  * 样式**静默全掉**——而症状是「看不出哪里错了」：分隔线查出来是 `0px none`、
@@ -312,7 +312,7 @@ const PAGE_SIZE = 3
  * 也不用抬 `meta.baseline` 棘轮——那两件事正是为「真的加不了锚点」准备的
  * （主体由子组件渲染 / slot 注入 / 第三方库 DOM），这里不属于那三种。
  *
- * 排查判据（与坑位 4 一致）：`grep -rn "innerHTML" src`，
+ * 排查时搜索 `innerHTML` 的用法，
  * 逐个问「这个脚本建出来的节点，有没有 class 命中带 cid 的规则」。
  */
 .z-recent-comments {

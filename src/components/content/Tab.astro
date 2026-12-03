@@ -133,8 +133,7 @@ const panelHtml = tabs.map((_, i) => Astro.slots.render(`tab${i + 1}`))
 <script>
 	/*
 	 * combobox 勾选标记由 `createElementNS` 现建，属于**运行期重建的节点**：
-	 * 不带构建期属性，样式侧已用 `.combobox-wrapper :global(...)` 兜住
-	 * （CLAUDE.md 坑位 4）。
+	 * 不带构建期属性，样式侧已用 `.combobox-wrapper :global(...)` 兜住。
 	 */
 	function initTab(root) {
 		if (!(root instanceof HTMLElement) || root.dataset.tabReady)

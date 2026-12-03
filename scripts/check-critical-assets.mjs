@@ -33,7 +33,7 @@ import { walkFiles } from './lib/walk.mjs'
  *
  * ⚠️ 这里踩过一次：初版直接写 `.output/public`，本机一直绿，推到 CI 后
  * runner 上那个路径不存在，门禁自我放弃 → `skip: never` 判定违规跳过 →
- * 流水线红。**「本机绿」又一次没覆盖到环境差异**（坑位 26 的同族）。
+ * 流水线红。
  * 教训是产物路径属于仓库约定，不是实现细节：跟着其余门禁走，别自己推导。
  *
  * 先认 `dist`、再退回 `.output/public`，两处都没有才是真的「产物缺失」——
@@ -101,8 +101,7 @@ export function judge(rawPages, budget = MAX_BLOCKING_THIRD_PARTY_PER_PAGE) {
 	const inventory = new Map()
 	let maxPerPage = 0
 
-	// 按「资源组合」聚合成一条失败，而不是逐页刷屏：几十个页面逐条列出来
-	// 只会把真正的落点埋掉（坑位 27——失败路径要能行动，不能是日志墙）。
+	// 按资源组合汇总失败，保留受影响的页面。
 	const overBudget = new Map() // 组合签名 -> { urls, pages }
 	for (const p of pages) {
 		const urls = thirdPartyBlockingStylesheets(p.markup)
@@ -131,9 +130,7 @@ function collectPages() {
 
 /* ============================ 自检 ============================ */
 /**
- * 自检不读真实产物，只驱动 `judge`。理由：门禁自己错了而没人发现过二十多次
- * （CLAUDE.md 坑位 6）。自检覆盖的是**判据的方向性**——
- * 预算超了必须红、恰好等于预算必须绿、非阻塞写法不算。
+ * 自检直接驱动 `judge`，覆盖超出预算、恰好达到预算和非阻塞资源。
  */
 function selftest() {
 	const PLAIN = '<html><head></head><body><p>hi</p></body></html>'

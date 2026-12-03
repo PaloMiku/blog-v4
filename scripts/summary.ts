@@ -15,7 +15,7 @@
  * 调用失败或返回形状不对时，`applyEntry` **一个字都不碰那个键**，
  * sourceHash 保持旧值 ⇒ 下次自动回到待生成列表。若失败也盖上新哈希，
  * 那篇文章的摘要将永远判成 unchanged：命令报「已同步」、`check-summaries` 报绿，
- * 唯独它再也不会生成，且没有任何信号（CLAUDE.md 坑位 29）。
+ * 唯独它再也不会生成。
  *
  * ## $meta.model 的署名规则
  *
@@ -28,14 +28,14 @@
  *   pnpm summary --write         真正写入（先打 diff 预览，再调模型落盘）
  *   pnpm summary --force         忽略 sourceHash，全部重算（覆盖人工润色）
  *   pnpm summary --only <id>     只处理指定条目 id
- *   pnpm summary --model <name>  写入 $meta.model（徽章的来源）
+ *   pnpm summary --model <name>  写入 $meta.model（摘要来源元数据）
  *
  * 模型配置读 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`，由 package.json 里
  * `--env-file-if-exists=.env` 注入，见 `.env.example`。**不读 dry-run 之外的东西。**
  *
  * ## 路径
  *
- * 全部从 import.meta.url 解析，不读 process.cwd()（CLAUDE.md 坑位 24）。
+ * 仓库路径由 `scripts/lib/paths.mjs` 按脚本位置解析。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -61,7 +61,7 @@ const WRITE = flag('--write')
 const FORCE = flag('--force')
 const ONLY = opt('--only')
 const MODEL = opt('--model')
-/** 徽章显示用的短名；不给就从模型 ID 推导（`deepseek/deepseek-flash` → `DeepSeek Flash`） */
+/** 模型短名元数据；不给就从模型 ID 推导（`deepseek/deepseek-flash` → `DeepSeek Flash`） */
 const MODEL_LABEL = opt('--model-label')
 
 if (!existsSync(SUMMARIES)) {
@@ -229,10 +229,10 @@ for (const [i, p] of toProcess.entries()) {
 }
 
 /*
- * 署名更新与 `$meta.modelLabel` 的连带规则。
+ * `$meta.modelLabel` 与 `$meta.model` 的连带更新规则。
  *
- * 短名**跟着 model 一起更新**，否则会出现「署名说 A、徽章显示 B」这种自相矛盾——
- * 比徽章长更糟。`--model-label ''` 是显式「改回自动推导」，不是「清空」。
+ * 短名**跟着 model 一起更新**，避免来源元数据不一致。
+ * `--model-label ''` 是显式「改回自动推导」，不是「清空」。
  */
 if (MODEL !== undefined)
 	json.$meta.model = MODEL

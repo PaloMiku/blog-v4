@@ -297,7 +297,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 /*
  * 这个文件里有三处 `:global()`，全部是**子组件渲染的元素**，理由见各自就地注释：
  * `.collection-icon` / `.chevron` 由 astro-icon 渲染（带它自己的 cid），
- * `.iconify` 在 `Icon.astro` 里多包了一层 `<span>`（见该组件头注与 CLAUDE.md 坑位 1）。
+ * `.iconify` 在 `Icon.astro` 里多包了一层 `<span>`（见该组件头注）。
  */
 .post-collection {
 	margin: 2rem 0.5rem 0;

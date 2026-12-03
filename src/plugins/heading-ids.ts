@@ -72,9 +72,7 @@
  *
  * 抄的代价是本文件有一坨看似多余的 estree 解析；不抄的代价是
  * 「我简化了实现」在某篇带表达式的标题上静默产生不同 slug——
- * 那种缺陷**没有任何门禁看得见**，而这正是本项目反复吃过的亏
- * （见 CLAUDE.md 坑位 11：把 Vue 的组件边界换成 CSS 里的近似表达）。
- * 所以照抄，并在下面逐条标出对应关系。
+ * 因此沿用原算法，并在下面逐条标出对应关系。
  */
 import GithubSlugger from 'github-slugger'
 import { visit } from 'unist-util-visit'

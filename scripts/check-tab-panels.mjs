@@ -12,7 +12,7 @@
  *
  * 判据只读源文件、不需要构建，因此能进默认档（毫秒级）。
  * 构建期的红绿双向由 `scripts/tab-panels-red.mjs` 覆盖（它真的跑 4 次
- * `astro build`，~45 s，刻意不进流水线——与 `interaction-check.mjs` 同理）。
+ * `astro build`，~45 s，按需单独运行，不进流水线）。
  *
  * ## 判据
  *

@@ -4,7 +4,7 @@
  * ## 为什么不用 Vercel AI SDK
  *
  * 整个用法就一个 POST。引入一棵依赖树只为省一次 fetch，与仓库「零 LLM 依赖」
- * 的约定不符（CLAUDE.md 技术栈），CI 装包也变慢。而 OpenAI 兼容格式已经是事实
+ * 的约定不符，CI 装包也变慢。而 OpenAI 兼容格式已经是事实
  * 标准：Moonshot / DeepSeek / OpenAI / Ollama 都吃同一套 body，换 provider
  * 只改 `LLM_BASE_URL` 与 `LLM_MODEL` 两行环境变量。
  *

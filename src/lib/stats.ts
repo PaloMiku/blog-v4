@@ -42,9 +42,8 @@ export interface StatsOptions {
  *   %  匹配任意长度字符
  *   _  匹配单个字符
  * 其余字符按字面量匹配（转义正则元字符）。
- * （导出仅为 EC-005 直测 SQL LIKE 语义，见 tests/stats-like.test.mjs；行为不变。）
  */
-export function likeToRegExp(pattern: string): RegExp {
+function likeToRegExp(pattern: string): RegExp {
 	let out = ''
 	for (const ch of pattern) {
 		if (ch === '%')
@@ -58,7 +57,7 @@ export function likeToRegExp(pattern: string): RegExp {
 }
 
 /** 条目的 stem：内容根相对路径去掉扩展名，与 Nuxt Content 的 `stem` 语义一致。 */
-export function toStem(filePath: string | undefined, id: string): string {
+function toStem(filePath: string | undefined, id: string): string {
 	if (!filePath)
 		return id
 	const m = filePath.match(/content[\\/](.+?)\.[^./]+$/)

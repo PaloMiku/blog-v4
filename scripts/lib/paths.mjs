@@ -21,15 +21,10 @@
  * 一个不存在的目录**，症状是 ENOENT 而不是任何像样的报错。
  * `fileURLToPath` 才是正解：它解码 percent-encoding 并按平台产出原生分隔符。
  *
- * 这条「本机一直绿 ≠ 判据与环境无关」（坑位 26 的同族）的教训值得记住：
- * 两种写法在开发机上完全等价，只有换路径才分道扬镳。
- *
  * ## 为什么路径必须从 `import.meta.url` 解析
  *
  * 不能用 `process.cwd()`。门禁既可能被 `accept.mjs` 以 `cwd: ROOT` 起，也可能被
- * 人从任意目录手工 `node scripts/xxx.mjs`；`check-runtime-dom.mjs:35` 现在就写着
- * `process.cwd()`，它只是**恰好**总是被以仓库根为 CWD 调起。`Resolve-Path '..\x'` 跟的是进程 CWD 而不是脚本
- * 位置（坑位 25 已经为此付过一次学费）。
+ * 人从任意目录手工 `node scripts/xxx.mjs`；仓库路径必须从脚本位置推导。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -48,7 +43,7 @@ export const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta
  * ⚠️ `dist` 在本机是一个**指向 `.output/public` 的符号链接**（Nuxt 时代留下的
  * 路径，`.gitignore` 忽略两者），而 `git ls-files -s dist` 无输出——那个
  * junction 没进仓库。所以**干净 checkout 里只有 `dist/`，`.output/public/`
- * 根本不存在**，本机两者却是同一份（坑位 34）。
+ * 根本不存在**，本机两者却是同一份。
  *
  * 于是读产物的门禁有两种正确写法：固定读 `dist`（CI 一定成立），或像
  * `check-critical-assets` 那样两个都认。**不要**因为本机 `dist` 是个链接就把

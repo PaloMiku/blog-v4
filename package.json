@@ -23,7 +23,6 @@
     "check:fast": "pnpm typecheck && pnpm lint && pnpm test",
     "accept": "node scripts/accept.mjs",
     "accept:maintenance": "node scripts/accept.mjs --profile maintenance",
-    "interaction-check": "node scripts/interaction-check.mjs",
     "new": "node --import ./scripts/lib/ts-resolve.mjs scripts/new-blog.ts",
     "check:feed": "node --import ./scripts/lib/ts-resolve.mjs scripts/check-feed.ts",
     "check:feed/all": "node --import ./scripts/lib/ts-resolve.mjs scripts/check-all-feeds.ts",

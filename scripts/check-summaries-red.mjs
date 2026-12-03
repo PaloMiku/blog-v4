@@ -2,9 +2,6 @@ import { spawnSync } from 'node:child_process'
 /**
  * check-summaries.mjs 的红绿双向自检。
  *
- * CLAUDE.md 坑位 6：「没被看过变红的门禁等于没有门禁」，坑位 29：
- * 「新门禁必须走一次红绿双向，注入的坏版本要能被抓住才算数」。
- *
  * 本脚本把真实的 summaries.json 与真实的 content 树备份到临时目录，
  * 逐条注入缺陷、跑真门禁、断言它变红、还原、断言它变绿，最后还原现场。
  *
@@ -119,7 +116,7 @@ try {
 	// 5. 陷阱：正文代码块里的 description 不该误报。
 	//    write-1panel-app.mdx 的正文**本来就有** `description: 强大易用的开源建站工具`
 	//    （1Panel 应用声明模板）。若门禁按全文 grep 而非限定 frontmatter，
-	//    这篇会被误判成「真相源分裂」——即 CLAUDE.md 坑位 28 的同族陷阱。
+	//    这篇会被误判为在 frontmatter 中声明了摘要。
 	{
 		restore()
 		const r = runGate()

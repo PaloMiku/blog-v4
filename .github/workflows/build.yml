@@ -11,15 +11,7 @@
 # 手抄的步骤，那份手抄清单已经漂过：本地新增的门禁没同步过来；而 PowerShell 门禁在 ubuntu runner 上结构上跑
 # 不起来，那 10 道只能永远缺席。全部迁到 node 之后这两种漂移都从结构上消失了。
 #
-# 门禁名单不在这个文件里，所以这里也就不再复述成员——复述就是第二份真相，
-# 而第二份真相已经错过好几次（见 CLAUDE.md 坑位 37）。
-#
-# 这里跑的是 accept.mjs 的 release 档（默认档，发布必需检查）。
-# 深度维护审计（maintenance 档）与基线/线上对拍（parity 档）不在这条流水线里：
-# 它们由本地显式点名（pnpm accept:maintenance / pnpm accept:parity），
-# 基线不在 checkout 里，对拍在 CI 上结构性不可运行——「不可运行」不该长得像「通过」，
-# 所以干脆不混进发布判定。哪些门禁在哪一档由 scripts/accept.mjs 自己交代，
-# 这里不复述名单（复述即第二份真相）。
+# CI 运行 release 档。维护检查用 pnpm accept:maintenance 单独运行，分档见 scripts/accept.mjs。
 
 name: Build and Deploy
 
@@ -113,9 +105,6 @@ jobs:
       #
       # --skip-build：产物就是上面那一步 build 的，不重建。
       #
-      # interaction-check.mjs 仍然不在这里：它在流水线里不可靠而单跑可靠，
-      # 理由与实测数据见 git: a4603b0^:docs/astro-phase1-findings.md。单跑：
-      #   node scripts/interaction-check.mjs
       - name: Acceptance gates
         run: node scripts/accept.mjs --skip-build
 

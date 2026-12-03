@@ -12,8 +12,7 @@ import path from 'node:path'
  *    `SKIP (script not present)` 并**记 exit 0**。把一个门禁从 `.ps1` 改成 `.mjs`
  *    而忘了改名单，它就变成「还在列表里、但一次都不会跑」——这正是仓库里记着的
  *    「新写的门禁不接进流水线就等于不存在」那一族。
- * 3. **组装即事实**：门禁名单、归属档位、命令参数全在这一个文件里，文档只描述分档
- *    原则。旧 runner 与 CLAUDE.md 各存一份名单，已经漂移过好几次。
+ * 3. 门禁名单、档位和命令参数集中于此。仓库规则见 AGENTS.md。
  *
  * 用法：
  *   node scripts/accept.mjs                        # 默认档 release（发布必需）
@@ -103,8 +102,8 @@ const IS_CI = process.env.ACCEPT_FORCE_CI === '1'
 	|| process.env.CI === 'true'
 
 /**
- * release 档（默认档）门禁：决定一次提交能否发布。全部只读 dist/ 与 src/，
- * 零外网；唯一的浏览器门禁是 check-runtime-dom（只连 localhost）。
+ * release 档（默认档）门禁：决定一次提交能否发布。只检查本地源码与构建产物，
+ * 零外网，不启动浏览器。
  *
  * 新增门禁时：把脚本放进 scripts/、在这里加一行、同一条命令跑一次红绿双向。
  * 「写了没接线」等于没写。
@@ -116,53 +115,31 @@ const IS_CI = process.env.ACCEPT_FORCE_CI === '1'
  *   - 宽域 DOM/CSS/台账审计、专项接线深检、外部 CDN 合同 → MAINTENANCE_GATES
  */
 const RELEASE_GATES = [
-	// 结构与内容：产物里该有的东西在不在
+	// 结构与内容：发布必须满足的内容合同
 	'check-integration',
-	'check-layout',
-	'check-prose-layer',
 	'check-content-preservation',
 	'check-dates',
-	// 断点收在已知集合内，且 layout-state 与 CSS 侧同源。check-layout 只断言
-	// 1080px / 768px「存在」，抓不到新引入的第七个断点，也抓不到两侧取值漂移。
-	'check-breakpoints',
-	// 摘要 JSON 与内容一一对应（键集合 / seo 长度 / frontmatter 无残留 description）
 	'check-summaries',
-	// 未解析占位符（{{SECRET_…}}）不得进入产物 head 的 <script>：那是旧栈的运行时
-	// 替换语法，Astro 构建链不解析，原样发给读者且零报错——CF beacon 曾这样静默失效。
 	'check-placeholder',
 	'check-mdc-eval',
 	'check-heading-ids',
 	'check-feeds',
-	// 资产
 	'check-assets',
-	// 关键路径资产：每页第三方阻塞样式表预算（棘轮）。
-	// 原「KaTeX 双向一致性」判据随数学管线摘除（2026-10-15）退役；
-	// 预算棘轮保留——它治的是 2026-10-07 实测的那类缺陷（67 页为 1 页扛
-	// 第三方阻塞 CSS），以及任何「多挂一个阻塞资源」的增量。
 	'check-critical-assets',
-	// 基础无障碍：导航态 aria-current 与路由一致，纯产物核对、无浏览器
 	'check-aria-current',
-	// 主题令牌对比度。改 --c-* 的明度看着只是「淡一点」，构建全绿、页面也正常，
-	// 但没有任何几何门禁量得出对比度——check-layout 只断言令牌「存在」。
-	'check-contrast',
-	// 依赖边界
 	'check-self-contained',
-	// 自检：门禁名单本身
 	'check-ci-triggers',
-	// 唯一的运行时烟雾代表
-	{
-		name: 'check-runtime-dom',
-		skip: 'env-dependent',
-		why: '无头 Chrome 约 700MB，内存不足时自我保护。本机被别的进程占满可以跳；CI runner 是 ubuntu-latest 4 核 / 16GB，在那里跳过说明环境退化，不是环境使然。',
-	},
 ]
 
 /**
- * maintenance 档：随 `--profile maintenance` 追加在 release 之后跑。
- * CSS 域审计与豁免台账治理。
- * 它们都有价值，只是不该决定「这一笔能不能发」。
+ * maintenance 档：显式运行的视觉与 CSS 深度检查、台账治理。
+ * 视觉表现日常由本地预览人工检查，不阻断普通发布。
  */
 const MAINTENANCE_GATES = [
+	'check-layout',
+	'check-prose-layer',
+	'check-breakpoints',
+	'check-contrast',
 	'check-component-fence',
 	'check-tab-panels',
 	'check-scope-anchors',

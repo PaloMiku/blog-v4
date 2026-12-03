@@ -12,8 +12,7 @@
  * 两份漂移的失败模式是静默的：生成期截到 140、渲染期截到 160 时，
  * 「什么算超长」的判断已经分叉，而 `check-summaries` 只校验 JSON 里的 `seo`
  * 是否 ≤ `SEO_DESCRIPTION_MAX`，**不校验渲染路径**——于是门禁全绿，
- * 只有产物里的 meta description 偶发超长。与坑位 23 的同族问题一致：
- * 判据与写入口各持一份算法，漂移只是时间问题。
+ * 只有产物里的 meta description 偶发超长。生成和渲染共用同一份截断规则。
  *
  * ⚠️ 本模块刻意**不放** `readSummaries` / `hashSource`。那两个带 `node:fs` /
  * `node:crypto`，而 `Base.astro` 是全站 68 页共用的根布局——把 node 内置依赖

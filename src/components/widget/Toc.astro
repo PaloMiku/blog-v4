@@ -93,7 +93,7 @@ const headingCount = headings.length
  *
  * ⚠️ **属性必须写在这个字符串里**：目录树是 `set:html` 注入的，
  * 这些 `<a>` / `<li>` 不经过 Astro 的模板编译，写在模板上的任何属性都到不了它们身上。
- * 反过来，`data-astro-cid` 也不会出现在这些节点上（CLAUDE.md 坑位 4）——
+ * 注入的节点没有 `data-astro-cid` 作用域属性，
  * 所以样式侧靠 `:global(.toc …)`，属性同理只能写进这个字符串。
  *
  * 目录项的 `data-list-key` 用**标题 slug**：它是锚点目标，天然唯一且稳定，

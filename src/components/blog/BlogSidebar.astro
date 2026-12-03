@@ -675,7 +675,6 @@ const iconNav = appConfig.footer.iconNav
 	 *
 	 * ⇒ 之前量「盒高 21.5938 两侧逐位相同、间距 7.19 = 7.19」全对，
 	 *   **却一条都没量到内层 svg 的偏移**——「盒尺寸相同」不等于「图形位置相同」，
-	 *   这与 §82 坑位 25 是同一个形态，只量了框、没量框里的东西。
 	 *
 	 * **修法是让 svg 脱离 inline 布局**，而不是去动 `line-height`：
 	 * 改 `line-height` 会把盒高重新撑回 30.24px（那正是 §82 修掉的 +8.64px）。
@@ -709,8 +708,7 @@ const iconNav = appConfig.footer.iconNav
  * 真实的图标文字间距就是 flex 的 `gap: .5em` = 7.2px。
  *
  * **「源码里有这条规则」不等于「这条规则在跑」。**
- * 要判断一条 CSS 是否生效，唯一可靠的办法是读它的 computed value，
- * 不是读它的选择器——这与坑位 1「合并 class 之后还要确认它落在哪一层」同源。
+ * 确认 class 在实际节点上的落点，再查看该节点的计算样式。
  */
 
 .sidebar-nav-item-parent .external-tip,

@@ -33,7 +33,7 @@ import { remarkTabPanels } from './src/plugins/tab-panels'
 // 6. smartypants: false —— `remark-smartypants` 默认开着（Astro 侧判断的是
 //    `smartypants !== false`），它把 `"…"` 写成 `“…”`、`...` 写成 `…`。
 //    换的是标点**字形**不是盒子，页高与计算样式类门禁全部看不见；而正文的字面
-//    形态是内容合同（另见 CLAUDE.md 坑位 13）。
+//    形态是内容合同。
 // 7. remarkComponentFence 排在最前：它把 ```` ```Component [X.astro] ```` 围栏
 //     展开成 <Tab> 的两个页签（现场效果 = 正文按 MDX 真实渲染、组件语法 = 正文原文）。
 //     排在最前是为了让下游 remark 插件看到的是

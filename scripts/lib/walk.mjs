@@ -76,9 +76,8 @@
  * 名字也统一成 `walkFiles`：收敛前 `walk` / `htmlFiles` / `collectMdx` /
  * `listMdx` / `walkFiles` / `walkMdx` 六个名字指同一件事。看到 `walkMdx` 就知道
  * 它硬编码了扩展名，而看到 `walkFiles` 就知道扩展名是参数——名字承载的那部分信息
- * 不该在被替换掉的那次重构里一起丢掉。同理，`walk` 这个名字被 `probe-subtree` /
- * `interaction-check` 用在**遍历 DOM 元素**上，所以共享模块选了 `walkFiles`
- * 这个不会撞名的。
+ * 不该在被替换掉的那次重构里一起丢掉。同理，`walkFiles` 明确表示它遍历文件系统，
+ * 与调用方遍历 AST 或 DOM 的局部 `walk` 函数区分开。
  */
 import fs from 'node:fs'
 import path from 'node:path'
