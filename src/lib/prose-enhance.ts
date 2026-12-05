@@ -13,6 +13,8 @@
  * Astro 的 view-transition 导航后失效。
  */
 
+import { copyText } from './client'
+
 /* ═══════════════════════ 标题锚点 ═══════════════════════ */
 
 /**
@@ -42,30 +44,6 @@ function linkHeadings() {
 }
 
 /* ═══════════════════════ 代码块 ═══════════════════════ */
-
-async function copyText(text: string) {
-	try {
-		await navigator.clipboard.writeText(text)
-		return true
-	}
-	catch {
-		// 非安全上下文（http 局域网访问）下 clipboard API 不可用，退回 execCommand。
-		const ta = document.createElement('textarea')
-		ta.value = text
-		ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
-		document.body.appendChild(ta)
-		ta.select()
-		let ok = false
-		try {
-			ok = document.execCommand('copy')
-		}
-		catch {
-			ok = false
-		}
-		ta.remove()
-		return ok
-	}
-}
 
 /**
  * 短暂替换按钮文字，给出反馈。
@@ -244,9 +222,6 @@ function onTableToggle(event: Event) {
  *              （`scrollX/scrollY`）+ 挂 body + 单例重挂。
  *
  * 真正共享的只有类名与 `hidden` 开关那几行，抽象收益为负。
- * 另：这里的 `data-placement="top"` 与 `plugins/prose.ts` buildTable 里那个一样，
- * 是沿自旧实现的**死属性**——全仓库没有任何 `[data-placement]` 的 CSS 规则
- * （实测 grep 只有这两处赋值、零处消费），改它不影响渲染，故保持原样。
  */
 let linkTip: HTMLElement | null = null
 
@@ -254,7 +229,7 @@ function ensureLinkTip() {
 	if (!linkTip) {
 		linkTip = document.createElement('span')
 		linkTip.className = 'tippy-box z-link-tip'
-		linkTip.setAttribute('data-placement', 'top')
+		linkTip.setAttribute('aria-hidden', 'true')
 		linkTip.hidden = true
 		const content = document.createElement('span')
 		content.className = 'tippy-content'
@@ -303,7 +278,8 @@ function showLinkTip(host: HTMLElement) {
 		Math.max(rect.left + window.scrollX + rect.width / 2 - box.offsetWidth / 2, window.scrollX + 8),
 		window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8,
 	)
-	box.style.top = `${rect.top + window.scrollY - box.offsetHeight - 6}px`
+	const above = rect.top - box.offsetHeight - 6
+	box.style.top = `${window.scrollY + (above >= 0 ? above : rect.bottom + 6)}px`
 	box.style.left = `${left}px`
 }
 
@@ -829,13 +805,12 @@ export function initProseEnhance() {
 	document.addEventListener('click', onSelectionMenuClick)
 	document.addEventListener('pointerover', onLinkPointerOver)
 	document.addEventListener('pointerout', onLinkPointerOut)
-	/*
-	 * 键盘可达性：Tip 是 `tabindex="0"` 的 span，只用指针事件的话
-	 * 键盘用户在它上面永远看不到说明。`focusin`/`focusout` 冒泡，
-	 * 在 document 上委托一次即可，与 pointer 那两条走同一个显隐函数。
-	 */
 	document.addEventListener('focusin', onFocusIn)
 	document.addEventListener('focusout', hideLinkTip)
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape')
+			hideLinkTip()
+	})
 	// tippy 不会追着滚动走，这里直接收起；同理切页前也别留着上一页的浮层。
 	document.addEventListener('scroll', hideLinkTip, { passive: true, capture: true })
 	document.addEventListener('astro:before-swap', hideLinkTip)

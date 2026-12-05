@@ -25,7 +25,7 @@
 
 - 正文以 `src/content/**/*.mdx` 为准。保留 `permalink`、`hidePostPrefix` 和现有标题 ID 的公开 URL 行为。使用 `build.format: 'directory'` 时，比较路由前先归一化尾斜杠。
 - 保持 `astro.config.mjs` 的 MDX 插件顺序。先展开 `Component` 围栏，再展开 `<Tab>` 面板，并保留在 rehype 层生成的标题 ID。MDX 的 `deferredRender` 路径不能依赖 `entry.rendered`。新增 MDX JSX 属性要带 `type: 'mdxJsxAttribute'`。保持 `smartypants: false`，保留正文标点原样。
-- 组件示例通过 `Component` 围栏生成，语法栏逐字保留围栏正文。`<Tab>` 可使用连续的 `#tabN`，编号从 1 开始，数量与 `tabs` 一致，具名 slot 写法仍可用。`metaSlots` 支持纯文本和已注册的 PascalCase 组件。组件名须与原生 HTML 标签区分，遇到未知输入时构建应失败。
+- 组件示例通过 `Component` 围栏生成，语法栏逐字保留围栏正文。`<Tab>` 可使用连续的 `#tabN`，编号从 1 开始，数量与 `tabs` 一致，具名 slot 写法仍可用。`metaSlots` 支持纯文本和已注册的 PascalCase 组件，属性使用双引号字面量或布尔简写。未注册的组件、原生 HTML 标签和不支持的标签语法应使构建失败。
 - 批量编辑 frontmatter 时按 YAML 边界处理块标量，忽略正文代码块中的同名键。跑 `check-dates` 核对源码与产物时间；只改 frontmatter 时，用 `pnpm summary` 确认摘要增量判定保持一致。日期以 `blogConfig.timeZone` 为准，用 `Intl` 计算对应时刻的偏移，涉及时间判据时用 `TZ=UTC` 复核。
 - `src/data/summaries.json` 是摘要的唯一来源，键须与正式文章的条目 ID 一一对应。`summary` 用于长摘要，`seo` 必须非空并符合 `SEO_DESCRIPTION_MAX`。两者都写在摘要数据里。
 - `pnpm summary` 默认预览，加 `--write` 才调用模型并写盘。`sourceHash` 只跟踪正文，默认保留人工润色；`--only` 优先于 `--force`，两者同时使用时只重算指定条目。生成或解析失败时完整保留旧记录，包括旧哈希，确保下次可重试。
@@ -37,7 +37,7 @@
 - 显式接收并转发组件属性和 `class`，在渲染后的 DOM 确认落点。图标可能有外层包装，调整字号、尺寸或对齐时检查实际承载元素。
 - 跨组件、slot、`set:html` 和客户端新增节点通常缺少父组件的 Astro 作用域属性。保留模板内的局部锚点，只对需要跨越作用域的选择器使用 `:global()`。嵌套层级各自声明，避免顶层裸 `:global()`，脚本也不要补编译期作用域属性。
 - 替换可能含有 `astro-icon` 精灵的子树前，先用 `src/lib/icon-sprite.ts` 的 `hoistIconSprites(root)` 保留 SVG `symbol`。精灵宿主用零尺寸和 `aria-hidden`，避免 `display: none`。
-- 排查死 CSS 时查看构建产物和实际交互。运行时生成的 Twikoo、Shiki 和动画类要纳入检查。豁免用稳定的组件和选择器标识，避免把带哈希的产物文件名当键。`scripts/exemptions.json` 与实际规则应双向对应；到期逐条处理，补锚点、删除无用规则，或复核后记录具体理由。
+- 排查死 CSS 时查看构建产物和实际交互。运行时生成的 Twikoo、Shiki 和动画类要纳入检查。豁免用稳定的组件和选择器标识，避免把带哈希的产物文件名当键。
 
 ## 提交与发布
 

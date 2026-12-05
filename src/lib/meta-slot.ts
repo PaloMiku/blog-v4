@@ -54,17 +54,8 @@ export interface ComponentNode extends SlotNodeBase {
 
 export type SlotNode = TextNode | ComponentNode
 
-/**
- * 标签与属性：只认不带表达式的字面量形态。
- *
- * ⚠️ 开闭标签在**同一条**正则里（`(\/?)` 捕获 `</` 的那个斜杠）。
- * 第一版只匹配开标签，于是在真数据上立刻炸了
- * 「`<Blur>` 没有闭合」——因为 `</Blur>` 根本没被匹配上，
- * 被当成普通文本吞掉了。**报错方向是对的**（栈顶确实没闭合），
- * 但根因在正则而不是数据：这正是本文件选择「响亮失败」的价值，
- * 否则这一版会安静地渲染出一个缺 children 的 `<Blur>`。
- */
-const TAG = /<(\/?)([A-Z][\w.-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*(\/?)>/gi
+// 允许只匹配到标签名。属性或结束符不合法时，属性捕获组为 undefined，供解析器报错。
+const TAG = /<(\/?)([a-z][\w.-]*)(?=[\s/>]|$)(?:((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*(\/?)>)?/gi
 const ATTR = /([\w:-]+)(?:="([^"]*)")?/g
 
 /** 属性值的字面量类型还原。`link-card` 的 `title` 是字符串、`Pic` 的 `size` 是数字，都走过这条路 */
@@ -91,7 +82,7 @@ function parseAttrs(src: string): Record<string, string | number | boolean> {
  *
  * @param src       frontmatter 里的 `content` 字符串
  * @param isKnown   判断组件名是否已注册（由调用方传 `content-components.ts` 的 key 集合）
- * @throws 遇到未注册组件 / 小写标签 / 未闭合标签 / 组件嵌组件时抛出，
+ * @throws 遇到未注册组件、小写标签、不支持的标签语法、未闭合标签或组件嵌套时抛出，
  *         消息里带上出错的原文片段，便于直接定位到 frontmatter 那一行。
  */
 export function parseMetaSlotContent(src: string, isKnown: (name: string) => boolean): SlotNode[] {
@@ -110,6 +101,10 @@ export function parseMetaSlotContent(src: string, isKnown: (name: string) => boo
 	for (const m of src.matchAll(TAG)) {
 		const [whole, close, name, attrSrc, selfClose] = m
 		const at = m.index ?? 0
+		if (attrSrc === undefined) {
+			const snippet = JSON.stringify(src.slice(at, at + 100))
+			throw new Error(`metaSlots.content 里的标签语法不受支持，属性只允许双引号字面量或布尔简写。原文片段：${snippet}`)
+		}
 
 		// 标签之间的纯文本
 		const text = src.slice(cursor, at)
@@ -133,7 +128,7 @@ export function parseMetaSlotContent(src: string, isKnown: (name: string) => boo
 		if (!isKnown(name))
 			throw new Error(`metaSlots.content 引用了未注册的组件 <${name}>；先在 src/lib/content-components.ts 里注册（Nuxt Content 对未注册组件是构建期报错，不是静默空白）`)
 
-		const node: ComponentNode = { kind: 'component', name, attrs: parseAttrs(attrSrc ?? ''), children: [] }
+		const node: ComponentNode = { kind: 'component', name, attrs: parseAttrs(attrSrc), children: [] }
 		push(node)
 		if (selfClose)
 			continue

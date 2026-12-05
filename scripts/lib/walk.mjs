@@ -7,7 +7,7 @@
  *
  *     walk(dir, out = [])            ×10   最常见：`readdirSync` + `statSync`，无过滤
  *     walk(dir)                       ×2   同上但返回新数组、且对目录不存在时返回 []
- *     walk(dir, ext)                  ×1   按扩展名筛（`check-scope-anchors`）
+ *     walk(dir, ext)                  ×1   按扩展名筛
  *     walk(dir, test, out = [])       ×2   按自定义谓词筛（`check-mdc-eval` / 其它调用方）
  *     箭头函数                        ×2   额外跳过若干目录（`compare-remote-sitemap`）
  *     walkFiles(dir)                  ×1   `withFileTypes` 版，只收 `isFile()`
@@ -62,8 +62,8 @@
  *
  * 遍历机制统一了，**业务判断一律留在调用方**。收敛时明确保留的有：
  *
- * - `check-scope-anchors` 收 `.astro` / `.ts` / `.css` 三种扩展名，谓词还要排除
- *   某些组件目录——那不是遍历的事。
+ * - 同时给扩展名与谓词的调用方：扩展名归遍历器、谓词归调用方，两者是「与」
+ *   的关系——业务判断不在遍历器里。
  * - `compare-remote-sitemap` 显式传 `skipDirs: ['_astro', 'api']`：它要把 dist
  *   当成「站点路由清单」枚举，`_astro` 是资源目录、`api` 是端点，两者都不是页面。
  *   这**不是**与其他门禁的不一致，是它枚举的对象不同——其他门禁要的是「产物里的

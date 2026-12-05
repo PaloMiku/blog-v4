@@ -1,39 +1,7 @@
 ---
-/**
- * Toc 组件（Astro 版），对应 `app/components/widget/Toc.vue`。
- *
- * ## 目录数据来源
- * Nuxt 侧 `useArticle().toc` 来自 `@nuxt/content` 的 `body.toc`，是一棵
- * `TocLink[]` 树。Astro 侧对应物是 `render(entry)` 返回的 `headings`
- * （`MarkdownHeading[]`：`{ depth, slug, text }`），是**扁平**的。
- * 故本组件接收 `headings`，在构建期按 `depth` 还原成嵌套树
- * （与 @nuxt/content 内部构树逻辑一致：depth 变深就压栈，否则回退到上一层）。
- *
- * 布局层接法（不在本组件范围内）：
- *   const { Content, headings } = await render(entry)
- *   <Toc headings={headings} />
- *
- * ## 与 Nuxt 版的差异
- * 1. `createReusableTemplate` 递归模板 → 构建期递归函数（纯渲染，输出完全一致）。
- * 2. `useToc` composable（`app/composables/useToc.ts`）拆成两半：
- *    - `tocOffsets` 用来算 `minHeight`，等价于**标题总数**，
- *      构建期直接从 `headings.length` 得到，无需测量 DOM；
- *    - `activeHeadingId` 滚动高亮 + 把高亮项滚进可视区，需要真实
- *      `getBoundingClientRect`，留在客户端脚本里（下方 `<script>`）。
- *      倒序查找（`findLast` 的替代）、`scroll-margin-top` 读取、
- *      `scrollTo` 定位等逻辑逐行照搬。
- * 3. `useTemplateRef('toc')` + `defineExpose({ body })` 换成
- *    `root.querySelector('.widget-body')`——Nuxt 侧 `scrollableEl` 取的
- *    正是 BlogWidget 暴露出来的 `.widget-body`（`shrink` 让它可滚动）。
- *
- * ## 注释区锚点
- * 原模板固定指向 `#twikoo`（评论系统容器），该容器属 Phase 4 的评论区，
- * 此处保留锚点，行为与原来一致（目标不存在时浏览器不跳转）。
- */
 import BlogWidget from '../blog/BlogWidget.astro'
 import Icon from '../Icon.astro'
 
-/** 与 @nuxt/content 的 MarkdownHeading 同构 */
 export interface TocHeading {
 	depth: number
 	slug: string
@@ -54,55 +22,30 @@ interface Props {
 
 const { headings = [], class: className } = Astro.props
 
-/**
- * 扁平 headings → 嵌套 TocLink 树。
- * 规则与 @nuxt/content 一致：维护一个按 depth 索引的栈，
- * 比栈顶更深就是子级，否则回退到对应深度再挂。
- */
+// 跳过标题级别时，目录项仍归到最近的上级标题。
 function buildTocTree(flat: TocHeading[]): TocLink[] {
-	const root: TocLink[] = []
-	const stack: TocLink[] = []
+	const tree: TocLink[] = []
+	const ancestors: { depth: number, link: TocLink }[] = []
 
-	for (const heading of flat) {
-		const node: TocLink = { id: heading.slug, text: heading.text }
-		// depth 从 1 开始，栈里第 i 层对应 depth === i + 1
-		const level = Math.max(heading.depth, 1)
-		const parent = stack[level - 2]
+	for (const { depth, slug, text } of flat) {
+		while (ancestors.length && ancestors[ancestors.length - 1].depth >= depth)
+			ancestors.pop()
 
-		if (parent) {
-			(parent.children ??= []).push(node)
-		}
-		else {
-			root.push(node)
-		}
-
-		stack[level - 1] = node
-		stack.length = level
+		const link = { id: slug, text }
+		const parent = ancestors[ancestors.length - 1]?.link
+		const siblings = parent ? (parent.children ??= []) : tree
+		siblings.push(link)
+		ancestors.push({ depth, link })
 	}
 
-	return root
+	return tree
 }
 
-const links = buildTocTree(headings)
-
-/** 等价于 Nuxt 侧 `tocOffsets.length`（flattenToc 后的条目数 = 标题总数） */
-const headingCount = headings.length
-
-/**
- * 目录树 → HTML 字符串。
- *
- * ⚠️ **属性必须写在这个字符串里**：目录树是 `set:html` 注入的，
- * 这些 `<a>` / `<li>` 不经过 Astro 的模板编译，写在模板上的任何属性都到不了它们身上。
- * 注入的节点没有 `data-astro-cid` 作用域属性，
- * 所以样式侧靠 `:global(.toc …)`，属性同理只能写进这个字符串。
- *
- * 目录项的 `data-list-key` 用**标题 slug**：它是锚点目标，天然唯一且稳定，
- * 而标题文本可能重复（同名小节）。`toc:` 命名空间与页内其它列表不会撞。
- */
+// Astro 不会为 set:html 注入的链接添加作用域属性。slug 用于定位正文和稳定标记列表项。
 function renderToc(tree: TocLink[]): string {
-	const li = tree.map((entry) => {
-		const child = entry.children?.length ? renderToc(entry.children) : ''
-		return `<li data-toc-id="${entry.id}"><a href="#${entry.id}" title="${escapeAttr(entry.text)}" data-list-key="toc:${escapeAttr(entry.id)}">${escapeText(entry.text)}</a>${child}</li>`
+	const li = tree.map(({ id, text, children }) => {
+		const child = children?.length ? renderToc(children) : ''
+		return `<li data-toc-id="${escapeAttr(id)}"><a href="#${escapeAttr(id)}" title="${escapeAttr(text)}" data-list-key="toc:${escapeAttr(id)}">${escapeText(text)}</a>${child}</li>`
 	}).join('')
 	return `<ol>${li}</ol>`
 }
@@ -115,23 +58,11 @@ function escapeAttr(s: string) {
 	return escapeText(s).replace(/"/g, '&quot;')
 }
 
-/*
- * 原模板用 `createReusableTemplate` 递归渲染成真实 DOM（带 has-active / active 绑定）。
- * 这里的 active 状态只能在客户端算出来，构建期渲染不了，
- * 故改为「构建期把整棵树渲染成 HTML 字符串（set:html 输出），
- * 客户端脚本再按 data-toc-id 挂 active / has-active」。
- * 层级 <ol>/<li>/<a> 结构与原版逐层一致。
- */
-const tocHtml = links.length ? renderToc(links) : ''
+const tocHtml = headings.length ? renderToc(buildTocTree(headings)) : ''
 ---
 
-<BlogWidget card title="文章目录" shrink class={className} style={{ minHeight: `clamp(4rem, ${headingCount}rem, 20rem)` }}>
+<BlogWidget title="文章目录" shrink class={className} style={{ minHeight: `clamp(4rem, ${headings.length}rem, 20rem)` }}>
 	<Fragment slot="action">
-		<!-- use <a> for anchor -->
-		{/*
-			这两个是 aside 区里的固定动作。Widget 的 action 槽是**具名 slot**，
-			节点由本组件渲染（不是 `set:html` 字符串），所以属性写在模板上即可。
-		*/}
 		<a href="#main-content" aria-label="返回开头" data-list-key="toc:action:top">
 			<Icon name="tabler:arrow-bar-to-up" />
 		</a>
@@ -143,15 +74,8 @@ const tocHtml = links.length ? renderToc(links) : ''
 
 	{tocHtml
 		? (
-			/*
-			 * 指示条必须**由外层持有**：目录树是 `set:html` 注入的，若让它跟着
-			 * `.active` 的 `<li>` 自己画（`:before`），高亮换项时只会「旧条消失、
-			 * 新条出现」，没有任何可插值的几何——弹性动画无从谈起。
-			 * 抽成一个绝对定位的单一滑块，由脚本按当前项的位置与高度驱动，
-			 * 才能在章节之间做带过冲的曲线运动。
-			 */
 			<div class="toc" data-toc>
-				<div class="toc-tree" set:html={tocHtml} />
+				<nav class="toc-tree" aria-label="文章目录" set:html={tocHtml} />
 				<span class="toc-indicator" data-toc-indicator aria-hidden="true" hidden />
 			</div>
 		)
@@ -159,212 +83,169 @@ const tocHtml = links.length ? renderToc(links) : ''
 </BlogWidget>
 
 <script>
-	function initToc(root) {
-		if (!(root instanceof HTMLElement) || root.dataset.tocReady)
+	const MIN_READING_INSET = 64
+	const RAIL_INSET = 4
+
+	function initToc(root: HTMLElement) {
+		const main = document.getElementById('main-content')
+		const article = main?.querySelector(':scope > article')
+		const indicator = root.querySelector<HTMLElement>('[data-toc-indicator]')
+		const scrollable = root.closest('.widget-body')
+		if (!main || !article || !indicator || !scrollable)
 			return
-		root.dataset.tocReady = '1'
 
-		const items = [...root.querySelectorAll('[data-toc-id]')]
-		const indicator = root.querySelector('[data-toc-indicator]')
+		const entries = [...root.querySelectorAll<HTMLAnchorElement>('[data-toc-id] > a')].flatMap((link) => {
+			const heading = document.getElementById(link.parentElement?.dataset.tocId ?? '')
+			return heading && article.contains(heading) ? [{ link, heading, start: 0, top: 0, bottom: 0 }] : []
+		})
+		if (!entries.length)
+			return
 
-		/** 目录项 → 正文标题元素。取不到对应标题的项仍保留（与原实现一致，它只跳过 undefined 偏移） */
-		const entries = items.map(li => ({
-			li,
-			id: li.dataset.tocId,
-			el: li.dataset.tocId ? document.getElementById(li.dataset.tocId) : null,
-		}))
+		let articleEnd = 0
+		let viewportHeight = 0
+		let readingInset = 0
+		let tocHeight = 0
+		let tocOffset = 0
 
-		// Nuxt 侧是 `useTemplateRef('toc').body`，即 BlogWidget 暴露的 .widget-body
-		const scrollableEl = root.closest('.blog-widget')?.querySelector('.widget-body')
-
-		/*
-		 * 判定线：吸顶头下方，标题 top 越过它就认为「该章节开始」。
-		 *
-		 * 为什么是硬编码 64 而不是像旧代码那样读 `scroll-margin-top`：那行代码读的是
-		 * `document.documentElement` 上的 `scroll-margin-top`，而**全站从未设置过这个属性**
-		 * （src/、public/ 与产物 CSS 里都搜不到），所以它一直回落到 64。
-		 * 真正生效的吸顶量是 `main.css` 的 `scroll-padding: 2rem`——那是给浏览器的
-		 * 锚点滚动消费的，与这条判定线无关。保留 64 = 保留原有行为。
-		 */
-		const LINE_Y = 64
-
-		/**
-		 * 标题 id → 文档内绝对 top；倒序排列，便于从后往前找命中项。
-		 *
-		 * ⚠️ **这是本组件唯一需要读布局的地方**，只在「内容几何可能变了」时调用，
-		 * 不参与滚动逐帧路径：滚动只做 `scrollY` 与缓存值的算术比较。
-		 */
-		let offsets = []
-		function refreshOffsets() {
-			offsets = entries
-				.map(({ id, el }) => ({
-					id,
-					offsetTop: el ? el.getBoundingClientRect().top + (window.scrollY ?? 0) : undefined,
-				}))
-				.reverse()
-		}
-
-		/**
-		 * 当前章节 = **最后一个越过了判定线的标题**。
-		 *
-		 * 用「读当前位置比大小」而不是 `IntersectionObserver`：后者只在**相交状态变化**时投递条目，
-		 * 而快速滚动（一个滚轮刻度常超过 100px、End 键、拖拽滚动条）可以让标题在一帧内
-		 * 整段跨过任何固定高度的观察区而不产生条目，高亮就会滞后。位置比较天然免疫跳跃。
-		 */
-		function getActiveHeading() {
-			const scrollOffset = window.scrollY + LINE_Y
-			return offsets.find(item => item.offsetTop !== undefined && item.offsetTop <= scrollOffset)?.id
-		}
-
-		function scrollToActiveTocItem(activeId) {
-			const active = activeId ? root.querySelector(`a[href="#${activeId}"]`) : null
-			if (scrollableEl && active) {
-				scrollableEl.scrollTo({
-					top: active.offsetTop - scrollableEl.clientHeight / 4,
-					behavior: 'smooth',
-				})
+		// 滚动只比较缓存坐标。图片、字体和正文组件改变布局时再测量。
+		const measure = (scrollY: number) => {
+			const rootTop = root.getBoundingClientRect().top
+			tocOffset = rootTop - scrollable.getBoundingClientRect().top + scrollable.scrollTop
+			tocHeight = scrollable.clientHeight
+			viewportHeight = document.documentElement.clientHeight
+			// 保留原目录的阅读线，也覆盖原生锚点可能使用的更大停靠距离。
+			const scrollPadding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+			readingInset = Math.max(MIN_READING_INSET, scrollPadding + 1)
+			articleEnd = article.getBoundingClientRect().bottom + scrollY
+			for (const entry of entries) {
+				const row = entry.link.getBoundingClientRect()
+				entry.start = entry.heading.getBoundingClientRect().top + scrollY
+				entry.top = row.top - rootTop
+				entry.bottom = row.bottom - rootTop
 			}
 		}
 
-		/**
-		 * 把滑块移到当前项的位置与高度。
-		 *
-		 * 传 `activeId` 命中不到时（如刚加载、正文还没有标题）隐藏滑块而不是
-		 * 留在上一次的位置——那会在目录底部出现一条「无主」的亮条。
-		 *
-		 * 测量的是 `<a>` 而不是 `<li>`：嵌套目录的 `<li>` 高度包含整棵子树，
-		 * 用它会让滑块在切到带子项的章节时突然变长。
-		 */
-		function moveIndicator(activeId) {
-			if (!indicator)
-				return
-			const anchor = activeId
-				? root.querySelector(`a[data-list-key="toc:${activeId}"]`)
-				: null
-			if (!anchor) {
-				indicator.hidden = true
-				return
+		let first = -1
+		let last = -1
+
+		const update = (scrollY: number, measured: boolean) => {
+			const readingTop = scrollY + readingInset
+			const readingBottom = scrollY + viewportHeight
+			let nextFirst = -1
+			let nextLast = -1
+
+			if (readingTop < articleEnd) {
+				// 每节从自己的标题持续到下一标题，长章节没有标题入屏时也能命中。
+				for (let i = 0; i < entries.length && entries[i].start < readingBottom; i++) {
+					nextLast = i
+					if (nextFirst === -1 || entries[i].start <= readingTop)
+						nextFirst = i
+				}
 			}
-			indicator.hidden = false
-			/*
-			 * 只做「两者同一参照下相减」：`getBoundingClientRect` 都是视口坐标，
-			 * 目录滚动时两个值同步移动，差值恒为相对位置。
-			 * ⚠️ 不要在这里加 `root.scrollTop`——`.toc` 不是滚动容器
-			 * （滚动的是 BlogWidget 的 `.widget-body`），加了只会恒等于 0 或算重。
-			 */
-			const anchorRect = anchor.getBoundingClientRect()
-			const rootRect = root.getBoundingClientRect()
-			indicator.style.setProperty('--toc-indicator-y', `${anchorRect.top - rootRect.top}px`)
-			indicator.style.setProperty('--toc-indicator-h', `${anchorRect.height}px`)
-			/*
-			 * 首次定位不要动画：否则页面加载时滑块会从轨道顶端「飞」到当前章节，
-			 * 在一张刚打开的页面上看起来像误触。定位一次之后才允许过渡。
-			 */
-			if (!indicator.dataset.ready)
-				indicator.dataset.ready = ''
-		}
 
-		let activeId
-		function setActive(id) {
-			activeId = id
-			for (const { li, id: itemId } of entries)
-				li.classList.toggle('active', itemId === id)
-			moveIndicator(id)
-			/*
-			 * 祖先的 `has-active` 不再由脚本维护：CSS 侧 `:has(.active)` 表达同一语义
-			 * （「自身或后代里有 active」），省掉每个目录项一次的祖先链遍历。
-			 */
-		}
-
-		function update() {
-			const next = getActiveHeading()
-			if (next === activeId)
+			const currentChanged = first !== nextFirst
+			if (!currentChanged && last === nextLast && !measured)
 				return
-			setActive(next)
-			scrollToActiveTocItem(next)
+
+			const current = entries[nextFirst]
+			// 只在当前项离开目录可视区时移动目录，保留键盘用户正在查看的位置。
+			if (current && (currentChanged || measured) && !root.contains(document.activeElement)) {
+				const visibleTop = scrollable.scrollTop
+				const top = tocOffset + current.top
+				const bottom = tocOffset + current.bottom
+				if (top < visibleTop || bottom > visibleTop + tocHeight)
+					scrollable.scrollTo({ top: top - tocHeight / 4, behavior: 'instant' })
+			}
+
+			if (currentChanged) {
+				entries[first]?.link.removeAttribute('aria-current')
+				entries[nextFirst]?.link.setAttribute('aria-current', 'location')
+			}
+			for (let i = Math.max(first, 0); i <= last; i++) {
+				if (i < nextFirst || i > nextLast)
+					entries[i].link.classList.remove('active')
+			}
+			for (let i = Math.max(nextFirst, 0); i <= nextLast; i++) {
+				if (i < first || i > last)
+					entries[i].link.classList.add('active')
+			}
+			first = nextFirst
+			last = nextLast
+			indicator.hidden = !current
+			if (current) {
+				indicator.style.setProperty('--toc-y', `${current.top + RAIL_INSET}px`)
+				indicator.style.setProperty('--toc-length', `${entries[last].bottom - current.top - 2 * RAIL_INSET}px`)
+			}
 		}
 
-		/** 重算偏移并立刻校正高亮——内容几何变化后必须与当前滚动位置重新对齐 */
-		function realign() {
-			refreshOffsets()
-			update()
+		let frame = 0
+		let dirty = true
+		function renderFrame() {
+			frame = 0
+			const scrollY = window.scrollY
+			if (dirty)
+				measure(scrollY)
+			update(scrollY, dirty)
+			dirty = false
 		}
 
-		// 原版用 refThrottled(scrollY)，这里用 rAF 自己做节流
-		let ticking = false
-		function onScroll() {
-			if (ticking)
-				return
-			ticking = true
-			requestAnimationFrame(() => {
-				ticking = false
-				update()
-			})
+		function schedule() {
+			if (!frame)
+				frame = requestAnimationFrame(renderFrame)
 		}
 
-		window.addEventListener('scroll', onScroll, { passive: true })
-
-		/*
-		 * 正文高度变化时重算偏移。
-		 *
-		 * **这是原实现真正的缺陷所在**：它在初始化时算一次 `offsets` 之后再无写入，
-		 * 而 resize 监听只调用 `update()`（读的仍是那份陈旧缓存），所以注释里写的
-		 * 「正文高度变化要重算 offset」从来没有实现过。后果是迟到的图片/代码块/字体
-		 * 把标题推走之后，高亮会**永久**偏移——它只会在下一次页面加载时自愈。
-		 *
-		 * ResizeObserver 直接盯内容盒：图片撑开是高度变化，字体替换也是，两种情况都覆盖。
-		 * rAF 合并是因为一张长文里可能连续触发多次。
-		 */
-		let realigning = false
-		function onGeometryChange() {
-			if (realigning)
-				return
-			realigning = true
-			requestAnimationFrame(() => {
-				realigning = false
-				realign()
-			})
+		function invalidate() {
+			dirty = true
+			schedule()
 		}
 
-		const geoObserver = new ResizeObserver(onGeometryChange)
-		// 观察正文容器：它的高度会随图片/字体到位而增长
-		const contentRoot = document.getElementById('main-content') ?? document.body
-		geoObserver.observe(contentRoot)
+		const listeners = new AbortController()
+		window.addEventListener('scroll', schedule, { passive: true, signal: listeners.signal })
+		window.addEventListener('resize', invalidate, { signal: listeners.signal })
+		const observer = new ResizeObserver(invalidate)
+		for (const element of [main, article, root, scrollable])
+			observer.observe(element)
+		renderFrame()
 
-		refreshOffsets()
-		setActive(getActiveHeading())
+		return () => {
+			listeners.abort()
+			observer.disconnect()
+			cancelAnimationFrame(frame)
+			entries[first]?.link.removeAttribute('aria-current')
+			for (let i = Math.max(first, 0); i <= last; i++)
+				entries[i].link.classList.remove('active')
+			indicator.hidden = true
+		}
 	}
 
-	function initAll() {
-		for (const root of document.querySelectorAll('[data-toc]'))
-			initToc(root)
+	let cleanup: (() => void) | undefined
+	function mount() {
+		const root = document.querySelector<HTMLElement>('[data-toc]')
+		if (root && !cleanup)
+			cleanup = initToc(root)
 	}
 
-	if (document.readyState === 'loading')
-		document.addEventListener('DOMContentLoaded', initAll)
-	else
-		initAll()
-	document.addEventListener('astro:page-load', initAll)
+	function unmount() {
+		cleanup?.()
+		cleanup = undefined
+	}
+
+	mount()
+	document.addEventListener('astro:page-load', mount)
+	document.addEventListener('astro:before-swap', unmount)
+	window.addEventListener('pageshow', mount)
+	window.addEventListener('pagehide', unmount)
 </script>
 
 <style>
 .toc {
 	position: relative;
-	/*
-	 * 给轨道留出呼吸位。目录树本身不再缩进（`ol` 的 `padding-inline-start`
-	 * 收到 0.6rem），否则「轨道 → 第一级」会空出一大块，目录看着更松散。
-	 */
-	padding-inline-start: 0.5rem;
+	padding-inline: 0.5rem;
 
-	/*
-	 * 轨道：一条极弱的竖线，铺满整棵目录树。
-	 * `inset-block` 与目录树的 padding 对齐，否则线会从第一条上方/最后一条下方
-	 * 探出一段空白，看起来像断了两头。
-	 */
 	&::before {
 		content: "";
 		position: absolute;
-		inset-block: 0.35rem;
+		inset-block: 4px;
 		inset-inline-start: 0;
 		width: 3px;
 		border-radius: 1rem;
@@ -372,98 +253,43 @@ const tocHtml = links.length ? renderToc(links) : ''
 	}
 }
 
-/*
- * 指示条：单一滑块，由脚本写 `--toc-indicator-y/h`。
- *
- * 弹性感的来源不是「过渡时长」，而是**过冲**：`cubic-bezier` 的第二个控制点
- * 越过 1（这里取 1.56），滑块会略微冲过目标位再回弹；高度独立插值，
- * 于是切到长标题时它像被拉长又收回。三档属性分开写，位移的回弹最强、
- * 高度次之，避免两者同时过冲显得晃动。
- *
- * ⚠️ 不能给它 `transition: all`：`hidden` 切换与 `top` 插值会互相干扰，
- * 且 `all` 会连带把 `background-color` 也做成缓动，切主题时出现拖影。
- */
 .toc-indicator {
 	position: absolute;
+	inset-block-start: 0;
 	inset-inline-start: 0;
-	top: var(--toc-indicator-y, 0);
 	width: 3px;
-	height: var(--toc-indicator-h, 0);
+	height: var(--toc-length, 0px);
 	border-radius: 1rem;
 	background-color: var(--c-primary);
+	transform: translateY(var(--toc-y, 0px));
+	transition: transform 120ms ease-out, height 120ms ease-out;
 	pointer-events: none;
-	/*
-	 * ⚠️ 不能给它 `transition: all`：`hidden` 切换与 `top` 插值会互相干扰，
-	 * 且 `all` 会连带把 `background-color` 也做成缓动，切主题时出现拖影。
-	 *
-	 * 过渡只在 `data-ready` 之后生效——首次定位是「直接就位」，
-	 * 不能让滑块从轨道顶端飞过来（见脚本 `moveIndicator` 的说明）。
-	 */
-	transition:
-		top 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
-		height 0.32s cubic-bezier(0.34, 1.4, 0.64, 1),
-		opacity 0.2s var(--motion-easing);
-
-	&:not([data-ready]) {
-		transition: none;
-	}
 }
 
-.toc-indicator[hidden] {
-	display: block;
-	opacity: 0;
-}
+.toc-tree {
+	padding-inline-start: 0.4rem;
 
-/*
- * 目录树是 set:html 注入的字符串，拿不到本组件的 scope 属性，
- * 故凡是面向它的后代选择器都要 :global()（陷阱 2/3）。
- * .toc 外壳本身是本组件渲染的，仍走 scoped。
- */
-:global(.toc ol) {
-	padding-inline-start: 0.55rem;
-}
-
-:global(.toc li) {
-	opacity: 0.62;
-	font-size: 0.94em;
-	line-height: 1.75;
-	color: var(--c-text);
-	transition: opacity 0.2s;
-
-	&:hover {
-		opacity: 0.94;
+	:global(ol ol) {
+		padding-inline-start: 0.65rem;
 	}
 
-	/*
-	 * `:has(.active)` 是原来脚本维护的 `has-active` 类的等价物：
-	 * 「自身是 active，或**其后代里有** active」——目录嵌套时父项随子项一起提亮。
-	 * 交给 CSS 之后脚本不必再为每个目录项遍历一次祖先链（见 Toc 脚本处的说明）。
-	 */
-	&:has(.active), &.active {
-		opacity: 1;
-		font-size: 1em;
+	:global(a) {
+		display: block;
+		overflow: hidden;
+		padding: 0.25em 0.55em;
+		color: var(--c-text-2);
+		line-height: 1.65;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		transition: color 120ms ease-out;
 	}
-}
 
-/*
- * ⚠️ 链接必须**整条**写进 `:global()`，不能像上面那样在 `:global(.toc li)`
- * 里嵌套 `> a`：Astro 会给嵌套的尾选择器补上本组件的 scope 属性，
- * 而目录树是 `set:html` 注入的、节点上没有 `data-astro-cid`，
- * 选择器永远匹配不到——实测 `getComputedStyle(a).padding` 恒为 `0px`，
- * 内边距、悬停底色与省略号全部失效（这是迁移时就带进来的静默缺陷，
- * 目录看起来「挤」正是它造成的）。
- */
-:global(.toc li > a) {
-	display: block;
-	overflow: hidden;
-	padding: 0.28em 0.6em;
-	border-radius: 0.5em;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	transition: background-color 0.2s, color 0.2s;
+	:global(a.active), :global(a:hover), :global(a:focus-visible) {
+		color: var(--c-primary-soft-text);
+	}
 
-	&:hover {
-		background-color: var(--c-bg-soft);
+	:global(a:focus-visible) {
+		outline-offset: -2px;
 	}
 }
 
@@ -473,13 +299,8 @@ const tocHtml = links.length ? renderToc(links) : ''
 	color: var(--c-text-3);
 }
 
-/*
- * 弹性动画对前庭敏感的用户是实打实的不适源（过冲运动比匀速位移更强）。
- * `animation.css` 的全局 reduced-motion 块只关掉列出的类名，管不到本组件的
- * 滑块，所以在这里单独关。
- */
 @media (prefers-reduced-motion: reduce) {
-	.toc-indicator {
+	.toc-indicator, .toc-tree :global(a) {
 		transition: none;
 	}
 }

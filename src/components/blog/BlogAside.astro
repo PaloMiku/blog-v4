@@ -54,7 +54,6 @@ const DEFAULT_ASIDE = ['toc']
  * **未在 aside 里声明的一律不渲染** —— 这与 Nuxt 侧一致：
  * `rehype-meta-slots` 只把正文顶层的 `<meta-*>` 收进 `file.data.slots`，
  * 真正挂不挂由 `[...slug].vue` 读 `post.meta.aside` 决定。
- * `previews/example.mdx` 的 `metaSlots.copyright` 正是这种「收集但不渲染」的情况。
  */
 async function getMetaAside(pathname: string): Promise<{ names: string[], metaSlots: MetaSlots } | undefined> {
 	const id = pathname.replace(/^\/+|\/+$/g, '')

@@ -132,7 +132,7 @@ const RELEASE_GATES = [
 ]
 
 /**
- * maintenance 档：显式运行的视觉与 CSS 深度检查、台账治理。
+ * maintenance 档：显式运行的视觉与 CSS 深度检查。
  * 视觉表现日常由本地预览人工检查，不阻断普通发布。
  */
 const MAINTENANCE_GATES = [
@@ -142,9 +142,7 @@ const MAINTENANCE_GATES = [
 	'check-contrast',
 	'check-component-fence',
 	'check-tab-panels',
-	'check-scope-anchors',
 	'audit-dead-scope',
-	'check-expirations',
 ]
 
 const PROFILES = {

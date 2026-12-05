@@ -764,6 +764,15 @@ export function rehypeProseChrome() {
 		await highlightInlineCode(tree)
 		tightenLooseLists(tree)
 		walk(tree, (node, parent) => {
+			if ((node as { name?: string }).name === 'Folding') {
+				const title = node.children?.find(child =>
+					(child as { name?: string }).name === 'Fragment' && mdxAttr(child, 'slot') === 'title',
+				)
+				const content = title?.children?.filter(child => child.type !== 'text' || child.value?.trim())
+				// Markdown 的单段标题只需保留行内内容，符合 summary 的内容模型。
+				if (title && content?.length === 1 && content[0].tagName === 'p')
+					title.children = content[0].children
+			}
 			// ⚠️ 不能只认 `type === 'element'` / 只读 `tagName`：MDX 里手写的
 			// `<code lang="sh" copy={true}>` 在本插件运行时还是 mdxJsxTextElement
 			// （尚未被转成 hast element，标签名在 `name` 上），早先两处都判错，

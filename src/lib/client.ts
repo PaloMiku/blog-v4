@@ -82,3 +82,32 @@ export function highlightHtml(
 		))
 		.join('')
 }
+
+export async function copyText(text: string) {
+	try {
+		await navigator.clipboard.writeText(text)
+		return true
+	}
+	catch {
+		// 非安全上下文（http 局域网访问）下 clipboard API 不可用，退回 execCommand。
+		const focused = document.activeElement
+		const ta = document.createElement('textarea')
+		ta.value = text
+		ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+		document.body.appendChild(ta)
+		ta.select()
+		let ok = false
+		try {
+			ok = document.execCommand('copy')
+		}
+		catch {
+			ok = false
+		}
+		finally {
+			ta.remove()
+			if (focused instanceof HTMLElement)
+				focused.focus({ preventScroll: true })
+		}
+		return ok
+	}
+}

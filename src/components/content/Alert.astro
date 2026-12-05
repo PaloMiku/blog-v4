@@ -2,26 +2,6 @@
 import Icon from '../Icon.astro'
 import { appConfig } from '../../lib/app-config'
 
-interface Props {
-	type?: keyof typeof typeMap
-	card?: boolean
-	flat?: boolean
-	icon?: string
-	color?: string
-	title?: string
-	text?: string
-}
-
-const {
-	type = 'tip',
-	card: cardProp,
-	flat,
-	icon: iconProp,
-	color: colorProp,
-	title: titleProp,
-	text,
-} = Astro.props
-
 const typeMap = {
 	tip: {
 		icon: 'tabler:note',
@@ -30,7 +10,6 @@ const typeMap = {
 	},
 	info: {
 		icon: 'tabler:info-circle',
-		// 使用 currentColor 会导致 --c-primary-soft 颜色混合错误
 		color: 'var(--c-text-1)',
 		title: '信息',
 	},
@@ -51,9 +30,31 @@ const typeMap = {
 	},
 }
 
+interface Props {
+	type?: keyof typeof typeMap
+	card?: boolean
+	flat?: boolean
+	icon?: string
+	color?: string
+	title?: string
+	text?: string
+}
+
+const {
+	type = 'tip',
+	card: cardProp,
+	flat,
+	icon: iconProp,
+	color: colorProp,
+	title: titleProp,
+	text,
+} = Astro.props
+
 /*
  * card 不是直接 prop，而是由全局默认风格换算出来的：
- * 默认 flat 时只有显式传 card 才是卡片，否则就是「没传 flat 就算卡片」。
+ * - 默认风格为 card（当前默认值）时，未传 flat 即为卡片，传 flat={true} 强制扁平；
+ *   此时 card={false} 无效，想强制扁平请用 flat={true}。
+ * - 默认风格为 flat 时，只有显式传 card={true} 才是卡片。
  */
 const card = appConfig.component.alert.defaultStyle === 'flat' ? cardProp : !flat
 
@@ -68,7 +69,7 @@ const title = titleProp || typeMap[type].title
 		<Icon name={icon} />
 		<slot name="title">{title}</slot>
 	</div>
-	<slot><p>{text}</p></slot>
+	<slot>{text && <p>{text}</p>}</slot>
 </div>
 
 <style>
@@ -76,11 +77,10 @@ const title = titleProp || typeMap[type].title
 	margin: 1em 0;
 	padding: 0.2em 0.8em;
 	border-radius: 0.5em;
-	background-color: var(--c-bg-2);
+	background-color: var(--c-bg-2, var(--ld-bg-card));
 	font-size: 0.9em;
 
 	@supports (color: color-mix(in srgb, transparent, transparent)) {
-		--c-primary-soft: color-mix(in srgb, var(--c-primary) 15%, transparent);
 		--c-bg-2: color-mix(in srgb, var(--c-primary) 8%, var(--ld-bg-card));
 	}
 

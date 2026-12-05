@@ -1,11 +1,6 @@
 ---
 interface Props {
 	title?: string
-
-	/*
-	 * 原组件根本没有声明 open，它靠 Vue 的 attribute fallthrough 落到根 <details> 上，
-	 * 再由样式里的 `&[open]` 消费。Astro 没有 fallthrough，必须显式接收并写回属性。
-	 */
 	open?: boolean
 }
 
@@ -14,7 +9,8 @@ const { title, open } = Astro.props
 
 <details open={open}>
 	<summary>
-		<slot name="title">{title}</slot>
+		<span class="folding-action" aria-hidden="true"></span>
+		<slot name="title">{title?.trim() ? title : '折叠内容'}</slot>
 	</summary>
 	<slot />
 </details>
@@ -34,7 +30,7 @@ details {
 			font-weight: bold;
 			color: currentcolor;
 
-			&::before {
+			> .folding-action::before {
 				content: "收起";
 			}
 		}
@@ -47,19 +43,17 @@ details {
 		transition: all 0.2s;
 		cursor: pointer;
 
-		/* 标题 slot 内容由 MDX 渲染，需 :global() */
-		> :global(p) {
-			display: inline;
-		}
-
-		&::before {
-			content: "展开";
+		> .folding-action {
 			float: right;
 			float: inline-end;
 			opacity: 0.5;
 			margin-inline-start: 0.5em;
 			font-weight: normal;
 			transition: color 0.2s;
+
+			&::before {
+				content: "展开";
+			}
 		}
 
 		&:hover {
@@ -67,9 +61,14 @@ details {
 		}
 	}
 
-	/* 代码块由别的组件渲染，需 :global() */
+	/* 末尾代码块贴齐折叠框底边。 */
 	> :global(.z-codeblock) {
-		margin: 0 -0.8em -0.5em;
+		margin-inline: -0.8em;
+		margin-block-start: 0;
+	}
+
+	> :global(.z-codeblock:last-child) {
+		margin-block-end: -0.5em;
 	}
 }
 </style>

@@ -23,6 +23,23 @@
 	--c-primary: hsl(var(--hue-theme) 100% 55%);
 	--c-primary-soft: hsl(var(--hue-theme) 100% 60% / 15%);
 	/*
+	 * 软底强调色的**文字档**。`--c-primary` / `--c-success` 这一族是「线与图标」的
+	 * 亮度：主色压在自己的 15% 软底上只有 3.9:1，语义色更低（#5A5 2.4:1、
+	 * #D85 2.3:1、#D55 3.0:1）。软底上的字因此必须换同色相的深档，
+	 * 不能直接复用基色——基色的职责是「被看见」，不是「可被阅读」。
+	 * 实测（`scripts/check-contrast.mjs` 守着）：主色 8.7:1、成功 6.0:1、
+	 * 警告 5.5:1、错误 6.0:1。深色档同理换成高明度档，见 `.dark`。
+	 */
+	--c-primary-soft-text: hsl(var(--hue-theme) 100% 30%);
+	/*
+	 * 实心主按钮的两档交互色。原先是 `filter: brightness(1.08)`，白字对比度
+	 * 从 4.79 掉到 4.44——`brightness` 只会把底**提亮**，正压低白字的比值。
+	 * 浅色档因此反过来：悬停压暗（51%）、按下再暗一档（47%）。
+	 * 深色档的按钮文字是深色，提亮才涨对比度，两套方向由此相反。
+	 */
+	--c-primary-hover: hsl(var(--hue-theme) 100% 51%);
+	--c-primary-active: hsl(var(--hue-theme) 100% 47%);
+	/*
 	 * 选中态（当前页导航项）的**四件套**：浅底 + 极细同色描边 + 深色文字 + 悬停档。
 	 *
 	 * 曾经是实心主色胶囊（`--c-primary-solid` 100% 45% + 白字），实测 6.60:1
@@ -64,6 +81,13 @@
 	--c-error: #D55;
 	--c-error-soft: #F332;
 	/*
+	 * 语义色的软底文字档。软底是 13% 的 alpha 底，基色压上去只有 2.4~3.0:1；
+	 * 这一族取同色相的深档，才对得上正文级的 4.5:1（实测 6.0 / 5.5 / 6.0）。
+	 */
+	--c-success-soft-text: hsl(120deg 45% 28%);
+	--c-warning-soft-text: hsl(27deg 75% 30%);
+	--c-error-soft-text: hsl(0deg 65% 36%);
+	/*
 	 * 创作声明的低饱和档（见 `src/lib/shared/creation.ts` 的档位表）。
 	 *
 	 * 与选中态 tint 同一套取舍：底色只比卡片亮/暗一点点，靠**色相**而非
@@ -90,6 +114,19 @@
 	--c-creation-voice-bg: hsl(var(--hue-theme) 25% 95%);
 	--c-creation-voice-border: hsl(var(--hue-theme) 20% 82%);
 	--c-creation-voice-text: hsl(var(--hue-theme) 25% 34%);
+	/*
+	 * 季节胶囊。只写一枚令牌，四季的颜色由 `--hue-theme` 自己分开
+	 * （春 145° 绿 / 夏 200° 青 / 秋 32° 琥珀 / 冬 220° 蓝），
+	 * 不再维护四份同构的 `--c-season-spring-*` 表。
+	 *
+	 * 明度档直接对齐创作声明胶囊：底 94%、描边 78%、文字 28%，
+	 * 与「一排胶囊不喊叫」的取法一致。四个色相下实测（文字/底）：
+	 * 春 5.58、夏 7.19、秋 6.96、冬 9.44，均过 4.5:1；
+	 * 描边/底 1.37~1.56，与创作胶囊同属装饰性分隔。
+	 */
+	--c-season-bg: hsl(var(--hue-theme) 45% 94%);
+	--c-season-border: hsl(var(--hue-theme) 35% 78%);
+	--c-season-text: hsl(var(--hue-theme) 55% 28%);
 
 	color-scheme: only light;
 }
@@ -119,6 +156,10 @@
 	--c-bg-a80: hsl(var(--hue-theme) 10% 10% / 80%);
 	--c-primary: hsl(var(--hue-theme) 100% 70%);
 	--c-primary-soft: hsl(var(--hue-theme) 100% 60% / 20%);
+	/* 软底文字档与按钮交互档，取舍见浅色档同名注释；深色反过来取高明度。 */
+	--c-primary-soft-text: hsl(var(--hue-theme) 100% 82%);
+	--c-primary-hover: hsl(var(--hue-theme) 100% 75%);
+	--c-primary-active: hsl(var(--hue-theme) 100% 66%);
 	/*
 	 * 选中态四件套见浅色档同名注释。深色档反过来：底色比卡片底亮一档（21%），
 	 * 文字取同色相的高明度而不是纯白——纯白压在彩色底上会「泛白爆掉」，
@@ -141,6 +182,13 @@
 	 */
 	--ld-shadow: hsl(var(--hue-theme) 10% 4% / 32%);
 
+	/* 软底语义色的文字档：基色仍继承浅色档，只有文字需要提亮。 */
+	--c-success-soft-text: hsl(120deg 45% 72%);
+	--c-warning-soft-text: hsl(27deg 75% 74%);
+	--c-error-soft-text: hsl(0deg 70% 78%);
+
+	/*
+	 * 创作声明
 	/*
 	 * 创作声明：深色档反过来——底色压到接近卡片底的低明度，文字取同色相的高明度。
 	 * 浅色档那套 94% 的浅底直接搬过来会在夜间变成一排发光条，
@@ -161,6 +209,120 @@
 	--c-creation-voice-bg: hsl(var(--hue-theme) 10% 17%);
 	--c-creation-voice-border: hsl(var(--hue-theme) 12% 32%);
 	--c-creation-voice-text: hsl(var(--hue-theme) 25% 80%);
+	/* 季节胶囊：深色档压暗底、提亮字，取值理由见浅色档同名注释。 */
+	--c-season-bg: hsl(var(--hue-theme) 30% 18%);
+	--c-season-border: hsl(var(--hue-theme) 30% 34%);
+	--c-season-text: hsl(var(--hue-theme) 55% 78%);
 
 	color-scheme: dark;
+}
+
+/* ═══════════════ 季节主题 ═══════════════ */
+
+/*
+ * 「全站主题色跟随季节」= **色相与明度一起换**，不是只换 `--hue-theme`。
+ *
+ * ## 为什么不能只换色相
+ *
+ * 上面那套令牌的明度是按蓝色相调的：`--c-primary` 55%、`--c-primary-tint-text`
+ * 36% 在 220° 下刚好过 WCAG。换成绿（春 145°）后同一组明度实测：
+ *
+ *   春  --c-primary 55% vs 白底 **1.34:1**、tint-text vs tint **2.49:1**
+ *   夏  --c-primary 55% vs 白底 **2.36:1**、tint-text vs tint **4.15:1**
+ *   秋  --c-primary 55% vs 白底 **2.21:1**、tint-text vs tint **3.96:1**
+ *
+ * 绿与琥珀的感知亮度天生高于蓝，同样的 `L` 在屏幕上亮一大截。
+ * `check-contrast` 的 4.5:1 因此在三季上全线崩掉。
+ *
+ * ## 每季覆盖哪四枚
+ *
+ * 只有**拿彩色当底色/文字**的四枚需要跟色相一起调明度：
+ * `--c-primary`（作为文字）、`--c-primary-tint` 系列（选中态四件套）。
+ *
+ * 其余全部不用动：
+ *   - 中性灰阶（`--c-text-*` / `--c-bg-*` / `--c-border*` / `--ld-*`）都是
+ *     `S=0%`，换色相等于没换。它们只随主题深浅变化，与季节无关。
+ *   - 深色档的主色四件套在四个色相下**天然达标**（实测 6.23–14.66:1，
+ *     `tint-border` 1.49–1.89:1），不需要第二份覆盖。
+ *   - `--c-accent` 是青色装饰，只用在 `CommGroup` 的渐变与 `Archive` 的
+ *     卡片描边，不是可读性载体，不参与季节。
+ *
+ * ## 值是算出来的，不是挑出来的
+ *
+ * 判据是**现有门禁的门槛**（`check-contrast`）：`--c-primary` 对白底、
+ * `--c-primary-tint-text` 对 tint 与 tint-hover 都 ≥ 4.5:1。
+ * 每季取满足门槛的**最浅**明度（最饱满、色相最容易辨认的那个）：
+ *
+ *   春 primary 26%（4.78:1） tint-text 25%（4.79 / 4.61）
+ *   夏 primary 36%（4.67:1） tint-text 32%（5.03 / 4.65）
+ *   秋 primary 35%（4.62:1） tint-text 31%（5.06 / 4.71）
+ *   冬 primary 56%（4.63:1） tint-text 44%（5.67 / 4.98）
+ *
+ * 冬季沿用 220°（站点原本的色相），但 55% 在 4.79:1 上只剩 0.29 的余量，
+ * 提到 56% 后与其余三季一致地落在 4.6 出头——四季的「对比度余量」因此均匀，
+ * 不会出现冬季特别淡、春季特别重的观感差异。
+ *
+ * ⚠️ 改这里的值必须重跑 `node scripts/check-contrast.mjs`（它按 `--hue-theme`
+ * 的字面值算，只看得到基础档，看不到季节覆盖）。季节档的门槛由本注释里的
+ * 四组实测值守着，改动时一并更新。
+ *
+ * ## 选择器为什么是 `html[data-season]` 而不是 `.season-spring` 类
+ *
+ * Astro 的 scoped 样式会给每个选择器的**尾**成分补 `[data-astro-cid-*]`，
+ * 而 `<html>` 由 `Base.astro` 渲染、`color.css` 是全局表——两头都没有 cid，
+ * 用类名与用属性在特异性上等价（都是 0,1,1，压过 `.light` / `.dark` 的 0,1,0）。
+ * 选属性的理由是它**不需要在 `<html>` 上塞四个类名**，且与 `data-theme`
+ * （已有）同一套命名。
+ *
+ * ## ⚠️ 两条规则的特异性必须分开写，不能合并
+ *
+ * `html[data-season]`（0,1,1）**压过** `.dark`（0,1,0）。所以：
+ *
+ *   - `--hue-theme` 写在没有主题限定的 `html[data-season]` 上 —— 深浅两套都要换色相。
+ *   - 明度覆盖写在 `html.light[data-season]`（0,2,1）上，**只影响浅色档**。
+ *
+ * 合并成一条的后果是深色档被灌进浅色档的明度：`--c-primary-tint-text` 从
+ * 86% 掉到 25%，选中项文字在夜间变成深字压暗底，实测 1.2:1 级别——
+ * 而深色档本来在四个色相下**全部天然达标**，根本不需要覆盖。
+ * 同理 `--c-primary` 70% 改成 26% 会让夜间主色彻底消失在近黑底上。
+ */
+html[data-season="spring"] {
+	--hue-theme: 145deg;
+}
+
+html[data-season="summer"] {
+	--hue-theme: 200deg;
+}
+
+html[data-season="autumn"] {
+	--hue-theme: 32deg;
+}
+
+html[data-season="winter"] {
+	--hue-theme: 220deg;
+}
+
+/* 浅色档的明度修正：每季取满足 4.5:1 的最浅值，见上面的实测表 */
+html.light[data-season="spring"] {
+	--c-primary: hsl(var(--hue-theme) 100% 26%);
+	--c-primary-tint-border: hsl(var(--hue-theme) 70% 73%);
+	--c-primary-tint-text: hsl(var(--hue-theme) 100% 25%);
+}
+
+html.light[data-season="summer"] {
+	--c-primary: hsl(var(--hue-theme) 100% 36%);
+	--c-primary-tint-border: hsl(var(--hue-theme) 70% 80%);
+	--c-primary-tint-text: hsl(var(--hue-theme) 100% 32%);
+}
+
+html.light[data-season="autumn"] {
+	--c-primary: hsl(var(--hue-theme) 100% 35%);
+	--c-primary-tint-border: hsl(var(--hue-theme) 70% 79%);
+	--c-primary-tint-text: hsl(var(--hue-theme) 100% 31%);
+}
+
+html.light[data-season="winter"] {
+	--c-primary: hsl(var(--hue-theme) 100% 56%);
+	--c-primary-tint-border: hsl(var(--hue-theme) 70% 83%);
+	--c-primary-tint-text: hsl(var(--hue-theme) 100% 44%);
 }

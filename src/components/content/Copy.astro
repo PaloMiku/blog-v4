@@ -104,10 +104,32 @@ const language = lang ?? getPromptLanguage(prompt)
 
 		const original = input.textContent ?? ''
 
-		function preventLineBreak(event) {
-			const { data, inputType } = event
-			if (data?.includes('\n') || inputType === 'insertLineBreak')
+		/*
+		 * 单行契约：Enter、多行粘贴、多行拖放都要挡掉。
+		 *
+		 * - Enter 的 inputType 不一定是 `insertLineBreak`，部分引擎（Firefox、旧 Safari）
+		 *   在 contenteditable 里报 `insertParagraph`，只认前者会漏。
+		 * - 粘贴 / 拖放走 `insertFromPaste` / `insertFromDrop`，这时 `event.data` 是 null，
+		 *   文本在 `dataTransfer` 里，只看 `data` 等于整段放行。
+		 * - 多行粘贴不整段丢弃：直接 preventDefault 会把文本一起吞掉，
+		 *   所以把换行压成空格后自己插回去。
+		 */
+		function sanitize(event) {
+			const { inputType, data, dataTransfer } = event
+
+			if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
 				event.preventDefault()
+				return
+			}
+
+			const text = data ?? dataTransfer?.getData('text/plain') ?? ''
+			if (!text.includes('\n'))
+				return
+
+			event.preventDefault()
+			const flat = text.replace(/\s*\n+\s*/g, ' ')
+			if (inputType === 'insertFromPaste' || inputType === 'insertFromDrop')
+				document.execCommand('insertText', false, flat)
 		}
 
 		function undo() {
@@ -117,7 +139,7 @@ const language = lang ?? getPromptLanguage(prompt)
 			undoBtn.hidden = true
 		}
 
-		input.addEventListener('beforeinput', preventLineBreak)
+		input.addEventListener('beforeinput', sanitize)
 		input.addEventListener('input', () => {
 			undoBtn.hidden = input.textContent === original
 		})
@@ -140,7 +162,12 @@ const language = lang ?? getPromptLanguage(prompt)
 	}
 
 	function initAll() {
-		for (const root of document.querySelectorAll('.copy[data-copy-code]'))
+		/*
+		 * 选 `.copy` 而不是 `.copy[data-copy-code]`：`data-copy-code` 挂在**内层可编辑 div**
+		 * 上，根元素只有 `class="copy"`，两个条件分属不同元素，组合选择器恒命中 0 个节点
+		 * （2026-12-05 核实，自 Astro 移植起交互从未生效）。子元素由 initCopy 自己 query。
+		 */
+		for (const root of document.querySelectorAll('.copy'))
 			initCopy(root)
 	}
 

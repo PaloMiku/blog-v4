@@ -64,6 +64,7 @@ import { readFileSync } from 'node:fs'
 import { normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createProcessor } from '@mdx-js/mdx'
+import remarkGfm from 'remark-gfm'
 
 /** `src/plugins/component-fence.ts` → `<repo>/src` */
 const SRC_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -103,7 +104,7 @@ interface MdastNode {
  * 只用 `parse()`，不走 `run()`：MDX 的 `run()` 会一路做到 estree 源码，
  * 而这里要的是**节点树**（splice 回页面树，由页面的 MDX 编译去求值）。
  */
-const PROCESSOR = createProcessor({ remarkPlugins: [] })
+const PROCESSOR = createProcessor({ remarkPlugins: [remarkGfm] })
 
 /**
  * 一个 Component 围栏派生出的围栏 info string。

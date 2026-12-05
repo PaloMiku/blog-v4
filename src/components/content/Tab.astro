@@ -413,6 +413,10 @@ const panelHtml = tabs.map((_, i) => Astro.slots.render(`tab${i + 1}`))
  * **它的** cid，不带 Tab 的，于是整条规则永不匹配。
  * 该 class 全站仅此一个元素，改 global 无扩散风险。
  * 见 git: a4603b0^:docs/astro-phase1-findings.md §50，scripts/audit-dead-scope.mjs 可复现。
+ *
+ * ⚠️ 搜索弹窗现在**自己**写全了输入框的尺寸与配色（`SearchModal.astro` 的
+ * `.input > .search-input`，特异性远高于本条），所以这条规则只剩「兜底」作用。
+ * 别再往里加新属性：改动落在 SearchModal 那边才生效。
  */
 :global(.search-input) {
 	flex: 1;

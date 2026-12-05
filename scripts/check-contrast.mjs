@@ -32,7 +32,10 @@
  *   - 选中态四件套 `--c-primary-tint-text` vs `--c-primary-tint` /
  *     `--c-primary-tint-hover` ≥ 4.5:1，`--c-primary-tint-border` vs
  *     `--c-primary-tint` ≥ 1.3:1
- * 卡片是全站最常见的文字载体，而卡片底（`--c-bg-3` 18%）与页面底
+ *   - 软底文字 `--c-*-soft-text` vs 各自的 `--c-*-soft`（alpha 底，先按
+ *     `under: '--ld-bg-card'` 合成）≥ 4.5:1
+ *   - 实心主按钮文字 `--c-bg` vs `--c-primary` / `--c-primary-hover` /
+ *     `--c-primary-active` ≥ 4.5:1 * 卡片是全站最常见的文字载体，而卡片底（`--c-bg-3` 18%）与页面底
  * （`--c-bg-1` 10%）都是深色，对着页面底色算达标**不代表**对着卡片底也达标。
  * 深色档实测过 20% 边界压在 18% 卡片底上只有 1.07:1——
  * 边框在数学上存在、在屏幕上不存在，所有几何门禁都看不见。
@@ -40,6 +43,11 @@
  * 选中态那三对同理：它是**唯一一处**拿彩色当背景的地方，
  * 而「彩色底上放什么字」在同一枚 hue 的两套主题里答案正好相反。
  *
+ * 软底与按钮那两族是同一类问题的延伸：`--c-primary-soft` / `--c-success-soft`
+ * 是 13~20% 的 alpha 底，直接拿它的 RGB 去比，算出来的是**屏幕上不存在**的
+ * 颜色，必须先合成到卡片底再算；而主按钮的悬停档曾用
+ * `filter: brightness(1.08)`，把白字比值从 4.79 压到 4.44——亮度滤镜改变的是
+ * 底，永远不会改变文字色，所以那条路径上的错误只能靠「把交互色写成令牌」消掉。 *
  * 只覆盖**已在本仓库实测过、且被大量消费**的核心令牌，不做全站扫描：
  * 全量扫描要解析所有继承与叠色，判据会复杂到没法证伪。
  *
@@ -62,6 +70,13 @@
  * 选中态那三对同理：把浅色档的 `--c-primary-tint-text` 从 `36%` 提到 `70%`
  * （那是主色 `--c-primary` 的明度，即「又回到原来那块亮色」的起点），
  * 应报浅色档两条 `2.31:1` / `2.03:1 < 门槛 4.5:1`；还原后回绿。
+ *
+ * 软底那四对：把浅色档的 `--c-success-soft-text` 改回 `--c-success`
+ * （即「又拿基色当文字」），应报 `2.71:1 < 门槛 4.5:1`；还原后回绿。
+ * 主按钮那三对：把浅色档 `--c-primary-hover` 改回 `--c-primary`
+ * 不会变红（同色），所以红测要用**真实踩过的值**：把 `--c-primary-hover`
+ * 换成 `hsl(var(--hue-theme) 100% 60%)`（旧 `brightness(1.08)` 的效果），
+ * 应报 `4.02:1`；还原后回绿。
  *
  * 用法：node scripts/check-contrast.mjs
  * 退出码：0 = 通过；1 = 有令牌不达标；2 = 脚本自身出错
@@ -128,39 +143,78 @@ if (!light || !dark) {
 }
 
 /**
- * 取令牌声明。
+ * 取一条声明字面值（注释已由 block() 剥掉）。
  *
- * 形如 `hsl(var(--hue-theme) 0% 46%)`：**色相是变量，字面上只有两个数字**
- * ——饱和度 0% 与明度 46%。按三个分量去捕获会永远匹配不上。
- * 色相统一按 `--hue-theme` 的字面值取（本文件是 220deg，两套主题一致）。
+ * 前面必须落在行首或分隔符上：不能用 `\b`，`--c-bg` 的 `-` 两侧都是非单词
+ * 字符，而 `\b` 只在单词/非单词之间成立。也不能直接锚定名字，否则
+ * `--c-bg` 会先命中 `--c-bg-1`。
  */
-function token(blockSrc, name) {
-	// 前面必须落在行首或分隔符上：不能用 `\b`，`--c-bg` 的 `-` 两侧都是非单词
-	// 字符，而 `\b` 只在单词/非单词之间成立。也不能直接锚定名字，否则
-	// `--c-bg` 会先命中 `--c-bg-1`。
-	const m = blockSrc.match(new RegExp(`(?:^|[\\s;])${name}:\\s*hsl\\(\\s*var\\(--hue-theme\\)\\s+([\\d.]+)%\\s+([\\d.]+)%`))
-	if (!m)
-		return null
-	return [HUE, Number(m[1]), Number(m[2])]
+function declaration(blockSrc, name) {
+	const m = blockSrc.match(new RegExp(`(?:^|[\\s;])${name}:\\s*([^;]+);`))
+	return m ? m[1].trim() : null
 }
 
 /**
- * 取令牌，必要时顺着 `var(--x)` 往下跟一跳。
+ * 解析颜色字面量 → `{ rgb: [0..1 三元组], alpha }`。
  *
- * `--ld-bg-card` 这类语义层令牌是 `var(--c-bg-3)` 而不是字面 hsl，
- * 直接丢给 `token()` 会得到 null 并被判成「算不了」——判据静默失效。
- * 只跟有限跳数：语义层就一跳，出现环说明令牌表本身坏了。
+ * 令牌表里实际出现三种形态，缺一种就会静默 SKIP：
+ *   - `hsl(var(--hue-theme) S% L%)`：色相跟随主题；
+ *   - `hsl(120deg 45% 28%)`：语义色与创作档的固定色相；
+ *   - `#5A5` / `#3F32`：简写 hex（4 位是 RGBA，不是 RGB 加半个 alpha）。
+ * `hsl(… / 15%)` 的 alpha 必须保留——软底就是靠它叠在卡片底上的，
+ * 丢掉 alpha 会拿一个屏幕上不存在的颜色去算对比度。
  */
+function parseColor(raw) {
+	if (raw.startsWith('hsl(') && raw.endsWith(')')) {
+		// 按 `/` 拆 alpha，再按空白拆三个分量：`var(--hue-theme)` 内部没有空白。
+		const [huePart, ...alphaParts] = raw.slice(4, -1).trim().split('/')
+		const parts = huePart.trim().split(/\s+/)
+		if (parts.length !== 3)
+			return null
+		const h = parts[0] === 'var(--hue-theme)' ? HUE : Number(parts[0].replace('deg', ''))
+		const s = Number(parts[1].replace('%', ''))
+		const l = Number(parts[2].replace('%', ''))
+		const alphaRaw = alphaParts.join('/').trim()
+		const alpha = alphaRaw
+			? (alphaRaw.endsWith('%') ? Number(alphaRaw.slice(0, -1)) / 100 : Number(alphaRaw))
+			: 1
+		if ([h, s, l, alpha].some(Number.isNaN))
+			return null
+		return { rgb: hslToRgb([h, s, l]), alpha }
+	}
+	const hex = raw.match(/^#([\da-f]{3,8})$/i)
+	if (hex) {
+		let h = hex[1]
+		if (h.length === 3 || h.length === 4)
+			h = [...h].map(c => c + c).join('')
+		if (h.length === 6 || h.length === 8) {
+			const part = i => (i < h.length ? Number.parseInt(h.slice(i, i + 2), 16) / 255 : 1)
+			return { rgb: [part(0), part(2), part(4)], alpha: part(6) }
+		}
+	}
+	return null
+}
+
 function resolve(theme, name) {
 	let cur = name
-	for (let i = 0; i < 4; i++) {
-		const v = token(theme.src, cur)
-		if (v)
-			return v
-		const m = theme.src.match(new RegExp(`(?:^|[\\s;])${cur}:\\s*var\\((--[\\w-]+)\\)`))
-		if (!m)
+	for (let hop = 0; hop < 4; hop++) {
+		let raw = null
+		// `.dark` 只重定义需要换档的令牌，语义色等仍从浅色档继承；
+		// 同一层里浅色档在后、但被 `.dark` 声明过的已在前面命中。
+		for (const blockSrc of theme.sources) {
+			raw = declaration(blockSrc, cur)
+			if (raw)
+				break
+		}
+		if (!raw)
 			return null
-		cur = m[1]
+		const color = parseColor(raw)
+		if (color)
+			return color
+		const next = raw.match(/^var\((--[\w-]+)\)$/)
+		if (!next)
+			return null
+		cur = next[1]
 	}
 	return null
 }
@@ -194,9 +248,22 @@ function relativeLuminance(rgb) {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-function contrast(fg, bg) {
-	const a = relativeLuminance(hslToRgb(fg))
-	const b = relativeLuminance(hslToRgb(bg))
+/**
+ * 把带 alpha 的颜色合成到不透明底上。软底（15~20%）只有在合成之后
+ * 才是浏览器真正画出来的颜色。
+ */
+function composite(color, under) {
+	return {
+		rgb: color.rgb.map((c, i) => c * color.alpha + under.rgb[i] * (1 - color.alpha)),
+		alpha: 1,
+	}
+}
+
+function contrast(fgColor, bgColor, under) {
+	const fg = fgColor.alpha < 1 ? composite(fgColor, under) : fgColor
+	const bg = bgColor.alpha < 1 ? composite(bgColor, under) : bgColor
+	const a = relativeLuminance(fg.rgb)
+	const b = relativeLuminance(bg.rgb)
 	const hi = Math.max(a, b)
 	const lo = Math.min(a, b)
 	return (hi + 0.05) / (lo + 0.05)
@@ -238,36 +305,62 @@ const CHECKS = [
 	 */
 	{ fg: '--ld-border-card', bg: '--ld-bg-card', need: 1.3, why: '卡片边界 vs 卡片底' },
 	{ fg: '--c-text-3', bg: '--ld-bg-card', need: 4.5, why: '元信息压在卡片底上' },
+	/*
+	 * 软底强调色：底是 13~20% 的 alpha，**必须先合成**到卡片底上再算。
+	 * 直接拿 alpha 颜色比，算出来的是屏幕上不存在的色；而基色
+	 * （`--c-primary` / `--c-success` …）的亮度是为「线与图标」挑的，
+	 * 压在软底上只有 2.4~3.9:1。这一族是它们各自的文字档。
+	 */
+	{ fg: '--c-primary-soft-text', bg: '--c-primary-soft', under: '--ld-bg-card', need: 4.5, why: '软底主色文字' },
+	{ fg: '--c-primary-soft-text', need: 4.5, why: '软底主色文字兼作悬停文字（页面底）' },
+	{ fg: '--c-success-soft-text', bg: '--c-success-soft', under: '--ld-bg-card', need: 4.5, why: '软底成功色文字' },
+	{ fg: '--c-warning-soft-text', bg: '--c-warning-soft', under: '--ld-bg-card', need: 4.5, why: '软底警告色文字' },
+	{ fg: '--c-error-soft-text', bg: '--c-error-soft', under: '--ld-bg-card', need: 4.5, why: '软底错误色文字' },
+	/*
+	 * 实心主按钮：文字是 `--c-bg`（反色），底是主色。悬停与按下各查一档——
+	 * 原实现用 `filter: brightness()` 改底，白字比值从 4.79 跌到 4.44，
+	 * 而亮度滤镜不会动文字色，所以只有把交互色写成令牌才能被量出来。
+	 */
+	{ fg: '--c-bg', bg: '--c-primary', need: 4.5, why: '主按钮文字' },
+	{ fg: '--c-bg', bg: '--c-primary-hover', need: 4.5, why: '主按钮悬停文字' },
+	{ fg: '--c-bg', bg: '--c-primary-active', need: 4.5, why: '主按钮按下文字' },
 ]
 
 const THEMES = [
-	{ name: 'light', src: light },
-	{ name: 'dark', src: dark },
+	{ name: 'light', sources: [light] },
+	// 深色档不是独立令牌表：没声明的键（语义色、创作档）沿用浅色档的值。
+	{ name: 'dark', sources: [dark, light] },
 ]
 
 const failures = []
 
 for (const theme of THEMES) {
-	const bg = token(theme.src, '--c-bg')
-	if (!bg) {
+	const pageBg = resolve(theme, '--c-bg')
+	if (!pageBg) {
 		console.error(`${theme.name} 的 --c-bg 解析失败，脚本自身出错`)
 		process.exit(2)
 	}
 
 	console.log(`--- ${theme.name}（底色 --c-bg）---`)
-	for (const { fg, bg: bgToken, need, why } of CHECKS) {
-		const v = resolve(theme, fg)
-		if (!v) {
-			console.log(`  SKIP  ${fg} 不是 hsl(var(--hue-theme) …) 形态，本脚本算不了`)
+	for (const { fg, bg: bgToken, under: underToken, need, why } of CHECKS) {
+		const fgColor = resolve(theme, fg)
+		if (!fgColor) {
+			console.log(`  SKIP  ${fg} 解析失败（未定义或不是可解析的颜色），本脚本算不了`)
 			continue
 		}
 		// 给了 bg 就对着那枚令牌算；没给才用主题底色
-		const on = bgToken ? resolve(theme, bgToken) : bg
-		if (!on) {
+		const bgColor = bgToken ? resolve(theme, bgToken) : pageBg
+		if (!bgColor) {
 			console.error(`${theme.name} 的 ${bgToken} 解析失败，脚本自身出错`)
 			process.exit(2)
 		}
-		const r = contrast(v, on)
+		// alpha 底要压到某个不透明底上才有意义，默认是页面底色
+		const under = resolve(theme, underToken ?? '--c-bg')
+		if (!under) {
+			console.error(`${theme.name} 的 ${underToken} 解析失败，脚本自身出错`)
+			process.exit(2)
+		}
+		const r = contrast(fgColor, bgColor, under)
 		const pass = r >= need
 		if (!pass)
 			failures.push(`${theme.name} 的 ${fg}：实测 ${r.toFixed(2)}:1 < 门槛 ${need}:1（${why}）`)

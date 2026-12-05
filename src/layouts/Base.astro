@@ -22,7 +22,7 @@ import blogConfig from '../config/blog'
 import { integrationScripts, twikoo } from '../config/integrations'
 import { themeHomepage, themeName, themeVersion } from '../config/site-meta'
 import { isNoindexPath } from '../lib/noindex-paths'
-import { normalizeContentPath } from '../lib/shared'
+import { normalizeContentPath, currentSeason } from '../lib/shared'
 import { clampDescription } from '../lib/shared/seo'
 import '../styles/index.css'
 
@@ -200,7 +200,14 @@ const jsonLdText = JSON.stringify({ '@context': 'https://schema.org', '@graph': 
 ---
 
 <!-- 三栏 grid 布局的锚点，对应源项目 app.rootAttrs -->
-<html lang={lang}>
+<!--
+	`data-season` 的两层来源：
+	1. 这里按**构建时间**写一个合法值，保证 JS 失效时 `<html>` 仍带着季节，
+	   季节胶囊与主色不会一起退回无样式状态；
+	2. head 里的内联脚本按**访问时**的日期覆盖它，站点不必每月重建也不会跨季。
+	两处判定同源（`lib/shared/season.ts` 的月份表 + `blogConfig.timeZone`）。
+-->
+<html lang={lang} data-season={currentSeason()}>
 	<head>
 		<meta charset="utf-8">
 		<!-- Nuxt 默认注入、app.head 里没有；缺了移动端断点会失效 -->
@@ -335,6 +342,26 @@ const jsonLdText = JSON.stringify({ '@context': 'https://schema.org', '@graph': 
 						return null
 					}
 				}
+			})()
+		</script>
+
+		<!--
+			季节主题：`color.css` 的 `html[data-season]` 换主色，`season.css` 据此只显示一枚胶囊。
+			构建期已在 `<html>` 上写好 `data-season`，这里按访问时的日期覆盖——站点一个月不重建
+			也不会出现「胶囊/主色停在上一季」。月份 → 季节的区间与 `lib/shared/season.ts` 一致，
+			只重写这一行算式，不引入 Temporal（客户端 bundle 不背这个依赖）。
+		-->
+		<script is:inline define:vars={{ timeZone: blogConfig.timeZone }}>
+			(() => {
+				const root = document.documentElement
+				const month = Number(new Intl.DateTimeFormat('en-US', { timeZone, month: 'numeric' }).format(new Date()))
+				root.dataset.season = month >= 3 && month <= 5
+					? 'spring'
+					: month >= 6 && month <= 8
+						? 'summer'
+						: month >= 9 && month <= 11
+							? 'autumn'
+							: 'winter'
 			})()
 		</script>
 

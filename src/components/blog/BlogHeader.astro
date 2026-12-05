@@ -22,7 +22,9 @@
  *    此前 Astro 构建产物里没有 `fonts/`，标题字体与 Atom 样式都静默回退到 Noto Sans SC。
  */
 import { appConfig } from '../../lib/app-config'
+import { SEASONS, SEASON_ICONS, SEASON_LABELS, SEASON_TIPS } from '../../lib/shared/season'
 import { currentPageHref } from '../../lib/shared'
+import Icon from '../Icon.astro'
 
 interface Props {
 	/** 链接目标；不传则根元素是 `<span>`（与 UtilLink 的分支语义一致） */
@@ -77,19 +79,42 @@ const ariaCurrent = currentPageHref(to, Astro.url.pathname)
 
 	{header.showTitle && (
 		<div class="blog-text">
-			{tag === 'h1' ? (
-				<h1 class="header-title">
-					{[...title].map((char, charIndex) => (
-						<span class="split-char" style={getFixedDelay((charIndex + 1) * .1)}>{char}</span>
-					))}
-				</h1>
-			) : (
-				<div class="header-title">
-					{[...title].map((char, charIndex) => (
-						<span class="split-char" style={getFixedDelay((charIndex + 1) * .1)}>{char}</span>
-					))}
-				</div>
-			)}
+			<div class="header-title-line">
+				{tag === 'h1' ? (
+					<h1 class="header-title">
+						{[...title].map((char, charIndex) => (
+							<span class="split-char" style={getFixedDelay((charIndex + 1) * .1)}>{char}</span>
+						))}
+					</h1>
+				) : (
+					<div class="header-title">
+						{[...title].map((char, charIndex) => (
+							<span class="split-char" style={getFixedDelay((charIndex + 1) * .1)}>{char}</span>
+						))}
+					</div>
+				)}
+
+				{/*
+					季节胶囊：**只在紧凑档（侧栏）渲染**。
+					首页与 `/link` 的大标题档是「站名当主角」的展示块，胶囊在那里
+					既抢视线又要靠 `margin-inline-start: auto` 撑到卡片边缘，
+					读起来像贴纸；而侧栏站名旁有一行导航可作陪衬，胶囊才落得自然。
+
+					四枚都渲染、由 `season.css` 按 `<html data-season>` 只显示一枚：
+					`data-season` 会被 `Base.astro` 的内联脚本按访问时日期刷新，
+					构建期只挑一枚会让胶囊与全站配色脱节。
+				*/}
+				{compact && SEASONS.map(season => (
+					<span
+						class:list={['season-chip', `season-chip--${season}`]}
+						title={SEASON_TIPS[season]}
+					>
+						<Icon name={SEASON_ICONS[season]} />
+						<span class="sr-only">当前站点主题：</span>
+						<span>{SEASON_LABELS[season]}</span>
+					</span>
+				))}
+			</div>
 
 			<div class="header-subtitle">
 				{header.subtitle}
@@ -176,9 +201,27 @@ const ariaCurrent = currentPageHref(to, Astro.url.pathname)
 	min-width: 0;
 }
 
+/*
+ * 标题与季节胶囊同行，拆成兄弟而不是把胶囊塞进 `.header-title` 里面：
+ * 紧凑档的 `text-overflow: ellipsis` 会把行内子节点一起截掉，
+ * 拆开才能做到「站名截断、胶囊保留」。
+ *
+ * 胶囊只出现在侧栏（紧凑档）——见模板里的渲染条件。侧栏的文字块本来就
+ * 占满头像右侧余量（`.is-compact` 的 `flex: 1 1 0`），
+ * 胶囊靠 `margin-inline-start: auto`（见 `season.css`）落到行尾；
+ * 大标题档没有胶囊，标题照旧紧贴头像。
+ */
+.header-title-line {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	min-width: 0;
+}
+
 :global(.blog-header.is-compact) .header-title {
 	overflow: hidden;
-	width: 100%;
+	flex: 0 1 auto;
+	min-width: 0;
 	font-size: 1.15em;
 	font-weight: 600;
 	line-height: 1.25;

@@ -461,6 +461,18 @@ const locale = blogConfig.language
 
 <style>
 /* ---- 对应 Search.vue 的 scoped 样式 ---- */
+/*
+ * 外壳是**站内卡片**，不是一圈主色硬边。
+ *
+ * 原先写作 `border: 1px solid var(--c-primary)` + `outline: 0.2em solid
+ * var(--c-primary-soft)`：两层主色叠着，于是搜索弹窗是全站唯一还带高饱和
+ * 描边的浮层——侧栏、aside、正文卡片早就统一成「双层浮起影 + 极弱卡片边」
+ * （`--ld-border-card`，深色 23%）。现在外壳退回同一套卡片语言，
+ * 强调色只留给真正被聚焦的输入框，一屏里只有一处主色。
+ *
+ * `padding` 与下面 `.input` 的圆角是一对：外壳 1em 圆角减 0.6rem 内边距，
+ * 内层控件取 0.7rem（与侧栏搜索按钮同值）。
+ */
 .blog-search {
 	--float-distance: 20vh;
 
@@ -471,10 +483,10 @@ const locale = blogConfig.language
 	height: fit-content;
 	max-width: 768px;
 	margin: auto;
-	border: 1px solid var(--c-primary);
+	padding: 0.6rem;
+	border: 1px solid var(--ld-border-card);
 	border-radius: 1em;
 	box-shadow: var(--box-shadow-card-raised);
-	outline: 0.2em solid var(--c-primary-soft);
 	background-color: var(--ld-bg-card);
 
 	/* ---- 显隐：等价于原版 <Transition name="float-in"> 的 enter/leave ---- */
@@ -498,18 +510,56 @@ const locale = blogConfig.language
 	transform: translateY(var(--float-distance, 12px));
 }
 
+/*
+ * 输入行：**内嵌输入框**，不是一条无面的裸 flex。
+ *
+ * 原先只有 `padding: 0 1em`，没有任何面与边界——它唯一的视觉来自外壳那圈
+ * 主色硬边，聚焦时也只剩浏览器默认行为。现在它自己就是一个控件面，
+ * 沿用站内输入框契约（`src/styles/comment.css` §2 同一套档位）：
+ *
+ *   常态  `--ld-border-card` + `--c-bg-1` 底（比卡片底暗一档，读作「凹进去」）
+ *   hover `--c-border-strong`
+ *   focus `--c-primary` + `--box-shadow-1`
+ *
+ * ⚠️ 常态**不能**用 `--c-border-strong`：那是「控件识别边界」令牌（深色 48%），
+ * 压在弹窗上会形成一块亮网格，比全站卡片边（23%）亮三倍。可辨识性交给交互态。
+ */
 .input {
 	display: flex;
 	align-items: center;
-	gap: 1em;
+	gap: 0.75em;
 	position: relative;
-	padding: 0 1em;
+	padding: 0.55em 0.85em;
+	border: 1px solid var(--ld-border-card);
+	border-radius: 0.7rem;
+	background-color: var(--c-bg-1);
+	transition:
+		border-color var(--motion-duration, 0.3s) var(--motion-easing, ease-out),
+		background-color var(--motion-duration, 0.3s) var(--motion-easing, ease-out),
+		box-shadow var(--motion-duration, 0.3s) var(--motion-easing, ease-out);
+
+	&:hover {
+		border-color: var(--c-border-strong);
+	}
+
+	/*
+	 * 聚焦态挂在 `:focus-within` 上而不是 input 自己的 `:focus`：
+	 * 提示词、放大镜与输入框同属一个控件面，聚焦时整块一起提亮才像「一个输入框」。
+	 *
+	 * 底色**不动**：`--c-bg-1` 是「凹进卡片」的那一档，换到 `--c-bg-2` 只是把
+	 * 凹槽填平又不够到卡片面，反而来回抖一档。浮起交给阴影。
+	 */
+	&:focus-within {
+		border-color: var(--c-primary);
+		box-shadow: var(--box-shadow-1);
+	}
 
 	.nav-icon {
 		display: flex;
 		flex-shrink: 0;
 		font-size: 1.2em;
 		color: var(--c-text-2);
+		transition: color var(--motion-duration, 0.3s) var(--motion-easing, ease-out);
 
 		/* ⚠️ 必须显式写。本组件是**作者级** `display: flex`，会压过 UA 样式表里的
 		   `[hidden] { display:none }`（特异性 0,3,0 > 0,1,0），`hidden` 属性被静默吃掉。
@@ -520,10 +570,29 @@ const locale = blogConfig.language
 		}
 	}
 
+	&:focus-within .nav-icon {
+		color: var(--c-primary);
+	}
+
 	> .search-input {
 		width: 100%;
-		padding: 1em 0;
+		/* 行高撑起控件高度，去掉了原先的 1em 上下 padding——面已经在 `.input` 上 */
+		padding: 0;
 		outline: none;
+		/*
+		 * `flex: 1` / `min-width: 0` / `font-size` 现在归本组件自己写。
+		 * 这三条原先只由 `Tab.astro` 的 `:global(.search-input)` 泄漏过来，
+		 * 而那条规则的正文是「穿透进 combobox 输入框」——搜索弹窗只是恰好
+		 * 复用了同名 class，真正的输入框尺寸不该由别的组件决定。
+		 */
+		flex: 1;
+		min-width: 0;
+		font-size: 1rem;
+		color: var(--c-text);
+
+		&::placeholder {
+			color: var(--c-text-3);
+		}
 	}
 }
 
@@ -551,17 +620,22 @@ const locale = blogConfig.language
 
 .tip {
 	max-height: 1rem;
-	margin: 0 1em 0.5rem;
+	margin: 0 0.85em 0.3rem;
 	font-size: 0.8em;
 	text-align: center;
 	color: var(--c-text-3);
 }
 
 /* ---- 对应 SearchItem.vue 的 scoped 样式 ---- */
+/*
+ * 条目**不再自带外边距**。外壳现在有 0.6rem 内边距，条目原先的 `margin: 0.5em`
+ * 会叠出「输入框内缩 0.85em、结果内缩 1.35em」的错位；改成零外边距后
+ * 文字与输入框文字同一条竖线，选中底色也能整宽铺开、读作「一行」而不是「一张小卡」。
+ * 圆角留给条目自己，免得整宽底色在列表两端顶出直角。
+ */
 .search-item {
 	display: block;
-	margin: 0.5em;
-	padding: 0.5em 0.8em;
+	padding: 0.5em 0.85em;
 	border-radius: 0.5em;
 	transition: background-color 0.2s;
 

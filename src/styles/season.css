@@ -1,0 +1,54 @@
+/**
+ * 季节胶囊：侧栏站名后那枚「春 / 夏 / 秋 / 冬」。
+ *
+ * ## 为什么只出现在侧栏
+ *
+ * `BlogHeader` 有两种档位：大标题档（首页、`/link`，站名是页面主角）与
+ * 紧凑档（侧栏）。胶囊只在紧凑档渲染，见 `BlogHeader.astro` 模板里的
+ * `compact &&`。大标题旁放一枚小圆角标签会抢视线，而侧栏站名下有导航作陪衬，
+ * 胶囊落在那里才像「当前站点状态」而不是贴纸。
+ *
+ * ## 为什么四枚都渲染
+ *
+ * `<html data-season>` 由 `Base.astro` 的内联脚本按**访问时**的日期刷新，
+ * 而页面本体是构建期产物。构建期只挑一枚写死，站点两个月不重建就会出现
+ * 「胶囊写着秋、主色已经是春」——两者读的必须是同一个属性。
+ *
+ * 四枚都进 HTML、由本文件的 `display` 规则只放出一枚：
+ *   - 与 `color.css` 的 `html[data-season]` 同源，切换季节时无需任何 JS；
+ *   - `display: none` 会把另外三枚从无障碍树里摘掉，读者只遇到当前季；
+ *   - 禁用 JS 时仍有服务端写好的 `data-season` 兜底，不是空白。
+ *
+ * ## 形状
+ *
+ * 与创作声明胶囊同族：`999px` 圆角、1px 描边、`0.1rem 0.5rem` 内边距、
+ * `0.7rem` 字号。配色令牌在 `color.css`（`--c-season-*`），四季靠
+ * `--hue-theme` 自动分开。
+ */
+
+.season-chip {
+	display: none;
+	flex: none;
+	align-items: center;
+	gap: 0.3rem;
+	/* 靠到标题行最右端：站名在左、季节在右，中间由留白分开 */
+	margin-inline-start: auto;
+	padding: 0.1rem 0.5rem;
+	border: 1px solid var(--c-season-border);
+	border-radius: 999px;
+	background-color: var(--c-season-bg);
+	font-size: 0.7rem;
+	font-weight: 500;
+	line-height: 1.7;
+	white-space: nowrap;
+	color: var(--c-season-text);
+	/* `title` 是完整说明，胶囊本身给出「可悬浮」的暗示 */
+	cursor: help;
+}
+
+html[data-season="spring"] .season-chip--spring,
+html[data-season="summer"] .season-chip--summer,
+html[data-season="autumn"] .season-chip--autumn,
+html[data-season="winter"] .season-chip--winter {
+	display: inline-flex;
+}

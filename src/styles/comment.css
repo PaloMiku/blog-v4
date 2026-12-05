@@ -19,8 +19,10 @@
  *
  * `#twikoo` 由 `Comment.astro` 渲染，同时也是 `Toc.astro` 的「评论区」锚点目标，
  * **id 不得改动**。所有规则都以它为锚点而不是裸 `.tk-*`：裸类名可能命中页面
- * 别处的第三方元素。`OwO-*`（表情面板）那一族同样以 `#twikoo` 为锚——
- * 它的容器是提交框里的 `.tk-submit-action-icon.OwO`，**在**容器之内（见下方那一段）。
+ * 别处的第三方元素。`OwO-*`（表情面板）那一族同样以 `#twikoo` 为锚：
+ * 它挂在提交框的 `.tk-submit-action-icon.OwO` 上，注入后的容器链是
+ * `DIV.OwO-body < DIV.OwO.OwO-open < SECTION.z-comment`，**在** `#twikoo` 之内
+ * （`twikoo.min.js` 的模板里就写死了这个类名，见第 6 节）。
  *
  * ## ⚠️ Twikoo 的样式表是运行时追加到 `<head>` 末尾的
  *
@@ -49,6 +51,7 @@
  * | 容器底 | `var(--c-bg-2)`（与 `--b-g-1` 只差 3% 灰阶，同屏两种底色看起来是脏） |
  * | 外层圆角 | `1rem` |
  * | 内层圆角 | `0.5em`（输入框、按钮、代码块、表情项） |
+ * | 控件外壳 | 一个字段一个框：描边与圆角长在**组**（`.tk-input--group`）上，标签与输入框都交出自己那圈框，只在贴合一侧留 1px 分隔 |
  * | 浮层阴影 | `--box-shadow-1` / `-2` / `-3`，平铺的评论条目**不加**阴影 |
  * | 强调色 | `var(--c-primary)` / `var(--c-primary-soft)` |
  * | 标题 / 昵称 | `var(--font-creative)` |
@@ -58,7 +61,7 @@
  * ## Twikoo 自己的 CSS 变量：没有
  *
  * 实测 2.0.12 的 `twikoo.min.js` 里 **0 处** `var(--…)`，颜色全是写死的字面量
- * （`#409eff` 出现 19 次、`#909399` 派生出一族 `#909399NN` 半透明灰）。
+ * （`#409eff` 出现 25 次、`#909399` 派生出一族 `#909399NN` 半透明灰）。
  * 也就是说「能用变量就用变量」这条路在这个版本上是空的——凡是要跟随主题的
  * 颜色都只能选择器覆盖，这也是本文件必须如此之长的根本原因。
  *
@@ -78,10 +81,13 @@
  * 阴影、间距与字体。少数几条 `display` 是为「让浮层/标签按本站形状显示」所必需，
  * 且不改变节点层级。
  *
- * `!important` 是为数不多的必需品：Twikoo 的规则形如
- * `.twikoo .tk-input__inner:focus`（0,3,0），本文件的 `#twikoo .tk-input__inner:focus`
- * 已经是 0,3,0 的等价特异性，**同一属性再被状态类叠一层就压不住**。
- * 只用在「Twikoo 用状态伪类/内联样式钉死的值」上，能不用就不用。
+ * ## `!important`：一条都不需要
+ *
+ * Twikoo 的规则形如 `.twikoo .tk-button--primary:not(.is-disabled):hover`，数到
+ * (0,4,0)；本文件的 `#twikoo .tk-button--primary:not(.is-disabled):hover` 是
+ * (1,3,0)——**id 一级顶过全部 class**。早期版本曾以为压不住而写 `!important`，
+ * 实测反了：加上去只会连读者自己的扩展样式一起压掉。本文件因此保持零
+ * `!important`；将来若要加，先按选择器把两边的特异性各数一遍。
  */
 
 /* ═══════════════════ 0. 容器与加载 / 空态占位 ═══════════════════ */
@@ -236,7 +242,9 @@
 		color: var(--c-text-3);
 	}
 
-	&:invalid {
+	/* 用 `:user-invalid` 而不是 `:invalid`：后者在**输入过程中**就报红，
+	   邮箱打到一半（`a@`）整框变红，像在骂人；前者只在失焦且值仍非法时生效。 */
+	&:user-invalid {
 		border-color: var(--c-error);
 	}
 }
@@ -249,14 +257,76 @@
 	line-height: 1.6;
 }
 
-/* 输入框里的前后缀（字数、清空、提交按钮）跟着内层圆角收边。
-   ⚠️ Twikoo 给这两个块自带 `rgba(144,147,153,.31)` 的三边描边，内侧那条还是
-   写死的 `rgb(51,51,51)` 深灰——独立看是灰线，叠在输入框描边上就成了「双框」，
-   深色模式下尤其显眼。整条 border 重写成卡片的弱边，只留贴合一侧的分隔。 */
-#twikoo .tk-input-group__prepend,
-#twikoo .tk-input-group__append {
+/* 输入框组（昵称 / 邮箱 / 网址 / 密码 + 登录）：**外壳统一、内部分割**，不是两个框拼在一起。
+ *
+ * Twikoo 原设计就是共边拼接：`.tk-input-group__prepend` 只留左侧圆角且
+ * `border-right: 0`，`.tk-input--group .tk-input__inner` 圆角归零。之前的覆盖把
+ * 这两条一起压掉了——标签拿到 `0.5em` 全圆角 + 四边描边，输入框又是自己一圈
+ * `0.5em` 全圆角，于是「昵称」读作一枚独立色块、「必填」读作另一个框，中间
+ * 多出两条相邻的 1px 描边。看起来像两个控件，实际是一个字段。
+ *
+ * 现在的做法是**把外壳上提一层到 `.tk-input--group`**：
+ *   - 组自己画描边、圆角、底色（一个控件一个框）
+ *   - 标签透明无框，只靠底色区分，右缘一条极细分隔线
+ *   - 输入框透明无框，圆角归零（由外壳裁切）
+ *   - 聚焦态由 `:focus-within` 提亮整个组，与搜索弹窗、评论输入框同一套档位
+ *
+ * ⚠️ 不能只写 `overflow: hidden` 收边：Twikoo 的 prepend 是 `inline-flex` 且带
+ * 自己的 border-radius，圆角仍会在组内画出一圈内轮廓。两端圆角必须逐条归零。
+ *
+ * ⚠️ 与 `#twikoo .tk-input__inner` 的关系：那条是**通用**控件档，组内输入框
+ * （`.tk-input--group .tk-input__inner`）比它多一个 class 权重，这里的选择器
+ * 因此把 `.tk-input--group` 写在前面、靠特异性取胜，不写 `!important`。 */
+#twikoo .tk-input--group {
 	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
+	background-color: var(--c-bg-1);
+	transition: border-color var(--motion-duration) var(--motion-easing), background-color var(--motion-duration) var(--motion-easing), box-shadow var(--motion-duration) var(--motion-easing);
+
+	&:hover {
+		border-color: var(--c-border-strong);
+	}
+
+	&:focus-within {
+		border-color: var(--c-primary);
+		box-shadow: var(--box-shadow-1);
+	}
+}
+
+/* 标签与后缀：透明、无框、无圆角，只在贴合一侧画一条分隔线。
+   底色比输入框再暗一档，读作「写死的前缀」而不是可编辑区域。 */
+#twikoo .tk-input--group .tk-input-group__prepend,
+#twikoo .tk-input--group .tk-input-group__append {
+	border: none;
+	border-radius: 0;
+	background-color: var(--c-bg-soft);
+	color: var(--c-text-2);
+}
+
+#twikoo .tk-input--group .tk-input-group__prepend {
+	border-inline-end: 1px solid var(--ld-border-card);
+}
+
+#twikoo .tk-input--group .tk-input-group__append {
+	border-inline-start: 1px solid var(--ld-border-card);
+}
+
+/* 组内输入框交出自己那圈框：外壳已经有描边与圆角了。
+   ⚠️ 特异性必须压过上面的 `#twikoo .tk-input__inner`（含它的 `:hover` / `:focus`），
+   所以这里也要把聚焦态重新写一遍——否则聚焦时输入框会自己浮起一圈主色描边，
+   在组里形成「框中之框」。悬停同理：提亮的是**组**（`&:hover` 在上面那条），
+   不是组内这一层。 */
+#twikoo .tk-input--group .tk-input__inner {
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	background-color: transparent;
+
+	&:hover,
+	&:focus {
+		border: none;
+		box-shadow: none;
+	}
 }
 
 /* 按钮：与 `Button.astro` 的 `.button` 读作同一种东西。
@@ -264,7 +334,7 @@
    并在悬停时用 `--c-primary-soft` 提亮（而不是 Twikoo 的 `#66b1ff`）。 */
 #twikoo .tk-button {
 	padding: 0.4em 0.9em;
-	border: 1px solid var(--c-bg-soft);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
 	box-shadow: var(--box-shadow-1);
 	background-color: var(--ld-bg-card);
@@ -289,10 +359,25 @@
 	}
 }
 
-/* ⚠️ 主按钮这一条的取值只能这么写：Twikoo 用
-   `.twikoo .tk-button--primary:not(.is-disabled):hover`（0,4,0）钉死 `#66b1ff`，
-   本文件的 `#twikoo` 前缀换来的特异性是 0,3,0，压不住状态伪类叠加。
-   改用 `!important` 只在**主按钮的三态**上，其余按钮仍走上面的普通覆盖。 */
+/* 尺寸档：基类把 Twikoo 的 `12px 20px` 收成 `0.4em 0.9em` 后，
+   `--large` / `--small` / `--mini` 三档会**一起**被抹平（同属性、同特异性）。
+   这里按比例补回来：大档仍明显更大、小档仍明显更小，只是绝对值随根字号缩放。 */
+#twikoo .tk-button--large {
+	padding: 0.5em 1.1em;
+}
+
+#twikoo .tk-button--small {
+	padding: 0.32em 0.75em;
+}
+
+#twikoo .tk-button--mini {
+	padding: 0.2em 0.6em;
+}
+
+/* 主按钮三态：底与描边一起换档，文字始终是 `--c-bg`（反色）。
+   ⚠️ 不能再用 `filter: brightness()`：它只改**底**的亮度，白字的对比度
+   从 4.79 掉到 4.44（浅色档），而 `scripts/check-contrast.mjs` 现在会把
+   这两档交互色对着 `--c-bg` 一起量。 */
 #twikoo .tk-button--primary {
 	border-color: var(--c-primary);
 	background-color: var(--c-primary);
@@ -300,22 +385,21 @@
 }
 
 #twikoo .tk-button--primary:not(.is-disabled):hover {
-	border-color: var(--c-primary);
+	border-color: var(--c-primary-hover);
 	box-shadow: var(--box-shadow-2);
-	background-color: var(--c-primary);
+	background-color: var(--c-primary-hover);
 	color: var(--c-bg);
-	filter: brightness(1.08);
 }
 
 #twikoo .tk-button--primary:not(.is-disabled):active {
-	border-color: var(--c-primary);
-	background-color: var(--c-primary);
+	border-color: var(--c-primary-active);
+	background-color: var(--c-primary-active);
 	color: var(--c-bg);
-	filter: brightness(0.94);
 }
 
 /* 纯文字按钮（`tk-button--text`）：不描边、不浮起，只换颜色。 */
 #twikoo .tk-button--text {
+	padding-inline: 0.3em;
 	border-color: transparent;
 	box-shadow: none;
 	background-color: transparent;
@@ -323,7 +407,7 @@
 	&:hover:not(.is-disabled) {
 		box-shadow: none;
 		background-color: var(--c-primary-soft);
-		color: var(--c-primary);
+		color: var(--c-primary-soft-text);
 	}
 }
 
@@ -358,7 +442,7 @@
 }
 
 #twikoo .tk-nick-link:hover {
-	color: var(--c-primary);
+	color: var(--c-primary-soft-text);
 }
 
 #twikoo .tk-time {
@@ -378,33 +462,34 @@
    （浏览器实测）。写成完整 `border` 后特异性 (1,1,0) 也顺带压过 Twikoo 的
    `.twikoo .tk-tag-*`。 */
 #twikoo .tk-tag {
+	border: 1px solid transparent;
 	border-radius: 0.5em;
 	background-color: var(--c-primary-soft);
-	color: var(--c-primary);
+	color: var(--c-primary-soft-text);
 }
 
 #twikoo .tk-tag-green {
 	border: 1px solid var(--c-success);
 	background-color: var(--c-success-soft);
-	color: var(--c-success);
+	color: var(--c-success-soft-text);
 }
 
 #twikoo .tk-tag-yellow {
 	border: 1px solid var(--c-warning);
 	background-color: var(--c-warning-soft);
-	color: var(--c-warning);
+	color: var(--c-warning-soft-text);
 }
 
 #twikoo .tk-tag-red {
 	border: 1px solid var(--c-error);
 	background-color: var(--c-error-soft);
-	color: var(--c-error);
+	color: var(--c-error-soft-text);
 }
 
 #twikoo .tk-tag-blue {
 	border: 1px solid var(--c-primary);
 	background-color: var(--c-primary-soft);
-	color: var(--c-primary);
+	color: var(--c-primary-soft-text);
 }
 
 /* 回复 / 删除 / 点赞等操作项：默认是主色蓝的文字按钮，退到元信息档，
@@ -415,7 +500,7 @@
 	transition: color var(--motion-duration) var(--motion-easing);
 
 	&:hover {
-		color: var(--c-primary);
+		color: var(--c-primary-soft-text);
 	}
 }
 
@@ -431,7 +516,7 @@
 #twikoo .tk-action-link.tk-liked,
 #twikoo .tk-action-link.tk-liked .tk-action-icon,
 #twikoo .tk-action-link.tk-liked .tk-action-icon-solid {
-	color: var(--c-primary);
+	color: var(--c-primary-soft-text);
 }
 
 /* 评论正文：字体与行高跟着正文走。`margin/padding` 的两处微调是为了防止
@@ -466,7 +551,7 @@
 	&:hover {
 		border-color: var(--c-primary);
 		background-color: var(--c-primary-soft);
-		color: var(--c-primary);
+		color: var(--c-primary-soft-text);
 	}
 
 	&:active {
@@ -474,15 +559,15 @@
 	}
 }
 
-/* 折叠的回复组：用遮罩提示「下面还有」，颜色跟着底色走。 */
-#twikoo .tk-replies:not(.tk-replies-expand) {
-	mask-image: linear-gradient(to top, transparent, var(--c-bg) 4em);
-}
-
 /* 回复关系：缩进 + 一条更浅的分隔（站点既有的 `border-inline-start` 语言）。 */
 #twikoo .tk-replies {
 	padding-inline-start: 0.75rem;
 	border-inline-start: 2px solid var(--c-border);
+}
+
+/* 折叠的回复组：用遮罩提示「下面还有」，颜色跟着底色走。 */
+#twikoo .tk-replies:not(.tk-replies-expand) {
+	mask-image: linear-gradient(to top, transparent, var(--c-bg) 4em);
 }
 
 /* ═══════════════════ 4. 正文里的富文本（与正文排版同源） ═══════════════════ */
@@ -586,7 +671,7 @@
 
 	&:hover {
 		background-color: var(--c-bg-2);
-		color: var(--c-primary);
+		color: var(--c-primary-soft-text);
 	}
 
 	&.__current {
@@ -614,26 +699,20 @@
 	box-shadow: var(--box-shadow-3);
 }
 
-/* ⚠️ 表情面板（`OwO-*`）**不在 `#twikoo` 之下**，而且必须靠特异性压过 Twikoo。
- * 两条都是浏览器实测出来的，与此前的猜测正好相反：
+/* 表情面板（`OwO-*`）在 `#twikoo` 之内，锚点照用。
  *
- *   1. **它挂在 `#twikoo` 之外。** 注入后容器链是
- *      `DIV.OwO-body < DIV.OwO.OwO-open < SECTION.z-comment`——`.OwO` 的父级
- *      不是 `#twikoo`，它与 `#twikoo` **平级**。带 `#twikoo` 前缀的规则因此
- *      永远是死规则（实测截图：圆角仍 `0px`、底色仍是它写死的 `#4a4a4a`）。
+ * 注入后容器链是 `DIV.OwO-body < DIV.OwO.OwO-open < SECTION.z-comment`，
+ * 而 `.OwO` 的宿主是提交框里的 `.tk-submit-action-icon.OwO`（`twikoo.min.js`
+ * 的模板写死了这个类名，`Hf.init()` 再把整棵 OwO 子树塞进去）。
  *
- *   2. **`OwO.js` 那张样式表在运行时追加到 `<head>` 末尾**，源序永远排在
- *      `Blog.*.css` 之后。同特异性（0,2,0）的
- *      `.OwO .OwO-body{border-radius:0 4px 4px}` 会赢。
+ * 仍然要靠特异性取胜：`OwO.js` 那张样式表在运行时追加到 `<head>` 末尾，
+ * 源序永远排在 `Blog.*.css` 之后，它与本文件同性质的 `.OwO .OwO-body`
+ * （0,2,0）本来会赢。`#twikoo .OwO-body` 是 (1,1,0)，id 一级直接压过，
+ * 既不需要 `!important`，也不需要把类名重复到 (0,3,0)。
  *
- * 两条合起来只剩一个可用写法：**不加 id 锚点 + 多写一级类重复**
- * （`.OwO .OwO-body.OwO-body` 是 (0,3,0)，压过 Twikoo 的 0,2,0，且不依赖 id）。
- * 不用 `!important`：类重复已经够了，而它会把读者自己的浏览器扩展样式一起压掉。
- *
- * 为此留了一个**具名例外**：
- * 只有 `.OwO` 这一族可以不带 `#twikoo` 锚点，且必须靠重复类达到 (0,3,0)
- * （见选择器下方的特异性规则）。 */
-.OwO .OwO-body.OwO-body {
+ * ⚠️ 之前这里写着「OwO 挂在 `#twikoo` 之外、只能靠类重复」——那是把
+ * 注入后的容器链看错了；带 id 的写法一直有效。 */
+#twikoo .OwO-body {
 	border: 1px solid var(--ld-border-card);
 	border-radius: 1rem;
 	box-shadow: var(--box-shadow-2);
@@ -641,7 +720,7 @@
 	color: var(--c-text-1);
 }
 
-.OwO .OwO-body.OwO-body .OwO-items .OwO-item {
+#twikoo .OwO-body .OwO-items .OwO-item {
 	border-radius: 0.5em;
 
 	&:hover {
@@ -650,11 +729,11 @@
 	}
 }
 
-.OwO .OwO-body.OwO-body .OwO-bar {
+#twikoo .OwO-body .OwO-bar {
 	border-top-color: var(--c-border);
 }
 
-.OwO .OwO-body.OwO-body .OwO-bar .OwO-packages {
+#twikoo .OwO-body .OwO-bar .OwO-packages {
 	> li {
 		color: var(--c-text-3);
 		transition: color var(--motion-duration) var(--motion-easing), background-color var(--motion-duration) var(--motion-easing);
@@ -665,7 +744,7 @@
 
 		&.OwO-package-active {
 			background-color: var(--c-primary-soft);
-			color: var(--c-primary);
+			color: var(--c-primary-soft-text);
 		}
 	}
 }
@@ -675,7 +754,7 @@
 	border: 1px solid var(--c-error);
 	border-radius: 0.5em;
 	background-color: var(--c-error-soft);
-	color: var(--c-error);
+	color: var(--c-error-soft-text);
 }
 
 /* ═══════════════════ 7. 管理面板 ═══════════════════ */
