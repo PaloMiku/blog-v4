@@ -15,6 +15,10 @@ import path from 'node:path'
  * 原版拿这些判据和 `baseline/nuxt/` 对比，但迁移早已完成、线上就是这份产物，
  * 基线也**无法再冻结**（Nuxt 源码树已删）。留着它只会得到一句「基线缺失」。
  * 骨架是否完好，本地产物自己就能回答。
+ *
+ * 2026-12-06：`check-integration`（Phase 4 接线门禁）退役，它独有的
+ * `data-modal-host` / `data-modal="search"` / `twikoo` / Button class 与
+ * 「分享功能已移除」的反向断言并入本文件的第 6 节。
  */
 import process from 'node:process'
 import { DIST } from './lib/paths.mjs'
@@ -30,6 +34,9 @@ const page = fs.readFileSync(PAGE, 'utf8')
 const cssDir = path.join(DIST, '_astro')
 const cssFiles = fs.existsSync(cssDir) ? fs.readdirSync(cssDir).filter(f => f.endsWith('.css')) : []
 const cssAll = cssFiles.map(f => fs.readFileSync(path.join(cssDir, f), 'utf8')).join('\n')
+const jsAll = fs.existsSync(cssDir)
+	? fs.readdirSync(cssDir).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(cssDir, f), 'utf8')).join('\n')
+	: ''
 
 let fail = 0
 const ok = msg => console.log(`  OK    ${msg}`)
@@ -98,6 +105,28 @@ const inline = page.match(/<script(?![^>]*\bsrc=)[^>]*>/g) || []
 ok(`${inline.length} 段内联 script`)
 const preload = page.match(/<link[^>]+rel="modulepreload"/g) || []
 ok(`modulepreload 链接: ${preload.length}`)
+
+console.log('--- 6. 交互接线标记（并入自 check-integration）---')
+// 原先 check-integration 只读同一张文章页 + `_astro` 下的 JS chunk：弹窗栈、
+// 搜索入口、评论区容器与 Button 的 class 一旦被 Astro 静默丢弃，页面只是「少一块」。
+// `#blog-root` / `#main-content` 已在第 1 节覆盖，这里只留原先独有的断言。
+const wiring = [
+	['data-modal-host', '弹窗栈根节点没渲染'],
+	['data-modal="search"', '搜索弹窗没有注册到弹窗栈'],
+	['z-button button primary', 'Button.astro 把 data-* 吞了'],
+	['id="twikoo"', 'twikoo 容器缺失：评论区挂不上'],
+]
+for (const [needle, hint] of wiring) {
+	if (page.includes(needle))
+		ok(needle)
+	else miss(`${needle} — ${hint}`)
+}
+// 分享功能在 Nuxt 与 Astro 两侧都已删除。反向断言是故意的：结构一旦回来，
+// 这是唯一会变红的判据。初始化代码在 JS chunk 里，所以两处都要扫。
+const share = /data-share|data-modal="share"|blog-share|shareReady|share-(?:card|qr|menu|item|icon)/i.test(page + jsAll)
+if (!share)
+	ok('分享功能保持移除')
+else miss('分享功能的标记又回来了')
 
 console.log('')
 if (fail === 0) {

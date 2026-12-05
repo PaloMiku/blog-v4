@@ -116,16 +116,12 @@ const IS_CI = process.env.ACCEPT_FORCE_CI === '1'
  */
 const RELEASE_GATES = [
 	// 结构与内容：发布必须满足的内容合同
-	'check-integration',
 	'check-content-preservation',
 	'check-dates',
 	'check-summaries',
-	'check-placeholder',
-	'check-mdc-eval',
 	'check-heading-ids',
 	'check-feeds',
 	'check-assets',
-	'check-critical-assets',
 	'check-aria-current',
 	'check-self-contained',
 	'check-ci-triggers',

@@ -45,9 +45,9 @@ export const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta
  * junction 没进仓库。所以**干净 checkout 里只有 `dist/`，`.output/public/`
  * 根本不存在**，本机两者却是同一份。
  *
- * 于是读产物的门禁有两种正确写法：固定读 `dist`（CI 一定成立），或像
- * `check-critical-assets` 那样两个都认。**不要**因为本机 `dist` 是个链接就把
- * 读法改成 `.output/public`——那正是 `check-critical-assets` 初版栽的跟头，
+ * 于是读产物的门禁有两种正确写法：固定读 `dist`（CI 一定成立），或用
+ * `resolveDistDir()` 两个都认。**不要**因为本机 `dist` 是个链接就把
+ * 读法改成 `.output/public`——有过一道门禁的初版就栽在这上面，
  * 本机一路绿、推上去自我跳过、`skip: never` 判违规跳过、流水线红、deploy 被跳过。
  */
 export const DIST = path.join(REPO_ROOT, 'dist')

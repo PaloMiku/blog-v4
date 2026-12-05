@@ -8,7 +8,7 @@
  *     walk(dir, out = [])            ×10   最常见：`readdirSync` + `statSync`，无过滤
  *     walk(dir)                       ×2   同上但返回新数组、且对目录不存在时返回 []
  *     walk(dir, ext)                  ×1   按扩展名筛
- *     walk(dir, test, out = [])       ×2   按自定义谓词筛（`check-mdc-eval` / 其它调用方）
+ *     walk(dir, test, out = [])       ×2   按自定义谓词筛（`check-dates` / 其它调用方）
  *     箭头函数                        ×2   额外跳过若干目录（`compare-remote-sitemap`）
  *     walkFiles(dir)                  ×1   `withFileTypes` 版，只收 `isFile()`
  *     walkMdx(dir, out = [])          ×1   硬编码 `.mdx`
