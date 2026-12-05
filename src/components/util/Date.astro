@@ -1,36 +1,9 @@
 ---
 /**
- * Date 组件（Astro 版）—— 对应 `app/components/util/Date.vue`（Nuxt 侧注册名 `UtilDate`）。
- *
- * props 契约与 Nuxt 版逐项对齐：`icon` / `date` / `format` / `absolute` / `relative` /
- * `nospace` / `tipFormat` / `tipTransform`，外加 `class`（Astro 没有 attribute
- * fallthrough，必须显式接收才能把 `dim-hover` / `info` / `date` / `desc` 这类
- * 挂在 Nuxt 版根 `<span>` 上的类名落下来）。
- *
- * ═══ NuxtTime 的 Intl 调用形状 ═══
- * Nuxt 版不传 `format` 时走 `<NuxtTime month="long" day="numeric" numeric="auto">`，
- * 文本由 `node_modules/nuxt/dist/app/components/nuxt-time.vue` 生成：
- *   - 非相对：`new Intl.DateTimeFormat(undefined, rest).format(new Date(datetime))`
- *   - 相对：`new Intl.RelativeTimeFormat(undefined, rest).format(值, 单位)`
- * **options 的形状照抄，`locale` 与 `timeZone` 两处不照抄**——它们在 Nuxt 侧是
- * `undefined`，而 `undefined` 的语义是「用运行时默认值」，SSG 的运行时是**构建机**。
- * 本组件因此改成写死 `blogConfig.language` / `blogConfig.timeZone`。
- * 理由与实测见 `formatAuto` 上方的注释（2026-10-03 首次切流时线上因此全站英文日期）。
- *
- * 基线产物实测措辞：`4月1日` / `25年5月19日` / `44秒钟前`，与写死后的产物一致。
- *
- * 注意 `numeric: 'auto'` 只被 `Intl.RelativeTimeFormat` 消费（实测它对
- * `Intl.DateTimeFormat` 完全无效）；「几号」是 `day: 'numeric'` 决定的。
- *
- * ═══ tooltip 与 SSR 的差异 ═══
- * Nuxt 版 tooltip 依赖 `useMounted()`：SSR 阶段 `title` 是**原始日期字符串**，
- * 水合后才换成格式化结果。Astro 不水合，照抄 SSR 分支只会得到一串裸 ISO，
- * 且 `tipFormat` / `tipTransform` 永远失效，故这里直接算最终值——对齐的是
- * Nuxt **水合后**的形态，也与迁移前各调用点手写的 `title={toZdtLocaleString(x, 'full')}`
- * 逐字一致，切换调用点不产生视觉变化。
- *
- * 相对时间的秒级刷新（Nuxt 侧 `setInterval`）与水合后的措辞重算（`onPrehydrate`，
- * 按访客浏览器 locale 重排）需要客户端 JS，SSG 站点拿不到，构建时冻结为快照。
+ * 日期显示：绝对时间 / 相对时间 / tooltip，图标可选。
+ * `class` 必须显式接收并落到根 `<span>`，否则调用方挂的类名会丢失。
+ * locale 与 timeZone 写死为站点配置，保证产物不随构建机环境变化；
+ * 相对时间是构建期快照，静态站无法在客户端持续刷新。
  */
 import { Temporal } from 'temporal-polyfill'
 import blogConfig from '../../config/blog'
@@ -38,8 +11,7 @@ import Icon from '../Icon.astro'
 import { toInstantString, toZdtLocaleString, toZonedTemporal } from '../../lib/shared'
 import { formatRelative } from '../../lib/relative-time'
 
-/** 与 Nuxt 侧 `dateTimeFormatOptions` 同一形状；从已转出的函数签名反推，
- *  避免为了拿类型而 import 根项目的 `shared/utils/time`（它 import 了 Nuxt 别名 `~~/blog.config`） */
+/** 与 `toZdtLocaleString` 的格式参数同形 */
 type DateFormat = Parameters<typeof toZdtLocaleString>[1]
 
 interface Props {
@@ -47,7 +19,7 @@ interface Props {
 	icon?: string
 	/** ISO 串或 zdt；不传 / 解析失败时渲染 `Invalid Date` */
 	date?: string | Temporal.ZonedDateTime
-	/** 显式格式。传了就走 `toZdtLocaleString`，不传就走 NuxtTime 那套默认形态 */
+	/** 显式格式；不传走 `formatAuto` */
 	format?: DateFormat
 	/** 强制绝对时间，压掉相对表述 */
 	absolute?: boolean
@@ -59,7 +31,7 @@ interface Props {
 	tipFormat?: DateFormat
 	/** tooltip 文本后处理，默认 `String` */
 	tipTransform?: (formattedDate: string) => string
-	/** 合并到根 `<span>`；对应 Nuxt 版的 fallthrough class */
+	/** 合并到根 `<span>` */
 	class?: string
 }
 
@@ -75,11 +47,11 @@ const {
 	class: className,
 } = Astro.props
 
-const today = Temporal.Now.plainDateISO()
+const today = Temporal.Now.plainDateISO(blogConfig.timeZone)
 
 let zdt: Temporal.ZonedDateTime | undefined
 try {
-	// 与 Nuxt 版同形：只有 string 才解析，缺省时保持 undefined（落到 Invalid Date 分支）
+	// 只有 string 才解析，缺省时保持 undefined（落到 Invalid Date 分支）
 	zdt = typeof date === 'string' ? toZonedTemporal(date) : date
 }
 catch {
@@ -93,25 +65,8 @@ const isRelative = absolute || !zdt
 
 /**
  * 无 `format` 时的默认形态。
- *
- * ⚠️ locale **必须写死** `blogConfig.language`，timeZone **必须写死**
- * `blogConfig.timeZone`，两个都不能留 `undefined`。
- *
- * `undefined` 的意思是「用运行时默认值」，而 SSG 的运行时是**构建机**，
- * 于是产物随构建环境变：GitHub Actions（en-US runner）构建出
- * `August 7, 24`，中文机器构建出 `24年8月7日`。
- * 2026-10-03 首次切流时线上 63/63 篇文章全是英文日期，而离线门禁全绿——
- * 因为冻结基线与本地构建都是中文，**只有 CI 那一侧是英文**，
- * 而门禁比的是「本地 vs 基线」，结构上就看不见它。
- *
- * timeZone 同理且更隐蔽：留空时按构建机时区取日期，同一篇 UTC 时间戳的文章
- * 在 UTC runner 上是 7 号、在 +08:00 机器上是 8 号，**差一整天**。
- *
- * 早先这里写的是「刻意与 NuxtTime 一致，它格式化 `new Date(instant)`，
- * 落在运行时本地时区」，并附一条警告说别补 `timeZone` / `'zh-CN'`。
- * 那条警告的前提是「两台构建机配置相同」——接管期一直用本地机器构建，
- * 成立；一旦改由 CI 构建就不成立了，而 `live:*` 门禁比的是「本地 vs 线上」，
- * 只有它能看见，也正是它从没跑完、于是这个回归漏了过去。
+ * locale 与 timeZone 必须写死为站点配置：留 `undefined` 会用构建机默认值，
+ * CI（en-US / UTC）与本地（zh-CN / +08:00）会产出不同的措辞和日期。
  */
 function formatAuto(instant: string, crossYear: boolean): string {
 	const d = new Date(instant)
@@ -122,7 +77,6 @@ function formatAuto(instant: string, crossYear: boolean): string {
 		year: crossYear ? '2-digit' : undefined,
 		month: 'long',
 		day: 'numeric',
-		numeric: 'auto',
 		timeZone: blogConfig.timeZone,
 	}).format(d)
 }
@@ -132,7 +86,7 @@ const autoText = zdt ? formatAuto(datetime!, zdt.year !== today.year) : ''
 
 const title = zdt
 	? tipTransform(toZdtLocaleString(zdt, tipFormat))
-	// 与 Nuxt 版 `mounted` 为假时的分支一致：给不出格式化结果就退回原始串
+	// 给不出格式化结果就退回原始串
 	: (typeof date === 'string' ? date : undefined)
 ---
 
