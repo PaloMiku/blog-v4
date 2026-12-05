@@ -1,32 +1,11 @@
 ---
 /**
- * 搜索弹窗（Astro + 原生 JS），对应 `app/components/popover/Search.vue`
- * 与 `app/components/popover/SearchItem.vue`。
- *
- * ## 为什么不用 Vue 岛
- * 交互是「防抖输入 → MiniSearch 查询 → 重排 DOM」，约 150 行原生 JS；
- * 而 Pinia 的 `useSearchStore` 在 Astro 侧没有对应物，
- * 「侧栏状态 ↔ 弹窗」的联动改由 `subscribeLayout()` 直接承担。
- *
- * ## 数据来源的变化（必要且有意）
- * Nuxt 侧 `queryCollectionSearchSections('content')` 直接查 sqlite 客户端索引，
- * Astro 内容层没有这层运行时索引，改为构建期生成 `/search-index.json`
- * （见 `src/pages/search-index.json.ts`），首次打开时 fetch 一次并常驻内存。
- * 索引本身是构建期产物，**只在首次打开时下载**，未打开搜索框的访客不付这个体积。
- *
- * ## 焦点与无障碍
- * - 打开：聚焦输入框（`data-modal-autofocus` 供 `modal.ts` 通用聚焦，
- *   `modal:open` 监听负责「重复点击应聚焦而非叠开」的再次聚焦）
- * - 关闭：`modal:close` 时调用 `closeLayout()`，与 Nuxt 侧
- *   `modalStore.use(..., { onClose: layoutStore.close })` 同语义
- * - 关闭后焦点归还触发元素：由 `src/lib/modal.ts` 统一处理
+ * 搜索弹窗：索引在构建期生成，首次打开时加载并常驻内存。
+ * 输入防抖后由 MiniSearch 查询，结果列表用 <template> 克隆填充；
+ * 显隐由模态栈驱动，布局态与弹窗双向联动。
  */
 import Icon from '../Icon.astro'
 import Key from '../content/Key.astro'
-import blogConfig from '../../config/blog'
-
-/** 与 Nuxt 侧 `appConfig.language` 同源，用于 `Intl.Segmenter` 分词 */
-const locale = blogConfig.language
 ---
 
 <div
@@ -38,10 +17,7 @@ const locale = blogConfig.language
 	tabindex="-1"
 >
 	<form class="input" data-search-form>
-		{/*
-		 * Nuxt 侧用 `<Icon :name="status === 'pending' ? 'loading' : 'search'">` 切换。
-		 * Astro 脚本换不了组件（见 BlogPanel.astro 同样的处理），故两个都渲染、靠 hidden 切换。
-		 */}
+		{/* 两个图标都渲染，脚本用 hidden 切换加载态。 */}
 		<span class="nav-icon" data-search-icon="loading" hidden><Icon name="line-md:loading-alt-loop" /></span>
 		<span class="nav-icon" data-search-icon="search"><Icon name="tabler:search" /></span>
 
@@ -73,11 +49,7 @@ const locale = blogConfig.language
 		</div>
 	</div>
 
-	{/*
-	 * 结果项模板。条目数与标题层级数都是运行期才知道的，
-	 * 所以这里只放一份原型，由脚本 clone 填充——
-	 * 对应 Vue 侧的 `v-for` + `PopoverSearchItem`。
-	 */}
+	{/* 结果项原型：条目数与标题层级数运行时才知道，由脚本 clone 填充。 */}
 	<template data-search-item>
 		<a class="search-item">
 			<hgroup class="text-creative">
@@ -90,41 +62,28 @@ const locale = blogConfig.language
 </div>
 
 <script>
+	import type MiniSearch from 'minisearch'
 	import { escape, escapeRegExp } from 'es-toolkit/string'
+	import type { ModalEntry } from '../../lib/modal'
 	import { closeModalByKey, getModalByKey, openModal, subscribeModals } from '../../lib/modal'
 	import { closeLayout, subscribeLayout } from '../../lib/layout-state'
 
 	/** 搜索索引的静态地址，由 `src/pages/search-index.json.ts` 在构建期生成 */
 	const INDEX_URL = '/search-index.json'
-	/** 与 Nuxt 侧 `refDebounced(word, 100)` 对齐 */
 	const DEBOUNCE_MS = 100
-	/** 与 `stores/search.ts` 传入 modalStore 的 duration 对齐 */
 	const DURATION = 200
 
 	const segmenter = Intl.Segmenter && new Intl.Segmenter(document.documentElement.lang || 'zh-CN', { granularity: 'word' })
 
+	function required<T>(value: T | null | undefined): T {
+		if (!value)
+			throw new Error('Search modal element missing')
+		return value
+	}
+
 	/**
-	 * `shared/str.ts` 的 `highlightHtml` 副本。**升级时需与源同改**（2026-10-08 复核）。
-	 *
-	 * 副本与源的关系，两条都要记：
-	 *
-	 * 1. 原先写的复制理由**已经过期**：当时的注释说 `lib/shared` 经由
-	 *    `shared/str.ts` 依赖 `@vueuse/core`（只为一个 `toArray`）。实测
-	 *    `src/lib/shared/str.ts:13` 已把 `toArray` 内联（照抄 @vueuse/core@14.4.0
-	 *    的实现），**`@vueuse/core` 早已不在依赖图里**。所以「会把框架依赖拖进
-	 *    客户端产物」这个理由现在不成立。
-	 * 2. 但仍然不能直接 import，因为**两份行为并不一致**——原注释写的「逐字一致」
-	 *    是错的。实测差异只在「无任何有效搜索词」这一支：
-	 *
-	 *        text="多行\n文本", words=[]
-	 *          本副本    → "多行\n文本"   （提前 return，跳过换行替换）
-	 *          str.ts    → "多行<br>文本" （无提前 return，照样跑 .replace）
-	 *
-	 *    原因是本副本有一处 `if (!validTerms.length) return escape(source)`，
-	 *    而 `str.ts` 没有；其余分支（含正则切分、先切分后转义、`<mark>` 无 class）
-	 *    实测逐字相同。换句话说：**这份副本不能删，也不能改成 import**，
-	 *    否则空搜索词时结果正文里的换行会从「原样换行」变成 `<br>`。
-	 *    要合并就得先把两份的行为差异定义清楚，那是行为变更，不属于本次纯重构。
+	 * `shared/str.ts` 的本地副本：空搜索词分支原样返回文本，与源实现的 `<br>` 行为不同。
+	 * 保留副本，勿直接替换为 import。
 	 */
 	function highlightHtml(text, words) {
 		const validTerms = (Array.isArray(words) ? words : [words])
@@ -144,23 +103,17 @@ const locale = blogConfig.language
 	}
 
 	/** MiniSearch 索引只构建一次；失败时清空以便下次打开重试 */
-	let indexPromise = null
-	/**
-	 * 索引是否已就绪。驱动输入框左侧图标，对应 Nuxt 侧
-	 * `<Icon :name="status === 'pending' ? 'loading' : 'search'">` 的 `status`。
-	 * 注意语义是「索引请求在途」而非「用户正在输入」——索引是一次性常驻的，
-	 * 就绪之后再不会有加载态。
-	 */
+	let indexPromise: Promise<MiniSearch> | null = null
+	/** 索引是否就绪，驱动输入框左侧图标 */
 	let indexReady = false
-	/** 索引状态变化的订阅者（每个搜索弹窗实例一个；全站只有一个） */
-	const indexSubscribers = new Set()
+	const indexSubscribers = new Set<() => void>()
 
 	function announceIndex() {
 		for (const notify of indexSubscribers)
 			notify()
 	}
 
-	function loadIndex() {
+	function loadIndex(): Promise<MiniSearch> {
 		if (!indexPromise) {
 			indexPromise = (async () => {
 				// minisearch 只有用到时才加载：不打开搜索框的访客不下载这段代码
@@ -178,9 +131,7 @@ const locale = blogConfig.language
 						prefix: true,
 						fuzzy: 0.2,
 						combineWith: 'AND',
-						// `titles` 只在 storeFields 里、不是索引字段，这条 boost 实际不生效；
-						// 照抄 Nuxt 侧配置是为了保持两边行为完全一致
-						boost: { title: 3, titles: 2 },
+						boost: { title: 3 },
 					},
 					processTerm: segmenter
 						? term => Array.from(segmenter.segment(term), seg => seg.segment.toLowerCase())
@@ -205,8 +156,7 @@ const locale = blogConfig.language
 		return indexPromise
 	}
 
-	/* 键盘模式只判定「是否由键盘在操作列表」，原版用两个 useEventListener 维护。
-	   挂在模块作用域：全站只有这一个搜索弹窗，两个监听也只挂一份。 */
+	/* 键盘模式只判定「是否由键盘在操作列表」；全站只有一个搜索弹窗，监听挂一份。 */
 	let keyboardMode = false
 	let keyboardModeBound = false
 
@@ -227,15 +177,14 @@ const locale = blogConfig.language
 			return
 		root.dataset.searchReady = '1'
 
-		const input = root.querySelector('[data-search-input]')
-		const list = root.querySelector('[data-search-list]')
-		const results = root.querySelector('[data-search-results]')
-		const content = root.querySelector('[data-search-content]')
-		const empty = root.querySelector('[data-search-empty]')
-		const tip = root.querySelector('[data-search-tip]')
-		const itemTemplate = root.querySelector('[data-search-item]')
-		if (!input || !list || !results || !content || !empty || !tip || !itemTemplate?.content?.firstElementChild)
-			return
+		const input = required(root.querySelector<HTMLInputElement>('[data-search-input]'))
+		const list = required(root.querySelector<HTMLElement>('[data-search-list]'))
+		const results = required(root.querySelector<HTMLElement>('[data-search-results]'))
+		const content = required(root.querySelector<HTMLElement>('[data-search-content]'))
+		const empty = required(root.querySelector<HTMLElement>('[data-search-empty]'))
+		const tip = required(root.querySelector<HTMLElement>('[data-search-tip]'))
+		const itemTemplate = required(root.querySelector<HTMLTemplateElement>('[data-search-item]'))
+		const itemProto = required(itemTemplate.content.firstElementChild)
 
 		let word = ''
 		let debounceTimer
@@ -260,7 +209,7 @@ const locale = blogConfig.language
 				input.select()
 		}
 
-		/** 只平滑容器高度；结果节点和键盘选中状态仍即时更新（对应 useResizeObserver） */
+		/* 只平滑容器高度；结果节点和键盘选中状态仍即时更新 */
 		const resizeObserver = new ResizeObserver(([entry]) => {
 			if (!entry)
 				return
@@ -271,7 +220,7 @@ const locale = blogConfig.language
 
 		function setActive(index, isKeyboard = false) {
 			focusInput()
-			const nodes = list.children
+			const nodes = [...list.children] as HTMLElement[]
 			if (index < 0 || index >= nodes.length)
 				return
 			activeIndex = index
@@ -286,7 +235,7 @@ const locale = blogConfig.language
 		}
 
 		function render(items) {
-			// 结果变化后尽量保留原来选中的那一项（对应 onResultsUpdated）
+			// 结果变化后尽量保留原来选中的那一项
 			const retained = items.findIndex(item => item.id === selectedId)
 			activeIndex = Math.max(0, retained)
 			selectedId = items[activeIndex]?.id
@@ -295,30 +244,29 @@ const locale = blogConfig.language
 
 			const fragment = document.createDocumentFragment()
 			items.forEach((item, index) => {
-				const node = itemTemplate.content.firstElementChild.cloneNode(true)
+				const node = itemProto.cloneNode(true) as HTMLAnchorElement
 				node.href = item.id
 				node.dataset.resultId = item.id
 				node.classList.toggle('active', index === activeIndex)
 
-				const hgroup = node.querySelector('hgroup')
-				const icon = node.querySelector('[data-item-icon]')
-				const titleProto = hgroup.querySelector('.title')
+				const hgroup = required(node.querySelector('hgroup'))
+				const icon = required(node.querySelector<HTMLElement>('[data-item-icon]'))
+				const titleProto = required(hgroup.querySelector<HTMLElement>('.title'))
 				// level === 1 表示这是文章自身而非某个小节，显示文章图标
 				icon.hidden = item.level !== 1
 
 				hgroup.textContent = ''
-				// 面包屑在前、自身标题在后，与 `v-for="heading in [...titles, title]"` 一致
-				// 逐个过滤掉空值：索引里出现脏数据时不该让整张列表渲染失败
+				// 面包屑在前、自身标题在后；逐个过滤空值，脏数据不应让整张列表失败
 				for (const heading of [...(item.titles ?? []), item.title]) {
 					if (typeof heading !== 'string' || !heading.trim())
 						continue
-					const span = titleProto.cloneNode(true)
+					const span = titleProto.cloneNode(true) as HTMLElement
 					span.innerHTML = highlightHtml(heading, item.queryTerms)
 					hgroup.appendChild(span)
 				}
 				hgroup.appendChild(icon)
 
-				const paragraph = node.querySelector('.content')
+				const paragraph = required(node.querySelector<HTMLElement>('.content'))
 				if (item.content) {
 					paragraph.innerHTML = highlightHtml(item.content, item.queryTerms)
 				}
@@ -361,29 +309,38 @@ const locale = blogConfig.language
 
 		input.addEventListener('input', scheduleSearch)
 
-		// 悬停切换选中项。用 mouseover 而非原版的 mousemove：
-		// 行为等价，但只在进入条目时触发一次，不必每个像素都跑一遍
+		// 悬停切换选中项：mouseover 只在进入条目时触发一次
 		list.addEventListener('mouseover', (e) => {
-			const item = e.target.closest('[data-result-id]')
+			const target = e.target
+			if (!(target instanceof Element))
+				return
+			const item = target.closest('[data-result-id]')
 			if (item)
 				setActive([...list.children].indexOf(item))
 		})
 
 		// Key.astro 已把按键命中派发成同名 DOM 事件，这里统一按 data-key-code 分发
 		tip.addEventListener('press', (e) => {
-			const code = e.target.closest('[data-key-root]')?.dataset.keyCode
+			const target = e.target
+			if (!(target instanceof Element))
+				return
+			const keyRoot = target.closest<HTMLElement>('[data-key-root]')
+			const code = keyRoot?.dataset.keyCode
 			if (code === 'ArrowUp')
 				setActive(activeIndex - 1, true)
 			else if (code === 'ArrowDown')
 				setActive(activeIndex + 1, true)
-			else if (code === 'Enter')
-				list.children[activeIndex]?.click()
-			// Escape 不在这里处理：由 modal.ts 的全局 Esc 统一关闭，避免关两次
+			else if (code === 'Enter') {
+				const active = list.children[activeIndex]
+				if (active instanceof HTMLElement)
+					active.click()
+			}
+			// Escape 由 modal.ts 的全局监听关闭，避免关两次
 		})
 
 		tip.addEventListener('click', () => focusInput())
 
-		/* ---------- 与布局状态的双向联动（对应 stores/search.ts 的 watch） ---------- */
+		/* ---------- 与布局状态的双向联动 ---------- */
 		subscribeLayout((state) => {
 			if (state !== 'search') {
 				closeModalByKey('search')
@@ -391,19 +348,10 @@ const locale = blogConfig.language
 			}
 
 			/*
-			 * 两路「外部指定的初始搜索词」，优先级：选中文本 > 种子词。
-			 *
-			 * 种子词由 Collection 的合集归档入口「⋮」写入
-			 * `document.documentElement.dataset.searchSeed`。**必须在这里读**，
-			 * 而不是在调用点直接写 `input.value`——弹层是常驻 DOM 但未挂载语义的，
-			 * 调用点拿不到它内部的闭包状态（`word` / `activeIndex` / 已渲染的列表），
-			 * 只改 DOM 值会让输入框有字而列表空着。
-			 *
-			 * 载体是一次性属性：读走即删，否则之后从侧栏 / Ctrl+K 打开搜索时，
-			 * 这个种子会顶掉用户自己输入的词。按钮上的 `data-search-seed`
-			 * 只作声明、不参与传递，故**始终留在 DOM 里**（第二次点「⋮」照样有效）。
-			 *
-			 * Nuxt 侧没有对应物：那里归档入口是个真实路由 `/search/{词}`。
+			 * 外部初始搜索词，优先级：选中文本 > 种子词。
+			 * 种子词由 Collection 的「⋮」写入 documentElement 的一次性属性，
+			 * 必须在这里读走即删；调用点只改 DOM 值会让输入框有字而列表空着。
+			 * 按钮上的 data-search-seed 只作声明，始终留在 DOM 里。
 			 */
 			const selection = String(window.getSelection?.() ?? '').trim()
 			const carrier = document.documentElement
@@ -431,18 +379,20 @@ const locale = blogConfig.language
 			root.toggleAttribute('data-closing', entry?.status === 'closing')
 		})
 
-		// 打开（含 unique 命中的再次聚焦）：对应 whenever(() => props.open, focusInput)
+		// 打开或 unique 命中再次聚焦时，聚焦输入框
 		document.addEventListener('modal:open', (e) => {
-			if (e.detail?.key !== 'search')
+			const detail = (e as CustomEvent<ModalEntry>).detail
+			if (detail?.key !== 'search')
 				return
 			focusInput()
-			// 预热索引，等价于 Nuxt 侧 useLazyAsyncData 在组件挂载时就开始取数
+			// 打开时预热索引
 			loadIndex().catch(() => {})
 		})
 
-		// 关闭时把布局态一并复位，等价于 `onClose: layoutStore.close`
+		// 关闭时把布局态一并复位
 		document.addEventListener('modal:close', (e) => {
-			if (e.detail?.key === 'search')
+			const detail = (e as CustomEvent<ModalEntry>).detail
+			if (detail?.key === 'search')
 				closeLayout()
 		})
 	}
@@ -460,18 +410,9 @@ const locale = blogConfig.language
 </script>
 
 <style>
-/* ---- 对应 Search.vue 的 scoped 样式 ---- */
 /*
- * 外壳是**站内卡片**，不是一圈主色硬边。
- *
- * 原先写作 `border: 1px solid var(--c-primary)` + `outline: 0.2em solid
- * var(--c-primary-soft)`：两层主色叠着，于是搜索弹窗是全站唯一还带高饱和
- * 描边的浮层——侧栏、aside、正文卡片早就统一成「双层浮起影 + 极弱卡片边」
- * （`--ld-border-card`，深色 23%）。现在外壳退回同一套卡片语言，
- * 强调色只留给真正被聚焦的输入框，一屏里只有一处主色。
- *
- * `padding` 与下面 `.input` 的圆角是一对：外壳 1em 圆角减 0.6rem 内边距，
- * 内层控件取 0.7rem（与侧栏搜索按钮同值）。
+ * 外壳走站内卡片语言，强调色只留给聚焦中的输入框。
+ * padding 与内层 .input 的圆角配套：外壳 1em 减 0.6rem 内边距，内层取 0.7rem。
  */
 .blog-search {
 	--float-distance: 20vh;
@@ -489,7 +430,7 @@ const locale = blogConfig.language
 	box-shadow: var(--box-shadow-card-raised);
 	background-color: var(--ld-bg-card);
 
-	/* ---- 显隐：等价于原版 <Transition name="float-in"> 的 enter/leave ---- */
+	/* 显隐与退场动画 */
 	opacity: 0;
 	visibility: hidden;
 	pointer-events: none;
@@ -511,18 +452,8 @@ const locale = blogConfig.language
 }
 
 /*
- * 输入行：**内嵌输入框**，不是一条无面的裸 flex。
- *
- * 原先只有 `padding: 0 1em`，没有任何面与边界——它唯一的视觉来自外壳那圈
- * 主色硬边，聚焦时也只剩浏览器默认行为。现在它自己就是一个控件面，
- * 沿用站内输入框契约（`src/styles/comment.css` §2 同一套档位）：
- *
- *   常态  `--ld-border-card` + `--c-bg-1` 底（比卡片底暗一档，读作「凹进去」）
- *   hover `--c-border-strong`
- *   focus `--c-primary` + `--box-shadow-1`
- *
- * ⚠️ 常态**不能**用 `--c-border-strong`：那是「控件识别边界」令牌（深色 48%），
- * 压在弹窗上会形成一块亮网格，比全站卡片边（23%）亮三倍。可辨识性交给交互态。
+ * 输入行是站内控件面：常态弱边框 + 凹进底色，hover/focus 再提亮。
+ * 常态不用 --c-border-strong（那是控件识别边界，压在弹窗上过亮）。
  */
 .input {
 	display: flex;
@@ -542,13 +473,7 @@ const locale = blogConfig.language
 		border-color: var(--c-border-strong);
 	}
 
-	/*
-	 * 聚焦态挂在 `:focus-within` 上而不是 input 自己的 `:focus`：
-	 * 提示词、放大镜与输入框同属一个控件面，聚焦时整块一起提亮才像「一个输入框」。
-	 *
-	 * 底色**不动**：`--c-bg-1` 是「凹进卡片」的那一档，换到 `--c-bg-2` 只是把
-	 * 凹槽填平又不够到卡片面，反而来回抖一档。浮起交给阴影。
-	 */
+	/* 提示词、放大镜与输入框同属一个控件面，聚焦时整块一起提亮；底色不动。 */
 	&:focus-within {
 		border-color: var(--c-primary);
 		box-shadow: var(--box-shadow-1);
@@ -561,10 +486,7 @@ const locale = blogConfig.language
 		color: var(--c-text-2);
 		transition: color var(--motion-duration, 0.3s) var(--motion-easing, ease-out);
 
-		/* ⚠️ 必须显式写。本组件是**作者级** `display: flex`，会压过 UA 样式表里的
-		   `[hidden] { display:none }`（特异性 0,3,0 > 0,1,0），`hidden` 属性被静默吃掉。
-		   漏掉这一条时两个图标同时渲染，转圈图标永不消失
-		   —— 即「搜索框打开后左侧一直显示加载中」。同类修法见 Comment.astro / Mermaid.astro。 */
+		/* 作者级 display:flex 会压过 UA 的 [hidden]，必须显式补齐。 */
 		&[hidden] {
 			display: none;
 		}
@@ -576,15 +498,10 @@ const locale = blogConfig.language
 
 	> .search-input {
 		width: 100%;
-		/* 行高撑起控件高度，去掉了原先的 1em 上下 padding——面已经在 `.input` 上 */
+		/* 控件面在 .input 上，输入框自身不再加 padding */
 		padding: 0;
 		outline: none;
-		/*
-		 * `flex: 1` / `min-width: 0` / `font-size` 现在归本组件自己写。
-		 * 这三条原先只由 `Tab.astro` 的 `:global(.search-input)` 泄漏过来，
-		 * 而那条规则的正文是「穿透进 combobox 输入框」——搜索弹窗只是恰好
-		 * 复用了同名 class，真正的输入框尺寸不该由别的组件决定。
-		 */
+		/* 尺寸由本组件自己写，不依赖 Tab.astro 的同名 class 规则 */
 		flex: 1;
 		min-width: 0;
 		font-size: 1rem;
@@ -626,12 +543,9 @@ const locale = blogConfig.language
 	color: var(--c-text-3);
 }
 
-/* ---- 对应 SearchItem.vue 的 scoped 样式 ---- */
 /*
- * 条目**不再自带外边距**。外壳现在有 0.6rem 内边距，条目原先的 `margin: 0.5em`
- * 会叠出「输入框内缩 0.85em、结果内缩 1.35em」的错位；改成零外边距后
- * 文字与输入框文字同一条竖线，选中底色也能整宽铺开、读作「一行」而不是「一张小卡」。
- * 圆角留给条目自己，免得整宽底色在列表两端顶出直角。
+ * 条目零外边距：与输入框文字对齐，选中底色整宽铺开；
+ * 圆角留在条目自身，避免列表两端顶出直角。
  */
 .search-item {
 	display: block;

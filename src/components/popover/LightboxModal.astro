@@ -21,11 +21,14 @@
 			return
 		document.documentElement.dataset.lightboxBound = '1'
 		document.addEventListener('click', (e) => {
-			const img = e.target.closest?.('img[data-zoom]')
+			const target = e.target
+			if (!(target instanceof Element))
+				return
+			const img = target.closest<HTMLImageElement>('img[data-zoom]')
 			if (!img)
 				return
 			img.focus({ preventScroll: true })
-			const caption = img.parentElement?.querySelector('figcaption')?.innerText.trim()
+			const caption = img.parentElement?.querySelector<HTMLElement>('figcaption')?.innerText.trim()
 			openModal({
 				key: 'lightbox',
 				props: {
@@ -52,8 +55,8 @@
 			return
 		root.dataset.lightboxReady = '1'
 
-		const img = root.querySelector('[data-lightbox-img]')
-		const caption = root.querySelector('[data-lightbox-caption]')
+		const img = root.querySelector<HTMLImageElement>('[data-lightbox-img]')
+		const caption = root.querySelector<HTMLElement>('[data-lightbox-caption]')
 		if (!img)
 			return
 
@@ -65,20 +68,19 @@
 
 		subscribeModals((entries) => {
 			const entry = [...entries].reverse().find(e => e.key === 'lightbox')
-			const show = Boolean(entry)
-			root.toggleAttribute('data-show', show)
-			root.setAttribute('aria-hidden', show ? 'false' : 'true')
+			root.toggleAttribute('data-show', Boolean(entry))
+			root.setAttribute('aria-hidden', entry ? 'false' : 'true')
 
-			if (!show) {
+			if (!entry) {
 				clearTimeout(timer)
 				return
 			}
 
-			const p = (entry.props || {})
-			img.referrerPolicy = p.referrerPolicy || ''
-			img.src = p.src || ''
-			img.setAttribute('alt', p.alt || '')
-			const text = p.caption || ''
+			const p = entry.props || {}
+			img.referrerPolicy = typeof p.referrerPolicy === 'string' ? p.referrerPolicy : ''
+			img.src = typeof p.src === 'string' ? p.src : ''
+			img.setAttribute('alt', typeof p.alt === 'string' ? p.alt : '')
+			const text = typeof p.caption === 'string' ? p.caption : ''
 			if (caption) {
 				caption.textContent = text
 				caption.toggleAttribute('hidden', !text)
