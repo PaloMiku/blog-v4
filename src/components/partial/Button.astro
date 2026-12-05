@@ -1,14 +1,7 @@
 ---
 /**
- * Button 组件（Astro 版）。纯静态（事件由调用方在页面级脚本里挂）。
- *
- * API 变化 / 显式 props：
- * 1. 根元素按 Nuxt 版 `<component :is="to ? UtilLink : 'button'">` 的三分支展开
- *    （`to` 为 undefined → `<button>`；`#` 开头 → 纯 `<a>`；否则带 target 的 `<a>`），
- *    照搬 `UtilLink` 的判断逻辑。
- * 2. Astro 组件的属性需要显式转发，
- *    而实际调用方会传 `class` / `disabled` / `aria-label`（Pagination、error.vue、
- *    Mermaid、ProseTable），所以必须显式声明并写回。
+ * Button 组件：纯静态按钮/链接，事件由调用方挂载。
+ * `to` 决定根元素；class、disabled、aria-label 及 data-* 显式透传。
  */
 import Icon from '../Icon.astro'
 import { isExtLink } from '../../lib/shared'
@@ -21,7 +14,6 @@ interface Props {
 	desc?: string
 	primary?: boolean
 
-	/* 以下为原组件未声明、靠 fallthrough 落地的属性 */
 	class?: string
 	disabled?: boolean
 	title?: string
@@ -39,14 +31,11 @@ const {
 	disabled = false,
 	title,
 	'aria-label': ariaLabel,
-	// 未声明的 data-* / tabindex 在 Astro 里不会自动落到根元素上，
-	// 调用方（Slide 的 data-slide-prev/next、tabindex）会静默丢掉，故统一透传
+	// data-* / tabindex 等未声明属性统一透传到根元素
 	...rest
 } = Astro.props
 
-// 照搬 Nuxt 侧 UtilLink 的分支：锚点链接不加 target
 const target = to && !to.startsWith('#') && isExtLink(to) ? '_blank' : undefined
-// `primary` 之前只解构未合并，导致所有调用方都拿不到 `.button.primary` 规则
 const classes = ['z-button', variant, primary && 'primary', className]
 ---
 

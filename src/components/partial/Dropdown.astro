@@ -1,38 +1,12 @@
 ---
 /**
- * Dropdown 组件（Astro 版）。原生脚本实现，**替代 vue-tippy**。
- *
- * ═══ 降级说明 ═══
- * 原组件是 vue-tippy 的 `<Tooltip interactive placement="bottom" hide-on-click=false>`。
- * vue-tippy 是 Vue runtime 依赖，Astro 侧不可用（tooltip 能力整体属 Phase 4）。
- * 这里用一段 ~40 行原生脚本实现等价的「触发器 + 面板」下拉，
- * 并**沿用 `.tippy-box` / `.tippy-content` 类名**，让 `src/styles/main.css`
- * 里已有的 `.tippy-box` 样式继续生效。
- *
- * ═══ API 变化（重要，影响调用方）═══
- * 1. 原 `<template #content="{ hide }">` 给内容 slot 传了一个 `hide` 函数，
- *    调用方写 `@click="hide(), category = undefined"`。
- *    **Astro 的 slot 不能接收 slot props**，故改为约定式：
- *    面板内任何带 `data-dropdown-item` 的元素被点击时，脚本自动关闭面板。
- *    调用方只需写 `<button data-dropdown-item>`，不再调 `hide()`。
- * 2. `trigger` 保留 vue-tippy 的取值（'click' | 'focusin' | 'hover'），
- *    默认 'click'。OrderToggle 用的是 `trigger="focusin"` + `tabindex="0"`。
- * 3. `tabindex` 原靠 fallthrough 落在根元素上，Astro 无 fallthrough，故显式声明。
- * 4. 位置策略从 tippy 的浮层定位改为 `position: absolute`（面板挂在根元素内）。
- *    原组件因为 Tooltip 在组件根部，tippy 实际也是插到父组件里的，行为接近。
- *
- * 用法：
- *   <Dropdown trigger="focusin" tabindex="0">
- *     <button>触发器</button>
- *     <Fragment slot="content">
- *       <button data-dropdown-item>选项 A</button>
- *     </Fragment>
- *   </Dropdown>
+ * Dropdown 组件：触发器 + 面板的下拉。
+ * trigger 支持 click / focusin / hover；面板内带 data-dropdown-item 的元素点击后自动收起。
+ * 沿用 .tippy-box / .tippy-content 类名以复用现有样式。
  */
 interface Props {
-	/** 触发方式，沿用 vue-tippy 的取值 */
+	/** 触发方式 */
 	trigger?: 'click' | 'focusin' | 'hover'
-	/** 原组件靠 fallthrough 接收 */
 	tabindex?: number | string
 	class?: string
 }
@@ -63,29 +37,30 @@ const { trigger = 'click', tabindex, class: className } = Astro.props
 	 * 没有任何跨实例的变量，因此下面取根元素后再取面板即可，
 	 * 让「点外部关闭」「Esc 关闭」这两处全局副作用能复用同一份实现。
 	 */
-	function openPanel(root) {
-		const panel = root.querySelector('[data-dropdown-panel]')
+	function openPanel(root: Element) {
+		const panel = root.querySelector<HTMLElement>('[data-dropdown-panel]')
 		if (panel)
 			panel.hidden = false
 		root.setAttribute('data-open', 'true')
 	}
 
-	function closePanel(root) {
-		const panel = root.querySelector('[data-dropdown-panel]')
+	function closePanel(root: Element) {
+		const panel = root.querySelector<HTMLElement>('[data-dropdown-panel]')
 		if (panel)
 			panel.hidden = true
 		root.removeAttribute('data-open')
 	}
 
-	// 原生脚本会被 Astro 去重合并，故用 data 属性定位各个实例
-	function initDropdown(root) {
+	// 用 data 属性定位实例，兼容页面上的多个下拉
+	function initDropdown(root: Element) {
 		if (!(root instanceof HTMLElement) || root.dataset.dropdownReady)
 			return
 		root.dataset.dropdownReady = '1'
 
-		const panel = root.querySelector('[data-dropdown-panel]')
+		const panel = root.querySelector<HTMLElement>('[data-dropdown-panel]')
 		if (!panel)
 			return
+		const panelEl = panel
 
 		const mode = root.dataset.dropdownTrigger
 
@@ -98,7 +73,7 @@ const { trigger = 'click', tabindex, class: className } = Astro.props
 		}
 
 		function toggle() {
-			panel.hidden ? open() : close()
+			panelEl.hidden ? open() : close()
 		}
 
 		if (mode === 'hover') {
@@ -106,43 +81,35 @@ const { trigger = 'click', tabindex, class: className } = Astro.props
 			root.addEventListener('mouseleave', close)
 		}
 		else if (mode === 'focusin') {
-			// 用 focusin/focusout 而不是 focus/blur：focusin 会冒泡，
-			// 面板内元素获得焦点时不会误关（对应 vue-tippy 的 focusin 语义）
+			// focusin 会冒泡，面板内元素获得焦点时不会误关
 			root.addEventListener('focusin', open)
 			root.addEventListener('focusout', (e) => {
-				if (!root.contains(e.relatedTarget))
+				const related = e.relatedTarget
+				if (!(related instanceof Node) || !root.contains(related))
 					close()
 			})
 		}
 		else {
 			root.addEventListener('click', (e) => {
+				const target = e.target
+				if (!(target instanceof Element))
+					return
 				// 点面板内部不触发外层的 toggle
-				if (e.target.closest?.('[data-dropdown-panel]'))
+				if (target.closest('[data-dropdown-panel]'))
 					return
 				toggle()
 			})
 		}
 
-		// 面板内的选项项被点击后自动关闭（替代原来的 hide() slot prop）
-		panel.addEventListener('click', (e) => {
-			if (e.target.closest?.('[data-dropdown-item]'))
+		// 面板内的选项项被点击后自动关闭
+		panelEl.addEventListener('click', (e) => {
+			const target = e.target
+			if (target instanceof Element && target.closest('[data-dropdown-item]'))
 				close()
 		})
 	}
 
-	/*
-	 * 文档级副作用按 `lib/layout-state.ts` / `lib/modal.ts` 的
-	 * `bind*Globals()` 同一模式处理：模块级幂等锁 + 事件委托，全站只挂一份。
-	 *
-	 * 为什么这里能收敛而不会串味：每个实例的开合状态本来就只记在自己根元素的
-	 * `data-open` 与自己面板的 `hidden` 上，实例之间零共享状态；集中委托只要遍历
-	 * 「已展开的根元素」，语义与原先「每个实例各判一次自己」完全一致，
-	 * 不需要引入「哪个下拉开着」的全局单例。
-	 *
-	 * 为什么必须收敛：模块顶层在整页生命周期里只跑一次，而 Astro 的打包脚本靠
-	 * `astro:page-load` 重入初始化。一旦以后接入 ClientRouter，document 会被复用，
-	 * 每实例各挂一份就会随每次导航累加，监听器只增不减（且闭包持有已卸载的根元素）。
-	 */
+	/* 文档级副作用与 layout-state/modal 同一模式：幂等锁 + 事件委托，全站只挂一份。 */
 	let dropdownGlobalsBound = false
 
 	function bindDropdownGlobals() {
@@ -152,14 +119,14 @@ const { trigger = 'click', tabindex, class: className } = Astro.props
 
 		// 点外部：收起所有不含点击目标的已展开下拉
 		document.addEventListener('click', (e) => {
+			const target = e.target
 			for (const root of document.querySelectorAll('[data-dropdown-root][data-open]')) {
-				if (!root.contains(e.target))
+				if (target instanceof Node && !root.contains(target))
 					closePanel(root)
 			}
 		})
 
-		// Esc：一次性收掉所有已展开的下拉。原先每个实例都挂一份 keydown，
-		// N 个实例就是 N 份重复回调；语义上等价，收起的集合也相同。
+		// Esc：一次性收掉所有已展开的下拉
 		document.addEventListener('keydown', (e) => {
 			if (e.key !== 'Escape')
 				return
@@ -209,11 +176,7 @@ const { trigger = 'click', tabindex, class: className } = Astro.props
 	max-width: min(20rem, calc(100vw - 2rem));
 }
 
-/*
- * 原本这些规则挂在 `:deep(~ [data-tippy-root] > .tippy-box)` 上，
- * 因为 tippy 会把浮层传送到组件根部的父级。现在面板就在组件内部，
- * 直接用本地类名即可，视觉（padding / 字号 / 布局）保持一致。
- */
+/* 面板就在组件内部，直接用本地类名写视觉规则。 */
 .dropdown-panel {
 	padding: 0.3em;
 	font-size: inherit;

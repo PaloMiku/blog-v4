@@ -1,36 +1,8 @@
 ---
 /**
- * Pagination 组件（Astro 版）。原生脚本自管页码，**不做 Vue 岛**。
- *
- * ═══ defineModel 的 API 决策（Astro 无对应物）═══
- * 与 Toggle/Slider/Expand 统一：单向 `value`（构建期初始页码）
- * + 组件自管运行时状态 + 两个读取通道：
- *   1. 根元素 `data-value`（当前页码）
- *   2. 冒泡的 `CustomEvent('partial:change', { detail: { value: number } })`
- *
- * 调用方 `app/pages/index.vue:70`：`<ZPagination v-model="page" sticky avoid :total-pages="totalPages" />`。
- * Astro 侧改为监听 `partial:change` 后自行替换列表内容（列表分页属页面级逻辑）。
- *
- * ═══ 能力降级 ═══
- * 1. `useAvoidTarget(el, avoid)`（app/composables/useAvoid.ts）—— 「躲避」逻辑**未移植**。
- *    `avoid` prop 仍声明并写到 `data-avoid`，但没有行为。
- *    已用 CDP 实测确认这在当前站点上**不可观测**：注册本组件的首页上，
- *    `.panel-anchor` 与 sticky 分页条在 1600×1000 / 390×844 两个视口、
- *    四个滚动状态下都永不重叠，线上 `#blog-panel` 的 transform 恒为 `none`。
- *    数字与逐状态几何见 `components/blog/BlogPanel.astro` 顶部注释。
- * 2. `useEventBus('page-transition')`（Nuxt 内置）—— 页面切换期间的分页快照
- *    （`data-pagination-snapshot` + `--pagination-offset`）**未移植**，
- *    因为 Astro 没有对应的页面过渡事件总线。CSS 钩子保留在 <style> 里，
- *    等 Phase 4 的 view transition 方案落地后再接。
- * 3. `useElementVisibility(anchorEl)`（@vueuse/core）→ 用原生 IntersectionObserver
- *    复现（给根元素加 `.expand` class）。**注意极性**：`useElementVisibility` 返回的是
- *    「可见=true」，所以锚点**进入**视口才展开。本轮曾把它写成 `!isIntersecting`，
- *    四种滚动状态全部与线上镜像相反，详见 <script> 里的注释。
- * 4. `getPaginationIndicator` 来自 `app/composables/usePagination.ts`，
- *    原先内联在本 frontmatter，现已移到 `src/lib/shared/pagination.ts`
- *    （不重建 composable 体系），逻辑逐字照搬。
- *    ⚠️ 它必须与 `pages/index.astro` 的 `syncPager()` 共用同一份实现——
- *    后者是客户端重画，两套算法一旦分叉就会出现页码个数与实际页数对不上。
+ * Pagination 组件：页码条，自管页码并派发 partial:change。
+ * 构建期初始页码由 value 传入；列表重排由页面监听事件处理。
+ * getPaginationIndicator 必须与页面 syncPager() 共用同一实现。
  */
 import Button from './Button.astro'
 import Icon from '../Icon.astro'
@@ -42,7 +14,7 @@ interface Props {
 	expandPages?: number
 	sticky?: boolean
 	avoid?: boolean
-	/** 构建期初始页码（原 `v-model` 的初值） */
+	/** 构建期初始页码 */
 	value?: number
 }
 
@@ -65,25 +37,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 	data-avoid={avoid ? '' : undefined}
 	data-sticky={sticky ? '' : undefined}
 >
-	{/*
-	 * 上一页 / 下一页必须走 `Button`，不能手写 `<button>`。
-	 *
-	 * 原版这里是 `<ZButton class="pagination-button rtl-flip" icon="tabler:arrow-left">`，
-	 * ZButton 渲染出来是：
-	 *     <button class="z-button button pagination-button rtl-flip" …>
-	 *       <div class="button-main"><svg/></div>
-	 *     </button>
-	 * 也就是说「翻页按钮」同时带了两层样式：`Button` 给底子
-	 * （border / background / padding / border-radius / box-shadow / cursor），
-	 * `.pagination-button` 只把其中 border、border-radius、box-shadow 抹掉。
-	 *
-	 * 手写 `<button class="pagination-button">` 的后果是：那些被抹掉的属性
-	 **再也回不来了** —— 按钮没有底色、没有内边距、没有圆角，
-	 * 图标也不在 `button-main` 的 flex 居中里。
-	 * 实测线上 `.button[data-v-…]{border:…;background-color:…;padding:.4em .6em;…}`，
-	 * Astro 产物里 `.button` 规则一条都没有（首页根本没引用用到 Button 的页面，
-	 * 那份样式压根没被产出），首页与归档页的翻页按钮因此是**裸的**。
-	 */}
+	{/* 翻页按钮用 Button 保留外观底色与图标布局；.pagination-button 只覆盖边框/圆角/阴影。 */}
 	<Button
 		class="pagination-button rtl-flip"
 		icon="tabler:arrow-left"
@@ -119,18 +73,18 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 		data-page-next
 	/>
 </nav>
-{/* 占位锚点：用于判断分页条是否进入视口（复现 useElementVisibility） */}
+{/* 占位锚点：判断分页条是否进入视口 */}
 <div data-pagination-anchor />
 
 <script>
-	// 原生脚本会被 Astro 去重合并，故用 data 属性定位各个实例
-	function initPagination(root) {
-		if (!(root instanceof HTMLElement) || root.dataset.paginationReady)
+	// 用 data 属性定位实例，兼容页面上的多个分页条
+	function initPagination(root: HTMLElement) {
+		if (root.dataset.paginationReady)
 			return
 		root.dataset.paginationReady = '1'
 
 		const totalPages = Number(root.dataset.totalPages)
-		const nums = [...root.querySelectorAll('[data-page-num]')]
+		const nums = [...root.querySelectorAll<HTMLElement>('[data-page-num]')]
 
 		function goto(page) {
 			if (page < 1 || page > totalPages)
@@ -139,8 +93,8 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 			root.setAttribute('aria-label', `第${page}页，共${totalPages}页`)
 			for (const btn of nums)
 				btn.classList.toggle('active', Number(btn.dataset.pageNum) === page)
-			const prev = root.querySelector('[data-page-prev]')
-			const next = root.querySelector('[data-page-next]')
+			const prev = root.querySelector('[data-page-prev]') as HTMLButtonElement | null
+			const next = root.querySelector('[data-page-next]') as HTMLButtonElement | null
 			if (prev)
 				prev.disabled = page <= 1
 			if (next)
@@ -152,34 +106,25 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 		}
 
 		root.addEventListener('click', (e) => {
-			if (e.target.closest?.('[data-page-prev]')) {
+			const target = e.target
+			if (!(target instanceof Element))
+				return
+			if (target.closest('[data-page-prev]')) {
 				goto(Number(root.dataset.value) - 1)
 				return
 			}
-			if (e.target.closest?.('[data-page-next]')) {
+			if (target.closest('[data-page-next]')) {
 				goto(Number(root.dataset.value) + 1)
 				return
 			}
-			const num = e.target.closest?.('[data-page-num]')
+			const num = target.closest<HTMLElement>('[data-page-num]')
 			if (num)
 				goto(Number(num.dataset.pageNum))
 		})
 
 		/*
-		 * 复现 `useElementVisibility(anchorEl)`（Pagination.vue:14）。
-		 *
-		 * ⚠️ 极性：`.expand` 是**锚点可见时**加，不是不可见时加。
-		 * `useElementVisibility` 返回的是「元素是否可见」，Vue 那边
-		 * `:class="{ sticky, expand }"` 直接用它，于是语义是：
-		 *   锚点进入视口 → 展开成整行（752px）
-		 *   锚点离开视口 → 收成 `--collapsed-width` 药丸（14em = 224px）
-		 * 之前这里写成 `!entry.isIntersecting`，四个滚动状态全部与线上镜像相反。
-		 *
-		 * 症状很隐蔽：`.expand` 一位之差打掉 `&:not(.expand){max-width:var(--collapsed-width)}`，
-		 * 分页条从 224px 变 752px；free space 从 ~2px 变 483px，于是
-		 * `&:first-child{margin-inline-end:auto}` / `&:last-child{margin-inline-start:auto}`
-		 * 这两条 auto 外边距从 0px 变成 240.625px。**页高完全不变**（横向差异），
-		 * 只有按属性采样的样式对比才抓得到。
+		 * 锚点进入视口时展开成整行，离开时收成药丸；
+		 * `.expand` 的极性必须是 isIntersecting，不能取反。
 		 */
 		const anchor = root.nextElementSibling
 		if (anchor?.matches?.('[data-pagination-anchor]') && 'IntersectionObserver' in window) {
@@ -191,7 +136,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 
 	function initAll() {
 		for (const root of document.querySelectorAll('[data-pagination-root]'))
-			initPagination(root)
+			initPagination(root as HTMLElement)
 	}
 
 	if (document.readyState === 'loading')
@@ -206,12 +151,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 	display: flex;
 	max-width: calc(100vw);
 	margin: 1rem auto;
-	/*
-	 * 描边跟卡片一族走 `--ld-border-card`，不用 `--c-border-strong`：
-	 * 后者是**控件识别边界**（56% / 48%），压在 `--ld-bg-card` 上是 3.4:1 / 2.6:1，
-	 * 而卡片只需要「看得出有个边」——实测 88% / 28% 对应 1.33:1 / 1.45:1。
-	 * 分页条本身已靠双层阴影与页面底分离，再加一道重线就成了双框。
-	 */
+	/* 描边走卡片令牌 --ld-border-card；阴影已负责与页面底分离，不再叠重线。 */
 	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5rem;
 	box-shadow: var(--box-shadow-card);
@@ -219,10 +159,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 	transition: max-width 0.2s var(--max-bezier-to-full);
 	font-variant-numeric: tabular-nums;
 
-	/*
-	 * 以下两个块对应 Nuxt 侧挂在 `useEventBus('page-transition')` 上的分页快照逻辑。
-	 * Astro 侧尚无该事件总线（Phase 4），保留 CSS 钩子待接入。
-	 */
+	/* 页面过渡期间复用分页快照的布局占位。 */
 	:root[data-article-transition] & {
 		transition: none !important;
 		view-transition-name: article-pagination;
@@ -245,13 +182,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 		}
 	}
 
-	/*
-	 * `:global()` 是必须的：`.pagination-button` 现在由 `<Button>` 渲染，
-	 * 元素带的是 **Button 的 cid**，不是本组件的。
-	 * Vue 那边能匹配是因为子组件根元素**同时**带父 scope id，Astro 没有这个机制。
-	 * （这条是改成走 `Button` 之后立刻被 audit-dead-scope 报出来的死规则，
-	 *   不是理论推演。）
-	 */
+	/* .pagination-button 由 Button 渲染，带的是子组件 cid，需 :global()。 */
 	> :global(.pagination-button) {
 		border: none;
 		border-radius: 0;
@@ -268,27 +199,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 		}
 	}
 
-	/*
-	 * `:global()` 同样是必须的，而且理由比上面那条更硬：**页码按钮会被脚本重建。**
-	 *
-	 * `pages/index.astro` 的 `syncPager()` 在排序 / 分类 / 翻页后用
-	 * `document.createElement('button')` 摘掉旧的、插入新的页码按钮。Astro 的作用域
-	 * 属性 `data-astro-cid-<hash>` 是**构建期**写进 HTML 的，运行时 createElement
-	 * 出来的节点没有它——所以任何带 cid 的选择器都对它们失配。
-	 *
-	 * 实测症状（Astro 7，2026-10-03，首页 `?page=2`）：
-	 *   编译产物 `&>.pagination-num[data-astro-cid-4lhk3nrq]{width:3em;…}`
-	 *   构建期渲染的按钮带 cid → 首屏正常：宽度 3em、当前页有高亮底色。
-	 *   syncPager 重建的按钮不带 cid → 切到第 2 页后三条规则**同时失效**：
-	 *     - `width: 3em` 没了 → 四个页码塌成文字宽度，糊成 `1234`；
-	 *     - `&.active` 没了 → 当前页没有高亮，看不出自己在第几页；
-	 *     - `&:hover` 没了 → 悬停无反馈。
-	 *   页高与计算样式两道门禁都看不见：这是**横向**差异，且只在翻页后才出现，
-	 *   门禁量的是首屏那一份 DOM。
-	 *
-	 * 不能反过来在脚本里补 cid 属性：那个 hash 会随组件内容变化，脚本无从得知，
-	 * 组件一改样式就静默失配——比现在更难查。
-	 */
+	/* 页码按钮会被 syncPager() 运行时重建，新节点不带构建期 cid，需 :global()。 */
 	> :global(.pagination-num) {
 		width: 3em;
 		transition: background-color 0.2s;
@@ -304,11 +215,7 @@ const pageArr = getPaginationIndicator(value, totalPages, expandPages)
 	}
 }
 
-/*
- * 原本是两条 `:global(::view-transition-*)` 规则，用于关掉分页条的过渡动画。
- * Astro 里同层嵌套的 :global 不会传播给内部选择器，
- * 故每条都单独写全。
- */
+/* 关掉分页条的过渡动画；Astro 里每条伪元素规则都单独写全 :global()。 */
 :global(::view-transition-group(article-pagination)),
 :global(::view-transition-new(article-pagination)) {
 	animation: none;

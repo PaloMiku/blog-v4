@@ -1,13 +1,6 @@
 ---
 /**
- * Error 组件（Astro 版）。纯静态。
- *
- * API 变化 / 降级：
- * 1. `v-html="title"` → `set:html`（Astro 侧输出未转义 HTML 的方式）。
- * 2. `<ProsePre :code language meta="wrap">` → 静态 `<pre><code>`。
- *    Astro 侧尚无 ProsePre 组件（映射早已完成），
- *    按 `Mermaid.astro` 已确立的先例降级为静态 pre。代码高亮属 Phase 4/5。
- * 3. `.error-icon` 容器承载错误图标的局部样式。
+ * Error 组件：纯静态错误页展示；title 以 HTML 注入，代码块按静态 pre 输出。
  */
 import Icon from '../Icon.astro'
 
@@ -60,26 +53,8 @@ const {
 		color: var(--c-text-3);
 
 		/*
-		 * 把内层 `<svg class="iconify">` 拉回 1em。
-		 *
-		 * 线上 Nuxt 的 `<Icon class="error-icon" :name="icon" />` 把两个类放在**同一个**
-		 * 元素上：`<span class="iconify i-line-md:document-delete-twotone error-icon">`，
-		 * 由 Iconify 运行时给它 1em×1em 的盒子。`main.css` 的
-		 * `:where(.iconify){font-size:1.2em}` 特异性是 **0**，而
-		 * `.error > .error-icon[data-v-N]` 是 (0,3,0) —— 5rem 赢，盒子正好 80×80。
-		 *
-		 * Astro 侧拆成了两层：`.error-icon` 落在本组件自己包的 `<span>` 上，
-		 * `.iconify` 落在内层 `<svg>` 上（astro-icon 的 `<Icon>` 组件自带一层包装）。
-		 * 于是 `1.2em` 作用在内层 svg 上，按外层 5rem 解析成 **6rem = 96px**。
-		 *
-		 * 实测（1600×1000）：
-		 *   线上   `.error-icon` 80×80，y=277.2；`.error-title` y=389.2
-		 *   Astro  `.error-icon` 96×112，y=261.2；`.error-title` y=405.2
-		 *
-		 * `display: block` 是为了去掉 inline-block 的基线间隙，
-		 * 使外层 span 高度正好等于 svg 高度（线上就是 1em×1em，不是行盒高）。
-		 * 顺带一提，`:where()` 零特异性这一点在这里救了场——换成普通 `.iconify`
-		 * 就会反过来压过组件样式，线上也是同一个道理。
+		 * .error-icon 与 .iconify 分属两层，需 :global() 把内层 svg 拉回 1em；
+		 * display: block 去掉基线间隙，让外层高度贴合 svg。
 		 */
 		> :global(.iconify) {
 			font-size: 1em;
@@ -99,10 +74,7 @@ const {
 		}
 	}
 
-	/*
-	 * 原本挂在 `> .z-codeblock` 上（ProsePre 的根类）。降级成静态 pre 后
-	 * 换成自己的类名，保留原有的「去掉代码块自身背景」效果。
-	 */
+	/* 去掉代码块自身背景，避免与卡片底色叠加。 */
 	> .error-code {
 		max-width: 100%;
 
