@@ -1,19 +1,7 @@
 ---
 /**
- * PostSurround 组件（Astro 版）—— 文章页的上一篇 / 下一篇。
- *
- * 数据来源：Nuxt 侧是
- *   queryCollectionItemSurroundings('content', path, { fields: [...] })
- *     .order('date', 'ASC').where('stem', 'LIKE', 'posts/%')
- * Astro 内容层没有 SQL，等价实现见 `src/lib/content.ts` 的 `getSurroundings()`。
- *
- * 原版用 `createReusableTemplate` 复用左右两处的 DOM；Astro 无此 API，
- * 改用一个局部 Fragment 函数在两次调用间复用标记。
- *
- * 日期原版是 `<UtilDate class="date" :date>`（不传 format，走 NuxtTime 默认形态：
- * 「4月1日」/「25年5月19日」，跨年才补年份）。此前这里手写
- * `toLocaleDateString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit' })`
- * 且没出 `<time>`，与原版不一致，现收敛到 `util/Date.astro`。
+ * PostSurround 组件：文章页的上一篇 / 下一篇。
+ * 数据来源为 getSurroundings()；日期统一走 util/Date.astro。
  */
 import Icon from '../Icon.astro'
 import UtilDate from '../util/Date.astro'
@@ -28,14 +16,7 @@ const { currentId } = Astro.props
 
 const { prev, next } = await getSurroundings(currentId)
 
-/*
- * key 用**文章路径**而不是「上一篇 / 下一篇」：路径是「同一个东西」的稳定凭据。
- * 用序号的话，从 A 篇进 B 篇时身份会停在「上一篇」槽位上，而那个槽位指向的
- * 文章已经换了。
- *
- * `href` 存在时路径也能从 `href` 读到；但两条链接都可能没有 `href`（到尽头时的
- * 占位），那时身份会退化成 DOM 位置。显式给 key 让两种情况都稳定。
- */
+/* key 用文章路径：到尽头时链接没有 href，显式 key 让身份不退化成 DOM 位置。 */
 const prevKey = prev ? `surround:prev:${toPath(prev)}` : 'surround:prev'
 const nextKey = next ? `surround:next:${toPath(next)}` : 'surround:next'
 ---
@@ -110,20 +91,7 @@ const nextKey = next ? `surround:next:${toPath(next)}` : 'surround:next'
 		text-wrap: balance;
 		transition: transform 0.2s;
 
-		/*
-		 * `:global()` 是必须的（下面 `> :global(.iconify)` 同理，这里是同一类陷阱）：
-		 * `.date` 是经 `<UtilDate class="date" />` 传给子组件的，`<time>` 由 UtilDate
-		 * 渲染、带着**它自己的** cid。写 scoped 会被编译成
-		 * `… > .date[data-astro-cid-<本组件>]` 而永不匹配。
-		 *
-		 * 后果实测：日期从独占一行变成跟在标题后面同一行，
-		 * `.surround-text` 由 41px 变 23px、`.surround-link` 由 41px 变 32px，
-		 * 链接整体还宽了 116px，于是本来一行放得下的两个链接被挤成两行，
-		 * `.surround-post` 41px → 80px。**每一篇文章都受影响。**
-		 *
-		 * 父选择器 `.surround-link` / `.surround-text` 由本组件渲染，保持 scoped，
-		 * 所以影响面仍然限定在上下篇导航里。
-		 */
+		/* Date 子组件有独立 cid，需 :global()；父选择器保持 scoped。 */
 		> :global(.date) {
 			display: block;
 			opacity: 0.6;
@@ -131,13 +99,7 @@ const nextKey = next ? `surround:next:${toPath(next)}` : 'surround:next'
 		}
 	}
 
-	/*
-	 * `:global()` 是必须的：这里的 `.iconify` 是经 `<Icon name="…" />` 渲染的，
-	 * 元素由 astro-icon 产出、带着**它自己的** cid；写在这里会被编译成
-	 * `.surround-link[data-astro-cid-<本组件>] > .iconify[data-astro-cid-<同>]`
-	 * 而永不匹配。父选择器 `.surround-link` 是本组件渲染的，保持 scoped 即可，
-	 * 影响面仍限定在本组件内。见 git: a4603b0^:docs/astro-phase1-findings.md §50。
-	 */
+	/* Icon 子组件有独立 cid，需 :global()；父选择器保持 scoped。 */
 	> :global(.iconify) {
 		opacity: 0.5;
 		font-size: 2rem;

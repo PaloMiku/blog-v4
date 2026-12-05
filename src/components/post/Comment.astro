@@ -1,29 +1,8 @@
 ---
 /**
- * Comment 组件（Astro 版）：Twikoo 评论区。
- *
- * 对应 `app/components/post/Comment.vue`。不做 Vue 岛：容器由 SSR 输出，
- * 初始化与「评论区外链二次确认」浮层由原生 `<script>` 接管。
- *
- * ═══ twikoo 本体 ═══
- * `twikoo.min.js` 由 `integrationScripts` 注入 <head>（见 src/config/integrations.ts
- * 与 src/layouts/Base.astro），
- * 本组件**不再重复引入**脚本，只负责 `Twikoo.init()`。
- * 容器 id 固定为 `twikoo`（twikoo 会把挂载后的元素变为 #twikoo，
- * 且 src/components/widget/Toc.astro 的「评论区」锚点指向 #twikoo）。
- *
- * ═══ 与 Nuxt 版的差异 ═══
- * 1. vue-tippy 的 `<Tooltip interactive>`（外部链接的「复制链接前先确认」浮层）
- *    → 换成一段原生脚本 + `position: absolute` 浮层，
- *    类名沿用 `.tippy-box` / `.tippy-content`，让 src/styles/main.css 里
- *    已有的 `.tippy-box` 样式继续生效（同 partial/Dropdown.astro 的做法）。
- *    代价：浮层固定显示在链接下方，不做视口边缘翻转。
- * 2. `appConfig.twikoo?.envId` → 直接取 `twikoo.envId`。
- *    Nuxt 侧能读到是因为 `defineAppConfig({ ...blogConfig })` 展开过。
- * 3. `el` 与源组件一致，**没有**传 `path` / `lang` / `url`：
- *    twikoo 默认用 `location.pathname` 作为评论路径，与源组件行为相同。
- *    但 `envId` 已于 2026-10-04 改过（源组件写的是站点根，会让整个评论区报
- *    「请求被跨域策略拦截 status 0」），现值与理由见 `config/integrations.ts` 的 `twikoo.envId`。
+ * Comment 组件：Twikoo 评论区。
+ * twikoo 脚本由 integrations 注入 <head>，组件只负责初始化、外链确认浮层，
+ * 以及补齐 Twikoo 运行时 DOM 的 a11y 属性。容器 id 固定为 `twikoo`。
  */
 import Icon from '../Icon.astro'
 import Button from '../partial/Button.astro'
@@ -35,10 +14,7 @@ import { twikoo } from '../../config/integrations'
 		评论区
 	</h3>
 
-	{/*
-		外链二次确认浮层。Nuxt 侧 SSR 也会输出这层（tippy 传送到 section 内，默认隐藏），
-		故保留在模板里而不是脚本动态创建——`.popover-confirm` 的样式依赖本组件的 scope。
-	*/}
+	{/* 外链二次确认浮层；样式依赖本组件的 scope，故保留在模板里。 */}
 	<div class="tippy-box comment-popover" aria-expanded="false" data-comment-popover hidden>
 		<div class="tippy-content">
 			<div class="popover-confirm">
@@ -53,29 +29,13 @@ import { twikoo } from '../../config/integrations'
 					<Icon name="tabler:arrow-back-up" />
 				</button>
 
-				{/*
-					访问按钮由 partial/Button.astro 渲染，脚本按 .z-button 定位（该 class 只有它有）。
-					显式补 primary：Button.astro 目前把 `primary` prop 解构出来后没有并进 class，
-					产物里只有 `z-button button`，与其自带的 `.button.primary` 样式规则不匹配。
-					（Button.astro 属既有文件，不在本任务可改范围内，故在此用 class 兜底。）
-				*/}
-				<Button primary class="primary" text="访问" />
+				<Button primary text="访问" />
 			</div>
 		</div>
 	</div>
 
 	<div id="twikoo">
-		{/*
-			加载态占位。原先这里是一行裸文本「评论加载中...」，`Twikoo.init()`
-			失败时它就永远停在那里，读者看到的是一句停在原地的提示——既不像
-			加载中，也不像空态。现在改成与评论区同源的骨架占位：
-			形状/底色/描边全部来自 `src/styles/comment.css` 的集中契约，
-			本组件一个 `tk-*` / `OwO-*` 规则都不再持有。
-
-			⚠️ 这段标记是**契约的一部分**：`comment.css` 的 §0 按
-			`.comment-placeholder` 选择，删掉 class 会让契约里的那条规则变成
-			死规则，改动评论样式时需确认该规则仍有对应的运行时元素。
-		*/}
+		{/* 骨架占位：class 是 comment.css 的样式契约入口。 */}
 		<div class="comment-placeholder" data-comment-placeholder>
 			<div class="comment-placeholder-bar"></div>
 			<p>评论加载中…</p>
@@ -93,14 +53,7 @@ import { twikoo } from '../../config/integrations'
 		return (window as unknown as { twikoo?: Twikoo }).twikoo
 	}
 
-	/**
-	 * 等待 twikoo 全局就绪。
-	 *
-	 * 源组件在 onMounted 里直接 `window.twikoo?.init?.(...)`，靠的是
-	 * <head> 里的 defer 脚本先于 Vue bundle 执行。Astro 侧组件脚本会被打包成 module，
-	 * 它在文档中的位置不保证落在 head 的 defer 脚本之后，故先同步探测、
-	 * 未就绪再短轮询兜底（与 src/components/content/Mermaid.astro 的动态 import 同一思路）。
-	 */
+	/** 组件脚本不保证晚于 head 的 defer 脚本，先同步探测，未就绪再短轮询。 */
 	function whenTwikooReady(callback: (twikoo: Twikoo) => void) {
 		const ready = getTwikoo()
 		if (ready?.init) {
@@ -121,13 +74,7 @@ import { twikoo } from '../../config/integrations'
 		}, 50)
 	}
 
-	/**
-	 * Twikoo 的运行时 DOM 有几处 Astro audit 的 a11y 红灯：
-	 * - 无个人主页的用户名渲染成 `<a href="#">`；
-	 * - Markdown 帮助链接把文案写在 `<a alt>` 上，链接本身没有可读名称；
-	 * - 部分头像/内容图片没有 `alt`。
-	 * 这些都是上游模板生成的，改不了 Twikoo CDN，只能在渲染后补齐。
-	 */
+	/** Twikoo 运行时 DOM 有几处 a11y 缺口，渲染后补齐。 */
 	function fixTwikooA11y(root) {
 		for (const link of root.querySelectorAll('a.tk-ruser[href="#"]'))
 			link.setAttribute('href', '#twikoo')
@@ -166,12 +113,8 @@ import { twikoo } from '../../config/integrations'
 			return
 		whenTwikooReady((twikoo) => {
 			watchTwikooA11y(root)
-			// `twikoo.init()` 返回 promise，走的是 twikoo.sotkg.com。
-			// CDN 或后端抖动时它会 reject，而这里既不 await 也不 catch，
-			// 就会变成一条 unhandled rejection——无消息、无堆栈，
-			// 而且**只在冷加载偶发**（首次握手失败才会发生）。
-			// 现象上与页面缺陷无法区分，所以必须在这里接住：
-			// 失败时保留「评论加载中...」占位并告警，不让异常逃逸。
+			// Twikoo.init() 可能返回 rejected promise；接住以免变成 unhandled rejection，
+			// 失败时保留加载占位。
 			try {
 				const result = twikoo.init({
 					envId: env,
@@ -201,18 +144,21 @@ import { twikoo } from '../../config/integrations'
 		const input = root.querySelector('[data-comment-input]')
 		const undoBtn = root.querySelector('[data-comment-undo]')
 		const openBtn = popover?.querySelector('.z-button')
-		if (!(popover instanceof HTMLElement) || !(input instanceof HTMLElement) || !undoBtn || !openBtn)
+		if (!(popover instanceof HTMLElement) || !(input instanceof HTMLElement) || !(undoBtn instanceof HTMLElement) || !openBtn)
 			return
+		const popoverEl = popover
+		const inputEl = input
+		const undoEl = undoBtn
 
 		/** 链接原值，用于「恢复原始内容」与判断是否可撤销 */
 		let jumpTo = ''
 
 		function checkUndoable() {
-			undoBtn.hidden = input.textContent === jumpTo
+			undoEl.hidden = inputEl.textContent === jumpTo
 		}
 
 		function hide() {
-			popover.hidden = true
+			popoverEl.hidden = true
 			root.removeAttribute('data-popover-open')
 		}
 
@@ -221,25 +167,25 @@ import { twikoo } from '../../config/integrations'
 			// 多行链接 / 链接内图片会有多个 client rect，按点击行取，避免浮层飘到整块下方
 			const rect = anchor.getClientRects()[rectIndex] ?? anchor.getBoundingClientRect()
 			// 先显示再量宽，否则 offsetWidth 恒为 0，无法做右边界收拢
-			popover.hidden = false
-			popover.style.top = `${rect.bottom - sectionRect.top + 4}px`
-			popover.style.left = `${Math.max(0, Math.min(rect.left - sectionRect.left, root.clientWidth - popover.offsetWidth))}px`
+			popoverEl.hidden = false
+			popoverEl.style.top = `${rect.bottom - sectionRect.top + 4}px`
+			popoverEl.style.left = `${Math.max(0, Math.min(rect.left - sectionRect.left, root.clientWidth - popoverEl.offsetWidth))}px`
 			root.setAttribute('data-popover-open', 'true')
 		}
 
 		function confirmOpen() {
-			window.open(input.textContent, '_blank', 'noopener')
+			window.open(inputEl.textContent, '_blank', 'noopener')
 		}
 
-		input.addEventListener('input', checkUndoable)
-		input.addEventListener('keydown', (e) => {
+		inputEl.addEventListener('input', checkUndoable)
+		inputEl.addEventListener('keydown', (e) => {
 			if (e.key === 'Enter') {
 				e.preventDefault()
 				confirmOpen()
 			}
 		})
-		undoBtn.addEventListener('click', () => {
-			input.textContent = jumpTo
+		undoEl.addEventListener('click', () => {
+			inputEl.textContent = jumpTo
 			checkUndoable()
 		})
 		openBtn.addEventListener('click', confirmOpen)
@@ -250,7 +196,7 @@ import { twikoo } from '../../config/integrations'
 			if (!(target instanceof Element))
 				return
 
-			// 照搬源组件：点 twikoo 头像时不继续传播
+			// 点 twikoo 头像时不继续传播
 			if (target.matches('.tk-avatar-img'))
 				e.stopPropagation()
 
@@ -262,14 +208,14 @@ import { twikoo } from '../../config/integrations'
 			hide()
 			const rectIndex = [...link.getClientRects()].findIndex(r => e.clientY >= r.top && e.clientY <= r.bottom)
 			jumpTo = link.href
-			input.textContent = jumpTo
+			inputEl.textContent = jumpTo
 			checkUndoable()
 			show(link, rectIndex)
 		}, { capture: true })
 
-		// 浮层交互式：点外部或按 Esc 收起（对应 vue-tippy 的 focusin 触发语义）
+		// 点外部或按 Esc 收起浮层
 		document.addEventListener('pointerdown', (e) => {
-			if (!popover.hidden && !popover.contains(e.target))
+			if (!popoverEl.hidden && !(e.target instanceof Node && popoverEl.contains(e.target)))
 				hide()
 		})
 		document.addEventListener('keydown', (e) => {
@@ -294,26 +240,12 @@ import { twikoo } from '../../config/integrations'
 
 <style>
 /*
- * ⚠️ 这个块**只放两样东西**：
- *
- *   1. 本组件自己的布局——`.z-comment` 的外边距、外链确认浮层的定位参照
- *      （`.comment-popover` / `.popover-confirm` 的类名不带 `tk-`，也不由
- *      Twikoo 生成，是真正的 scoped 内容）；
- *   2. 唯一一条 `:global(#twikoo …)`：管理面板的 `position: fixed` 与层级。
- *
- * **任何外观规则都必须写进 `src/styles/comment.css`**——那是评论区的
- * 集中视觉契约，也是「评论区应该长什么样」的唯一答案。曾经这十几条覆盖散在
- * 本块里（头像圆角、时间颜色、代码块圆角、列表 marker…），覆盖了十几个类名
- * 而 Twikoo 2.0.12 会渲染约 160 个，剩下的部分保持默认蓝 `#409eff` 与
- * `#909399` 灰阶；更要命的是同一属性有两处来源，改样式时只能靠猜。
- *
- * 评论样式维护时应避免在本文件增加 `tk-` / `OwO-` 选择器（只保留上面那条固定的
- * `tk-admin-container` 定位规则），以免重新出现两套来源。
+ * 外观集中在 src/styles/comment.css；本块只放本组件布局和一个全局管理面板定位。
  */
 .z-comment {
-	/* 原版由 tippy 负责浮层定位（fixed），这里改为 absolute，需要一个定位参照 */
+	/* 外链确认浮层绝对定位的参照 */
 	position: relative;
-	/* 水平 0.5rem：与文章头 / 摘要卡 / 页脚 / 正文同一条左边缘（见 article.css 的 `.article`） */
+	/* 与文章头 / 摘要卡 / 页脚 / 正文同一条左边缘 */
 	margin: 3rem 0.5rem;
 
 	> h3 {
@@ -322,7 +254,6 @@ import { twikoo } from '../../config/integrations'
 	}
 }
 
-/* 原本是 `:deep() > [data-tippy-root] > .tippy-box`，浮层现在就在本组件内 */
 .z-comment > .tippy-box {
 	padding: 0;
 }
@@ -348,10 +279,7 @@ import { twikoo } from '../../config/integrations'
 		outline: none;
 	}
 
-	/*
-	 * 访问按钮来自 partial/Button.astro，是独立 scope 的子组件，
-	 * 拿不到本组件的 scope 属性，必须 :global()。
-	*/
+	/* 访问按钮来自 Button 子组件，需 :global()。 */
 	:global(button) {
 		flex-shrink: 0;
 		align-self: stretch;
@@ -360,15 +288,7 @@ import { twikoo } from '../../config/integrations'
 	}
 }
 
-/*
- * 评论区的外观**不在这里**（见本块开头的说明）：`#twikoo` 里的每一层都由
- * Twikoo 在运行时创建、拿不到本组件的 scope，所以它们全部搬进了
- * `src/styles/comment.css` 这一份全局契约。
- *
- * 留在组件里的只有这一条：管理面板是覆盖全屏的浮层，它的 `position: fixed`
- * 与层级是「挂载点语义」而不是外观，且必须压过站内其余
- * `--z-index-popover` 浮层。它同样拿不到 scope，所以只能 `:global()`。
- */
+/* 管理面板是覆盖全屏的浮层，需覆盖站内其他浮层；它拿不到本组件 scope。 */
 :global(#twikoo .tk-admin-container) {
 	position: fixed;
 	z-index: calc(var(--z-index-popover) + 1);

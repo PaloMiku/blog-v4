@@ -1,26 +1,14 @@
 ---
 /**
- * PostFooter 组件（Astro 版）—— 文章末尾的作者卡片与参考链接。
- *
- * 对应 `app/components/post/PostFooter.vue`。原版是纯计算（computed 派生展示字段），
- * 无交互，直接改为构建期计算。
- *
- * 与 Nuxt 版的差异：参考链接原用 MDC 映射的 `ProseA`（带域名图标），
- * 此处内联为 `<a>` + `getDomainIcon`，产出相同结构。
+ * PostFooter 组件：文章末尾的作者卡片与参考链接。
+ * 纯构建期计算，无交互；日期按站点时区和语言格式化。
  */
 import Icon from '../Icon.astro'
 import blogConfig from '../../config/blog'
 import { getDomainIcon, isExtLink } from '../../lib/shared'
 import { toZdtLocaleString } from '../../lib/shared/time'
 
-/**
- * `month: 'long'` + 不补零 ⇒ 与线上逐字一致的「2024年3月7日」形态。
- *
- * ⚠️ 这里**不能**用 `dateTimeFormat.full`：那个具名格式是 `month/day: '2-digit'`
- * 且带时分秒，产出的是完全不同的形状。`toZdtLocaleString` 的第二个参数是
- * `dateTimeFormatOptions = keyof typeof dateTimeFormat | Intl.DateTimeFormatOptions`
- * （见 time.ts:110），所以具名格式与 options 对象两种写法都收，这里要的是后者。
- */
+/** 用 options 对象而非具名格式，产出「2024年3月7日」形态；具名格式会带时分秒。 */
 const postFooterDateFormat = { year: 'numeric', month: 'long', day: 'numeric' } as const
 
 /** 按站点配置的时区和语言格式化 frontmatter 的 `date` / `updated`。 */
@@ -28,8 +16,7 @@ function formatDate(value?: string): string {
 	if (!value)
 		return ''
 	try {
-		// 守卫保留：`toZonedTemporal` 三级回退全抛时（格式非法）会把异常抛到这里，
-		// 与旧实现的 `Number.isNaN(d.getTime())` 分支同为「给不出结果就返回空串」。
+		// 格式非法时给不出结果，返回空串。
 		return toZdtLocaleString(value, postFooterDateFormat)
 	}
 	catch {
@@ -48,7 +35,6 @@ interface Props {
 	date?: string
 	updated?: string
 	references?: Reference[]
-	hideInfo?: boolean
 }
 
 const { title = '', path = '', date, updated, references } = Astro.props
@@ -130,12 +116,7 @@ const formattedUpdatedDate = formatDate(updated)
 				<div class="content">
 					<ul>
 						{references.map((ref, i) => (
-							<li key={i}>
-								{/*
-								 * key 用**序号**而不是 URL：同一篇文章的参考链接顺序是稳定的
-								 * 内容事实，而 URL 可能是空串（`ref.link || ''`），
-								 * 空 href 会让身份绑在 DOM 结构上。
-								 */}
+							<li>
 								<a
 									href={ref.link || ''}
 									class="prose-a"
@@ -156,17 +137,7 @@ const formattedUpdatedDate = formatDate(updated)
 <style scoped>
 .post-footer {
 	margin: 2rem 0.5rem;
-	/*
-	 * 描边与阴影跟 `.post-header` / `.ai-excerpt` 同一族。
-	 *
-	 * 原先这里用 `--c-border-strong`（56% 灰，是**控件边界**令牌，为 3:1 可控性
-	 * 才调那么深）且没有阴影，于是它夹在两张 `--ld-border-card` 卡片之间显得更重、
-	 * 更「硬」——同屏两种卡片语言。页脚是**内容容器**不是控件，
-	 * 该走卡片那一档（`--ld-border-card` + `--box-shadow-card`）。
-	 *
-	 * 内部分节线仍用 `--c-border-strong`：那是**分隔线**，需要被看清，
-	 * 与卡片外轮廓判据不同（见 color.css 里两个令牌的分工注释）。
-	 */
+	/* 与 .post-header / .ai-excerpt 使用同一套卡片令牌。 */
 	border: 1px solid var(--ld-border-card);
 	border-radius: 1rem;
 	box-shadow: var(--box-shadow-card);
@@ -232,7 +203,6 @@ section {
 .url-wrapper {
 	display: flex;
 	align-items: center;
-	gap: -0.05rem;
 }
 
 .url {

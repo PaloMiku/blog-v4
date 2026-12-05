@@ -1,21 +1,7 @@
 ---
 /**
- * PostHeader 组件（Astro 版）—— 文章头部：封面、标题、元信息。
- *
- * 对应 `app/components/post/PostHeader.vue`。
- *
- * 与 Nuxt 版的差异：
- * - `v-tip` tooltip（UtilDate 的悬浮提示）属 Phase 4，改用原生 `title`：
- *   `util/Date.astro` 的 `tipTransform` 在这里复刻了 Nuxt 版的「创建于 / 修改于」前缀。
- *
- * 头部原先自行拼 `<time>`、把 frontmatter 原始串当正文显示（`2025-05-19`），
- * 且 `datetime` 没归一到瞬时值；现统一交给 `util/Date.astro`。
- * Nuxt 侧没有 `post-date` / `post-date-value` 这两个类（Astro 侧此前自造且无对应样式），
- * 间距由本组件原有的 `.post-info span { display: inline-flex; gap: .25rem }` 承担。
- *
- * 分享按钮（`description` / `path` 两个 prop 原本只为它存在）与 `ShareModal` 已整体移除，
- * 两侧同步。`.post-nav` 因此只剩 `.post-info` 一个子元素——`justify-content: space-between`
- * 对单子元素等价于 flex-start，`.post-info` 的位置不变，故这条声明保留原样。
+ * PostHeader 组件：文章头部——封面、标题、元信息。
+ * 日期交给 util/Date.astro 渲染，分类图标按 blogConfig 查表。
  */
 import Icon from '../Icon.astro'
 import Pic from '../content/Pic.astro'
@@ -99,19 +85,7 @@ const showUpdated = Boolean(updated) && isTimeDiffSignificant(date, updated!, 1)
 </div>
 
 <style scoped>
-/*
- * 窄屏**不摘外边距、也不摘圆角**（2026-12-03 起）。
- *
- * 原版是 `@media (max-width: 768px) { margin: 0; border-radius: 0 }`，理由是
- * 封面图要全宽出血。但那条规则同时把标题区一起拉直、贴边，于是在 ≤768px 下
- * 一屏里出现两种形态：这张卡是直角贴边的，紧邻的 `.ai-excerpt` 摘要卡却是
- * 圆角带边距的——中间只剩一条 1px 描边，看着像样式掉了。
- *
- * 现在的取舍是「整页只有一套卡片语言」：封面图仍然随卡片走，卡片本身在
- * 窄屏保留 0.5rem 边距与 1rem 圆角，因此封面会从出血变成圆角矩形。
- * 若哪天要恢复出血，正确做法是**只把封面拉出去**（负外边距 + 上方圆角归零），
- * 不要连标题区一起拉直——那正是这条规则当初的问题。
- */
+/* 窄屏保留边距与圆角，与摘要卡使用同一套卡片语言。 */
 .post-header {
 	overflow: hidden;
 	margin: 0.5rem;
@@ -127,32 +101,13 @@ const showUpdated = Boolean(updated) && isTimeDiffSignificant(date, updated!, 1)
 	}
 }
 
-/*
- * `.post-cover` 渲染在 `Pic.astro`（子组件）里，而 Vue 的 scoped CSS 有个机制：
- * **子组件的根元素会同时带上父组件的 scope id**。基线产物里因此是
- * `<figure class="image post-cover" data-v-33b9aef5 data-v-bb6a4939>`——
- * 两个 id，父的那个让本组件的规则匹配得上。
- *
- * Astro **没有这个机制**：`figure` 只会带 `Pic` 自己的 cid，于是
- * 写成 `.post-cover { … }` 会编译成 `.post-cover[data-astro-cid-5kfkgu4y]`，
- * 而实际元素是 `data-astro-cid-dy6iz5vj` —— **规则永不匹配**。
- * 后果不是"样式差一点"，而是 `aspect-ratio: 16/9` 与 `> img{height:100%}`
- * 整组失效，封面图退回按原始像素渲染：文章头图 547px 变 3355px，
- * 单页凭空多出 2808px（实测 misskey 那篇）。
- *
- * 凡是**要作用于子组件根元素**的规则，都得整体 `:global()`。
- */
+/* `.post-cover` 由 Pic.astro 渲染，带的是子组件 cid，需整体 :global()。 */
 :global(.post-cover) {
 	width: 100%;
 	height: auto;
 	aspect-ratio: 16/9;
 
-	/*
-	 * 原本是 `> :deep(img)`。Astro 不认 `:deep()`：Lightning CSS 会报
-	   "'deep' is not recognized as a valid pseudo-class"，规则被静默丢弃——
-	   后果是文章头图既没有 100% 宽高填充也没有 object-fit: cover。
-	   Vue 的 `:deep(x)` 语义是「不关心 x 的 scope」，对应这里的 :global(x)。
-	 */
+	/* img 由 Pic 渲染，需 :global() 才能匹配。 */
 	> :global(img) {
 		width: 100%;
 		height: 100%;
@@ -200,7 +155,7 @@ const showUpdated = Boolean(updated) && isTimeDiffSignificant(date, updated!, 1)
 	gap: 0.5rem 1rem;
 }
 
-/* 原本是 `.post-info :deep(.icon)`，同样是无效的 `:deep()`，一并转成 :global()。 */
+/* Icon 子组件有独立 cid，需 :global()。 */
 .post-info span,
 .post-info :global(.icon) {
 	display: inline-flex;

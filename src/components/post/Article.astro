@@ -1,25 +1,7 @@
 ---
 /**
- * Article 组件（Astro 版）：文章卡片（首页 / 预览 / 归档页的列表项）。
- *
- * ═══ composable 依赖已内联为构建期计算（不重建 composable 体系）═══
- * - `getCategoryIcon` / `getCategoryColor`：内联自 `app/utils/article.ts`，
- *   数据取自根 `blog.config.ts`。
- * - `isTimeDiffSignificant`：走 `src/lib/shared.ts`。
- * - `formatNumber`：走 `src/lib/shared.ts`。
- *
- * ═══ 图片处理（已知降级）═══
- * 原组件用 `<NuxtImg :src="image" :alt="title">`（@nuxt/image）。
- * Astro 侧尚未接入 `astro:assets`（属 Phase 5），这里暂用裸 `<img>`：
- * **没有 srcset / 尺寸优化 / 懒加载占位**，且远程图不经代理。
- * Phase 5 接入后需要回头替换本组件（以及 ImgService 相关的 mirror 逻辑）。
- *
- * ═══ UtilDate 的处理 ═══
- * 原组件用 `<UtilDate :date icon>` 渲染带图标的时间，现已收敛到 `util/Date.astro`。
- * 此前这里内联过最小渲染（`<Icon>` + `<time datetime>`），不传 format 时
- * `toZdtLocaleString` 会退化成 `full`，把卡片撑成
- * 「2026年04月01日星期三 中国标准时间 14:00:00」，同时少了 Nuxt 版的图标后 nbsp。
- * 时间文本、tooltip、图标与间距现在都由 `util/Date.astro` 按 NuxtTime 的规则出。
+ * Article 组件：文章卡片（首页 / 预览 / 归档页的列表项）。
+ * 封面用传入的原始 URL；日期与元信息由 util/Date.astro 和 Icon 渲染。
  */
 import Icon from '../Icon.astro'
 import UtilDate from '../util/Date.astro'
@@ -42,10 +24,9 @@ interface Props {
 	/** 首屏卡片：封面图 eager + 高优先级；列表下方的卡片保持 lazy */
 	eager?: boolean
 
-	/* 以下为原组件靠 fallthrough 接收 */
 	class?: string
 	style?: string | Record<string, string | number>
-	/** 入场动画延迟（秒），对应 Nuxt 侧的 getFixedDelay(index * 0.05) */
+	/** 入场动画延迟（秒） */
 	delay?: number
 	'data-list-key'?: string
 }
@@ -67,7 +48,7 @@ const {
 	'data-list-key': listKey,
 } = Astro.props
 
-/* —— 内联自 app/utils/article.ts —— */
+/* 分类图标/颜色按配置查表 */
 function getCategoryIcon(category?: string) {
 	return blogConfig.article.categories[category ?? '']?.icon ?? 'tabler:folder'
 }
@@ -83,10 +64,7 @@ const words = readingTime?.words
 const style = { '--delay': delay === undefined ? undefined : `${delay.toFixed(2)}s`, ...(typeof styleProp === 'object' ? styleProp : {}) }
 ---
 
-{/*
- * `data-list-key` 是 FLIP 列表动画的条目身份（`lib/list-transition.ts` 按它收集条目）。
- * 调用方没传时它是 `undefined`，Astro **不输出该属性**，所以不要在这里写空串。
- */}
+{/* `data-list-key` 是 FLIP 列表动画的条目身份；未传时不输出该属性。 */}
 <a
 	class:list={['article-card', 'card', 'upraise', className]}
 	href={path}
@@ -174,13 +152,7 @@ const style = { '--delay': delay === undefined ? undefined : `${delay.toFixed(2)
 	}
 }
 
-/*
- * 悬停卡片时提亮封面。
- * 原组件写的是嵌套的 `:hover > &`：Nuxt 生产构建经 Lightning CSS 展平后
- * 产物是 `:hover>.article-cover[data-v-…]`（已比对线上 CSS 确认）。
- * 但 Astro 侧不展平嵌套，这种写法会原样输出成非法的 `[cid]:hover>&`，
- * 故这里显式写成等价的祖先悬停规则（.article-card 是本组件根元素，同 scope）。
- */
+/* 悬停提亮封面：.article-card 是本组件根元素，同 scope。 */
 .article-card:hover > .article-cover {
 	opacity: 1;
 }

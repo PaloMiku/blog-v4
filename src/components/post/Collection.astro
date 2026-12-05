@@ -1,27 +1,9 @@
 ---
 /**
- * Collection 组件 —— 文章所属合集的折叠列表。
- *
- * 形态移植自 plumz.me 的 playlist 组件（`/archives/14734/` 那篇升级报告描述的
- * 「合集」功能），但**不照搬它的实现**，两处有意保留本仓库的做法：
- *
- * 1. **折叠用原生 `<details>`**，不用 `div + class` 切换。plumz 那版是
- *    `<div onclick>`，不可聚焦、键盘不可达、没有 `aria-expanded`——那是缺陷不是设计。
- *    原生 `<details>` 的键盘与无障碍由浏览器提供，不需要额外接线。
- * 2. **图标 / 主题色 / 描述留在 `COLLECTION_SETTINGS`**，不共用同一个书本图标。
- *
- * 数据来源：`src/lib/content.ts` 的 `getByCollection()`（按 collection 过滤 + 日期升序）。
- * 合集显示设置就住在下方的 COLLECTION_SETTINGS——这是全站唯一一处；
- * 未登记的 key 仍会正常展示，标题回退为 key 本身。
- *
- * 日期一律走 `util/Date.astro` 的默认形态（「4月1日」/「25年5月19日」），
- * 不要退回手写 `toLocaleDateString`：那会多出年份、丢掉 `<time>` 元素，
- * 破坏产物日期形状合同。
- *
- * 「当前项」的判定一律走 `currentPageHref`（它内部归一化尾斜杠），
- * 不要写 `toPath(item) === Astro.url.pathname`：`build.format: 'directory'`
- * 让 pathname 带尾斜杠而 `toPath()` 不带，那个比较**恒不成立**。
- * 同一份判定同时喂 `aria-current` 与高亮类，两者因此不会分叉。
+ * Collection 组件：文章所属合集的折叠列表。
+ * 列表来自 getByCollection()；显示设置集中在本文件的 COLLECTION_SETTINGS。
+ * 日期统一走 util/Date.astro；当前项用 currentPageHref 判定（内部归一化尾斜杠），
+ * 同一判定结果同时用于高亮、aria-current 和位置计数。
  */
 import Icon from '../Icon.astro'
 import UtilDate from '../util/Date.astro'
@@ -35,13 +17,7 @@ interface CollectionSetting {
 	color?: string
 }
 
-/**
- * 合集显示设置：全站唯一定义处（标题/描述/图标/主题色），新合集在这里登记。
- *
- * `color` 只影响 header 里那个图标（`Collection.astro` 的 `.collection-icon`
- * 拿它作内联 style）。刻意不把它扩散到「当前项」高亮——那用的是主题色
- * `--c-primary`，跟着配色方案走；写死一个色会在深色/大屏模式下失配。
- */
+/** 合集显示设置的唯一定义处；`color` 只用于 header 图标，当前项高亮走主题色。 */
 const COLLECTION_SETTINGS: Record<string, CollectionSetting> = {
 	'blog-building': {
 		title: '博客建设',
@@ -88,8 +64,7 @@ const COLLECTION_SETTINGS: Record<string, CollectionSetting> = {
 }
 
 interface Props {
-	/** 当前文章的 entry id。**不用于判定「当前项」**——那个判定统一走 currentPageHref，
-	 *  见下方注释；保留 prop 是因为调用方按「当前文章」的语义传值。 */
+	/** 调用方按「当前文章」语义传入；当前项判定不用它，统一走 currentPageHref。 */
 	currentId: string
 	/** 当前文章 frontmatter 的 collection 字段 */
 	collectionKey?: string
@@ -100,27 +75,11 @@ const { collectionKey } = Astro.props
 const items = await getByCollection(collectionKey)
 const setting = collectionKey ? COLLECTION_SETTINGS[collectionKey] : undefined
 
-/*
- * 「当前项」的**唯一**判定。同时喂三处，故不可能分叉：
- *   · 列表项的 `.current` 高亮类
- *   · 那条链接的 `aria-current="page"`
- *   · header 的位置计数
- *
- * 不用 `item.id === currentId` 单独判高亮：那是另一套语义，会在
- * 「构建出来的 href 与当前路径不等价」时与 aria-current 说法不一致。
- * `currentPageHref` 是 `BlogSidebar.currentMark` 用的同一个函数。
- */
+/* 当前项统一按 currentPageHref 判定，高亮、aria-current、位置计数共用同一结果。 */
 const currentPath = Astro.url.pathname
 const isCurrent = item => Boolean(currentPageHref(toPath(item), currentPath))
 
-/*
- * 「当前是第几篇 / 共几篇」。plumz 的 header 右侧是 `11 / 106` 这种位置计数，
- * 它用一次点击前的成本回答「我在连载的哪一节」——这是站长的原始计数
- * （`{items.length} 篇`）给不出的信息。
- *
- * 找不到当前篇时（`-1`）退化为纯总数，而不是显示 `0 / N`：
- * 后者会让人以为列表漏了内容。
- */
+/* 找不到当前篇时退化为纯总数，不显示 `0 / N`。 */
 const currentIndex = items.findIndex(isCurrent)
 const total = items.length
 const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${total} 篇`
@@ -129,10 +88,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 {collectionKey && items.length > 0
 	? (
 		<section class="post-collection">
-			{/*
-			 * 默认折叠（对应 plumz 的初始态）。原生 `<details>` 无 JS 状态，
-			 * 键盘与无障碍支持由浏览器提供；`summary` 因此必须是**第一个**子元素。
-			 */}
+			{/* 用原生 details 折叠；summary 必须是第一个子元素。 */}
 			<details class="collection">
 				<summary class="collection-header">
 					<Icon
@@ -150,14 +106,8 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 					</span>
 
 					{/*
-					 * 合集归档入口。plumz 那版是 `href="/search/{合集名}"` 的链接
-					 * （WordPress 搜索页），本仓库的搜索是弹层、没有那个路由，
-					 * 故改为复用 `layout-state` 的既有点击委托：`data-layout-toggle`
-					 * 被 `bindLayoutGlobals()` 全局消费，`data-search-seed` 由
-					 * SearchModal 在打开时读走并预填。
-					 *
-					 * **必须是 `<button>`**：它是动作（打开弹层）而非导航，
-					 * 且 `<a>` 无 href 不可聚焦；button 天然进 Tab 顺序。
+					 * 按钮在 summary 内，捕获阶段阻止默认折叠；
+					 * 搜索种子经 documentElement 一次性属性传给 SearchModal。
 					 */}
 					{setting && (
 						<button
@@ -175,15 +125,12 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 
 					<span class="separator" />
 
-					{/* 位置计数：`3 / 3` 而非 `3 篇`，见文件头 currentIndex 的注释 */}
+					{/* 位置计数 */}
 					<span class="count">{countLabel}</span>
 					<Icon class="chevron" name="tabler:chevron-down" />
 				</summary>
 
-				{/*
-				 * 列表容器：`max-height` + 内部滚动是 plumz 那版的关键取舍——
-				 * 106 篇的合集全渲染进 DOM，但展开只吃掉固定高度，不会把正文推走。
-				 */}
+				{/* 固定高度内部滚动，长合集不把正文推走。 */}
 				<div class="collection-body scrollcheck-y">
 					<ul class="collection-list">
 						{items.map((item, index) => (
@@ -191,22 +138,14 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 								class="collection-item"
 								class:list={{ current: isCurrent(item) }}
 							>
-								{/*
-								 * key 用**文章 id**（不是序号）：合集列表顺序由日期升序决定，
-								 * 同一天新增文章会整体位移；而 id 是「同一个东西」的稳定凭据。
-								 * `collection:` 前缀与其它命名空间不会撞。
-								 */}
+								{/* key 用文章 id：合集按日期排序，同一天新增文章会整体位移。 */}
 								<a
 									class="collection-link"
 									href={toPath(item)}
 									aria-current={currentPageHref(toPath(item), currentPath)}
 									data-list-key={`collection:${item.id}`}
 								>
-									{/*
-									 * 序号照 plumz：等宽、右对齐、定宽，让标题左缘对齐。
-									 * 小屏在 CSS 里整体隐藏（见 @media 段），
-									 * 与 plumz 的 `@media (max-width:480px)` 同处理。
-									 */}
+									{/* 序号等宽右对齐，标题左缘对齐；小屏在 CSS 里隐藏。 */}
 									<span class="item-index">{String(index + 1).padStart(2, '0')}</span>
 
 									<span class="item-title text-creative">
@@ -227,50 +166,19 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 
 <script>
 	/*
-	 * 归档入口：`preventDefault` + 种子的**瞬态搬运**。
-	 *
-	 * 两件事都在捕获阶段做：
-	 *
-	 * 1. `preventDefault`——按钮在 `<summary>` 内部，而 summary 的原生行为是
-	 *    「点哪里都折叠/展开」。不加拦截，点「⋮」想开搜索会顺手把列表开一下。
-	 *    捕获阶段拦默认行为，冒泡照常走，`bindLayoutGlobals()` 的
-	 *    `[data-layout-toggle]` 全局委托因此不受影响，不必自己再 toggle 一次。
-	 *
-	 *    用捕获而不是内联 `onclick`：本仓库没有内联事件处理器的先例，
-	 *    而 summary 的激活行为作用在**祖先**上，只有捕获阶段能先于它拿到事件。
-	 *
-	 * 2. 种子词搬运——按钮上的 `data-search-seed` 是**声明**（说明这个入口
-	 *    想搜什么），必须始终留在 DOM 里；而 SearchModal 读走之后要能清掉，
-	 *    否则之后从侧栏 / Ctrl+K 打开搜索时，这个种子会顶掉用户自己输入的词。
-	 *    所以真正的**传递**走 `document.documentElement` 上的一次性属性：
-	 *    这里写入，SearchModal 读取后立即删除。
+	 * 捕获阶段拦截 summary 的默认折叠，同时把搜索种子写到 documentElement
+	 * 供 SearchModal 一次性读取；冒泡继续交给 bindLayoutGlobals() 处理。
 	 */
 	function initCollectionArchive(root) {
 		if (!(root instanceof HTMLElement) || root.dataset.collectionArchiveReady)
 			return
 		root.dataset.collectionArchiveReady = '1'
 
-		/*
-		 * 归档入口：`preventDefault` + 种子的**瞬态搬运**。
-		 *
-		 * 两件事都在捕获阶段做：
-		 *
-		 * 1. `preventDefault`——按钮在 `<summary>` 内部，而 summary 的原生行为是
-		 *    「点哪里都折叠/展开」。不加拦截，点「⋮」想开搜索会顺手把列表开一下。
-		 *    捕获阶段拦默认行为，冒泡照常走，`bindLayoutGlobals()` 的
-		 *    `[data-layout-toggle]` 全局委托因此不受影响，不必自己再 toggle 一次。
-		 *
-		 *    用捕获而不是内联 `onclick`：本仓库没有内联事件处理器的先例，
-		 *    而 summary 的激活行为作用在**祖先**上，只有捕获阶段能先于它拿到事件。
-		 *
-		 * 2. 种子词搬运——按钮上的 `data-search-seed` 是**声明**（说明这个入口
-		 *    想搜什么），必须始终留在 DOM 里；而 SearchModal 读走之后要能清掉，
-		 *    否则从侧栏 / Ctrl+K 打开搜索时也会被这个种子覆盖掉用户自己输入的词。
-		 *    所以真正的**传递**走 `document.documentElement` 上的一次性属性：
-		 *    这里写入，SearchModal 读取后立即删除。
-		 */
 		root.addEventListener('click', (e) => {
-			const button = e.target.closest?.('[data-collection-archive]')
+			const target = e.target
+			if (!(target instanceof Element))
+				return
+			const button = target.closest('[data-collection-archive]')
 			if (!button)
 				return
 			e.preventDefault()
@@ -294,11 +202,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 </script>
 
 <style>
-/*
- * 这个文件里有三处 `:global()`，全部是**子组件渲染的元素**，理由见各自就地注释：
- * `.collection-icon` / `.chevron` 由 astro-icon 渲染（带它自己的 cid），
- * `.iconify` 在 `Icon.astro` 里多包了一层 `<span>`（见该组件头注）。
- */
+/* `:global()` 只用于 Icon 子组件渲染的元素。 */
 .post-collection {
 	margin: 2rem 0.5rem 0;
 	border: 1px solid var(--c-border-strong);
@@ -335,14 +239,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 		background-color: var(--c-bg-soft);
 	}
 
-	/*
-	 * 下面两条的 `:global()` 是必须的：`.collection-icon` / `.chevron` 是经
-	 * `<Icon class="…" />` 传给子组件的，元素最终由 astro-icon 渲染、带着它自己的
-	 * cid；写在这里却会被编译成 `…[data-astro-cid-<Collection 的 cid>]` 而永不匹配。
-	 * 父选择器 `.collection-header` 是本组件渲染的，保持 scoped 即可——
-	 * 所以影响面仍然限定在 Collection 的 header 内。
-	 * 见 git: a4603b0^:docs/astro-phase1-findings.md §50。
-	 */
+	/* Icon 子组件有独立 cid，需 :global()；父选择器保持 scoped。 */
 	> :global(.collection-icon) {
 		display: flex;
 		flex: none;
@@ -360,7 +257,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 			font-weight: 550;
 			color: var(--c-text);
 
-			/* 前缀比标题淡一档，与 plumz 的「合集 · xxx」层次同构 */
+			/* 前缀比标题淡一档 */
 			> .prefix {
 				color: var(--c-text-3);
 				font-weight: 400;
@@ -374,10 +271,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 		}
 	}
 
-	/*
-	 * 归档入口。`margin-inline-start: 0` 让它在 header-text 之后自然贴合，
-	 * 而不是被 flex 的 gap 推成「和标题同级的按钮」。
-	 */
+	/* 让按钮贴合 header-text，不被 flex gap 推远。 */
 	> .collection-archive {
 		display: flex;
 		flex: none;
@@ -411,7 +305,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 		font-size: 1.2em;
 		transition: transform 0.2s;
 
-		/* 展开时箭头朝上；`&` 含父锚点，`.collection` 是本组件渲染的，保持 scoped */
+		/* 展开时箭头朝上；父选择器保持 scoped。 */
 		.collection[open] & {
 			transform: rotate(180deg);
 		}
@@ -424,11 +318,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 	}
 }
 
-/*
- * 显式声明折叠，不依赖浏览器对 `<details>` 内容的 UA 隐式隐藏——
- * 与 plumz 的 `.playlist-body { display: none }` / `.expanded .playlist-body { display: block }`
- * 同一手法（那里是 class 切换，这里是 details 的 open 属性）。
- */
+/* 显式收起 details 内容，不依赖 UA 隐式隐藏。 */
 .collection-body {
 	display: none;
 	padding: 0 1rem 0.85rem;
@@ -438,13 +328,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 	display: block;
 }
 
-/*
- * 长合集的收敛点。plumz 用 `max-height: 260px` + `overflow-y: auto`，
- * 106 篇的合集也只吃固定高度；`scrollcheck-y` 负责细滚动条与边缘阴影
- * （`src/styles/reusable.css`）。
- *
- * 260px ≈ 6 项（每项约 40px + gap），与 plumz 实测展开高度量级一致。
- */
+/* 固定高度内部滚动；scrollcheck-y 提供细滚动条与边缘阴影。 */
 .collection-body {
 	max-height: 260px;
 	overflow-y: auto;
@@ -463,13 +347,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 	position: relative;
 	border-radius: 0.4em;
 
-	/*
-	 * 当前项整条高亮，照 plumz 的 `.playlist-item.active`
-	 * （底色 15% 主色 + 边框 40% 主色 + 文字主色）。
-	 *
-	 * **去掉了站长原版的左侧竖条**：它与 15% 底色同时出现会显得脏，
-	 * 而 plumz 用「整条高亮 + 文字变主色」已经足够指出当前项。
-	 */
+	/* 当前项整条高亮；不使用左侧竖条，避免与底色叠加显脏。 */
 	&.current {
 		background-color: var(--c-primary-soft);
 		border: 1px solid var(--c-primary);
@@ -489,16 +367,13 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 	border-radius: 0.4em;
 	transition: background-color 0.2s, border-color 0.2s;
 
-	/* 非当前项悬停：底色 + 边框同时出现，照 plumz 的 `.playlist-item:hover` */
+	/* 非当前项悬停：底色 + 边框。 */
 	&:hover {
 		background-color: var(--c-bg-soft);
 		border-color: var(--c-border);
 	}
 
-	/*
-	 * 序号：等宽、右对齐、定宽，与 plumz 的 `.item-index` 同构
-	 * （`font-size: 13px; font-family: monospace; width: 20px; text-align: right; opacity: .5`）。
-	 */
+	/* 序号等宽右对齐，使标题左缘对齐。 */
 	.item-index {
 		flex: none;
 		width: 2ch;
@@ -517,7 +392,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 	}
 
 	.current-tag {
-		/* 降级成纯文本后缀（原版是描边胶囊），长标题截断时不额外占宽 */
+		/* 纯文本后缀，长标题截断时不额外占宽。 */
 		margin-inline-start: 0.3em;
 		font-size: 0.85em;
 		opacity: 0.8;
@@ -530,11 +405,7 @@ const countLabel = currentIndex >= 0 ? `${currentIndex + 1} / ${total}` : `${tot
 	}
 }
 
-/*
- * 小屏：隐藏序号，把宽度让给标题——照 plumz 的
- * `@media screen and (max-width:480px) { .playlist-item .item-index { display: none } }`。
- * 断点取本仓库的 480px 而不是另立一套。
- */
+/* 小屏隐藏序号，把宽度让给标题。 */
 @media (max-width: 480px) {
 	.collection-header {
 		padding: 0.75rem 1rem;
