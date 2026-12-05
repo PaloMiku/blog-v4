@@ -1,9 +1,4 @@
-/**
- * 站点主配置，迁移自 Nuxt 根的 `blog.config.ts`（逐字拷贝）。
- *
- * 与原文件的唯一差异是第 1 行的类型引用：原先指向根目录的 `./app/types/feed`，
- * 现在指向 astro-site 自己的 `./lib/types/feed`。配置内容一字未改。
- */
+/** 站点主配置：内容分类、版式、订阅与统计等构建期参数。 */
 import type { FeedEntry } from '../lib/types/feed'
 
 const basicConfig = {
@@ -31,8 +26,6 @@ const basicConfig = {
 	defaultCategory: '未分类',
 }
 
-// 存储 nuxt.config 和 app.config 共用的配置
-// 此处为启动时需要的配置，启动后可变配置位于 app/app.config.ts
 // @keep-sorted
 const blogConfig = {
 	...basicConfig,
@@ -69,30 +62,15 @@ const blogConfig = {
 		order: {
 			date: '创建日期',
 			updated: '更新日期',
-			// title: '标题',
 		},
 		/** 使用 pnpm new 新建文章时自动生成自定义链接（permalink/abbrlink） */
 		useRandomPremalink: false,
 		/** 隐藏基于文件路由（不是自定义链接）的 URL /post 路径前缀 */
 		hidePostPrefix: true,
 		/**
-		 * 页尾「相关阅读」（`PostRelated.astro` + `lib/content.ts` 的 `getRelated`）
-		 * 的候选数与打分权重。
-		 *
-		 * 站点是纯静态的，推荐结果只能在构建期算出来，读者之间**没有任何个性化信号**
-		 * （无点击、无浏览记录、无 cookie）。能用的只有文章自身的元数据，权重即
-		 * 「同属一类内容，在多大程度上算相关」。
-		 *
-		 * 取值理由（按信号强度递减）：
-		 * - `collection` 最高：同一合集是**作者显式声明**的系列关系，比任何自动推断都可靠；
-		 * - `category` 次之：分类是明确的主题归属，取 3 让「同分类」压过
-		 *   「同版式 + 同时间段」这种一堆弱信号；
-		 * - `tag` 再次：单个标签的题材重合不如分类明确（38 篇文章里 43 个唯一标签，
-		 *   很多只出现一次），所以每命中一个才 +2，两个共同标签才追平同分类；
-		 * - `type` 与 `recency` 是弱信号，只在题材打平时微调，不该主导排序。
-		 *
-		 * ⚠️ 权重是**站点可调项**，不是算法常量。改这里等于改「什么算相关」，
-		 * 别去组件里改分数、也别在 `getRelated` 内写死（见该函数顶部的判据）。
+		 * 页尾「相关阅读」的候选数与打分权重（getRelated 使用）。
+		 * 权重按信号强度递减：合集 > 分类 > 标签 > 版式/时间。
+		 * 这是站点可调项，不要改到组件或 getRelated 里写死。
 		 */
 		related: {
 			/** 每篇推荐的文章数 */
@@ -110,8 +88,6 @@ const blogConfig = {
 			/** recency 的天数窗口 */
 			recencyDays: 90,
 		},
-		/** 禁止搜索引擎收录的路径 */
-		robotsNotIndex: ['/preview', '/previews/*'],
 	},
 
 	/** 博客 Atom 订阅源 */
@@ -144,9 +120,7 @@ export const myFeed: FeedEntry = {
 	feed: new URL('/atom.xml', blogConfig.url).toString(),
 	icon: blogConfig.favicon,
 	avatar: blogConfig.author.avatar,
-	// 描述的是**本站**的技术架构（友链页逐站标注用的），不是作者个人会什么，
-	// 所以框架 / 托管平台跟着仓库现实走：2026-10-03 起是 Astro 7，产物由
-	// GitHub Actions 推 blog-public（GitHub Pages），站点再经 EdgeOne CDN 对外服务。
+	// 本站技术栈（友链页逐站标注用），不是作者技能标签
 	archs: ['Astro', 'GitHub Pages'],
 	date: blogConfig.timeEstablished,
 	comment: '这是我自己',

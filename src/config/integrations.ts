@@ -1,10 +1,6 @@
 /**
- * 第三方集成配置——统计 / 评论等**外部服务**的接入参数，与「内容与作者域」的
- * `blog.ts`（分类、版式、许可、友链）分工：改统计或评论服务只碰这一个文件。
- *
- * ⚠️ `scripts` 里的属性会**原样透传**为 head 里 `<script>` 的属性
- * （`Base.astro` 的 `thirdPartyScripts`）。旧栈那种「双花括号包 SECRET 前缀」的
- * 运行时替换占位符在 Astro 构建链不解析——写进来会原样发到线上。
+ * 第三方集成配置：统计与评论服务的接入参数。
+ * `scripts` 中的属性会原样透传为 head 里 `<script>` 的属性。
  */
 
 /** 注入 `<head>` 的第三方脚本，src 之外的属性原样透传 */
@@ -15,22 +11,14 @@ export const integrationScripts = [
 	{ 'src': 'https://static.cloudflareinsights.com/beacon.min.js', 'data-cf-beacon': '{"token": "b5c89be9025a4b1ba8750f8fd8850904"}', 'defer': true },
 	// Twikoo 评论系统
 	//
-	// 更换版本或 CDN 后，人工确认脚本 URL 返回 JavaScript 内容；404 或 HTML 错误页
-	// 在页面上都表现为评论区框在、评论不出来。
+	// 更换版本或 CDN 后确认 URL 返回 JavaScript；404/HTML 错误页会表现为评论不出来。
 	{ src: 'https://s4.zstatic.net/ajax/libs/twikoo/2.0.12/twikoo.min.js', defer: true },
 ] as const
 
 /** 自己部署的 Twikoo 服务 */
 export const twikoo = {
-	// 必须写到云函数本体，不能只写站点根：Netlify 上 `/` 是一张
-	// `location.href='/.netlify/functions/twikoo'` 的静态跳转页，只对浏览器导航有效。
-	// 客户端是对 envId 直接 POST JSON，POST `/` 落到静态文件返回 404 且不带
-	// CORS 头，浏览器读不到响应 → xhr.status 0 → Twikoo 报「请求被跨域策略拦截」。
-	// 这类错报会伪装成 CORS 问题：换 CORS 配置、改代码都没用，先核对 envId 指向的
-	// 路径真的接受 POST：
-	//   curl -i -X POST <envId> -H 'Origin: https://blog.sotkg.com' \
-	//     -H 'Content-Type: application/json' \
-	//     --data '{"event":"GET_CONFIG","envId":"<envId>"}'
+	// 必须指向云函数本体：站点根只响应浏览器导航，客户端 POST 到 `/` 会失败，
+	// 且常被误报为 CORS 问题。换地址后用 POST GET_CONFIG 验证。
 	envId: 'https://twikoo.sotkg.com/.netlify/functions/twikoo',
 	// preconnect 用 origin 即可，不必写到函数路径。
 	preload: 'https://twikoo.sotkg.com/',
