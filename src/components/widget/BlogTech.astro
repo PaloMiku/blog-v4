@@ -1,27 +1,7 @@
 ---
 /**
- * BlogTech 组件（Astro 版），对应 `app/components/widget/BlogTech.vue`。
- *
- * ## 数据来源
- * 原组件混了三处来源，Astro 侧全部收敛为**构建期常量**：
- * - `version` / `packages.{vue,nuxt,@nuxt/content}` / `packageManager`
- *   原先跨树读 Nuxt 根的 `package.json` 与 `pnpm-workspace.yaml`（`catalogs`
- *   经 `es-toolkit/object` 的 `merge(...Object.values(catalogs))` 摊平成一张表），
- *   现已冻结为下方字面量——**不再读任何树外文件**，理由见下方常量处的注释。
- * - `runtimeConfig.public.{arch,ci,nodeVersion,platform}` ←
- *   Nuxt 在 `nuxt.config.ts` 里从 `process.*` / `process.env` 取的值。
- *   静态构建下这些同样是构建期常量，直接在 frontmatter 里算。
- *
- * ## 两组 DlGroup 的版式
- * - `service`（构建平台 / 图片存储 / 协议 / 许可 / 域名）：`medium` 两列并排，
- *   **与线上一致，未动**。
- * - `techstack`（构建信息，用户 2026-10-02 要求）：改成 Astro 版数据，
- *   并从 `small`（多项挤一行、无图标）改为 `stack`（**一行一项、每项带图标**）。
- *   这是**有意偏离线上基线**，不是迁移缺陷。
- *
- * ## 交互
- * `ZExpand` 的 `v-model` 折叠，用一段原生脚本 + `hidden` 替代；
- * Icon 不接受 class，故图标外面套一层 `<span class="tech-icon">` 承载 `1.2em` 尺寸。
+ * 技术信息：服务信息（构建平台 / 存储 / 协议 / 许可 / 域名）与可展开的构建环境。
+ * 版本与构建环境在 frontmatter 构建期求值；展开交互用原生脚本切换 `hidden`。
  */
 import Icon from '../Icon.astro'
 import BlogWidget from '../blog/BlogWidget.astro'
@@ -30,52 +10,17 @@ import { appConfig } from '../../lib/app-config'
 import { ciIcons, getDomain } from '../../lib/shared'
 
 /*
- * 构建期常量，**不再跨树读 Nuxt 根的文件**。
- *
- * 原来这里是以 `import.meta.url` 为基准**向上走四层**，再用 `node:fs` 去读
- * 根 `package.json` 与根 `pnpm-workspace.yaml`。
- * 那是 `import.meta.url` 少算一层的老坑（见 git: a4603b0^:docs/astro-phase1-findings.md §35）：
- * 组件被复制到仓库外单独构建时，它会一路向上找到某个**碰巧存在**的
- * `package.json`（本项目实测：复制到 %TEMP% 后它读的是 `%TEMP%\package.json`，
- * 构建直接 ENOENT 失败）。词法层的自包含门禁当时看不见这种运行时读文件——
- * 该门禁现已补上 `runtime-escape` 规则专门盯这个。
- *
- * 实际只用到 5 个值，逐个冻结在此：
- *   Blog 3.8.1 / Astro ^7.3.5 / MDX ^8.0.2 / Node v24.18.0 / pnpm 12.5.1
- *
- * ⚠️ 2026-10-15 更正：原第 3、4 项是 **Vue ^3.5.42 与 MDC ^3.11.1**，那是 Nuxt
- * 时代的残留——项目早已零 Vue 岛、也没有 remark-mdc（`vue` / `@astrojs/vue` /
- *   `@nuxt/content` 均不在依赖里，`package.json` 与 `pnpm-workspace.yaml` 全无匹配）。
- *   挂着两个根本不参与构建的框架版本，属于对读者撒谎。改为列出真正参与内容链路的
- *   **MDX ^8.0.2**（`@astrojs/mdx`，previews/ 下那两篇 .mdx 的实际渲染器）。
- *
- * ⚠️ 值本身已不再是 Nuxt 那一套：用户 2026-10-02 要求「构建信息改成 Astro 版」，
- * 2026-10-15 又要求剔除已不存在的框架。**仍然冻结为字面量**，不去 import 本站的
- * package.json：自包含门禁盯的是「不读树外文件」，这里要守的是另一件事——冻结写法
- * 让这 5 个值在 diff 里始终可见，改版本号是一次有记录的改动，而不是某次 `pnpm update`
- * 的副产品。取值来源 = `pnpm-workspace.yaml` 里 catalogs 的 semver **range**
- * （与 Nuxt 侧从 pnpm catalogs 取 range、而不是从 lockfile 取实装版本的做法一致）。
- *
- * ⚠️⚠️ 写这段注释时踩过一次门禁：`check-self-contained.mjs` 是**词法**扫描，
- * 不认注释，于是「反面示例」里那条包着引号的 package.json 相对路径被判成
- * 越界 import（`[missing] ../../package.json`）。**注释里不要出现可解析的
- * 相对 import 路径**，哪怕是拿来说「不要这么写」的。
+ * 版本写死为字面量，让改动出现在 diff 里，而不是某次依赖更新悄然改变展示值。
+ * 取值来源是 pnpm catalogs 的 semver range；`check-self-contained.mjs` 是词法扫描，
+ * 注释里不要写可解析的相对 import 路径。
  */
 const SITE_VERSION = '3.8.1'
 const PM_NAME = 'pnpm'
 const PM_VERSION = '12.5.1'
-const ASTRO_VERSION = '^7.3.5'
-const MDX_VERSION = '^8.0.2'
+const ASTRO_VERSION = '^7.4.13'
+const MDX_VERSION = '^8.1.6'
 
-/*
- * 对应 nuxt.config.ts 的 runtimeConfig.public：
- *   arch / platform / nodeVersion  ← process.*
- *   ci ← 复刻 nuxt.config.ts:100 的 `TENCENTCLOUD_RUNENV === 'SCF' ? 'EdgeOne' : ciName || ''`：
- *        EdgeOne 分支优先（SCF 环境里构建时，即使跑在 GitHub Actions 上也显示 EdgeOne）；
- *        其余情况只认 GITHUB_ACTIONS，替代 Nuxt 侧的 ci-info 探测——Astro 侧刻意不引该依赖
- *        （astro-site 依赖表刻意精简，且要求与 Nuxt 解耦独立运行）。
- *        取不到值则整行不渲染，等价于原版的 `...ci ? [...] : []`。
- */
+/* CI 识别：SCF 构建优先显示 EdgeOne，否则认 GitHub Actions；都没有则不渲染该行。 */
 const arch = process.arch
 const platform = process.platform
 const nodeVersion = process.version
@@ -94,12 +39,7 @@ const [pm, pmVersion] = [PM_NAME, PM_VERSION] as [string, string]
 /** 'devicon:cloudflare' 等固定图标 */
 const CLOUD_ICON = 'devicon:cloudflare'
 
-/*
- * 平台图标。`process.platform` 只给出 `win32` / `linux` / `darwin` 三个裸值，
- * 值本身不带品牌线索，所以按值映射成 logo。
- * ⚠️ `linux` 在 tabler 里**没有** brand-linux（只有 brand-ubuntu / brand-debian），
- * 这类「我以为有」的名字必须先查 icons.json —— 见本轮记录。
- */
+/* `process.platform` 的裸值按品牌映射成图标。 */
 const osIcons: Record<string, string> = {
 	// @keep-sorted
 	'darwin': 'tabler:brand-apple',
@@ -111,8 +51,6 @@ const service: DlItem[] = [
 	...(ci
 		? [{
 			label: '构建平台',
-			// 原版 value 是 `h(span, {}, [iconNode, ' ' + ci.split(' ')[0]])`，
-			// 这里拆成 icon/iconImg + value 表达同一段输出
 			icon: ciIconIsImg ? undefined : ciIconName,
 			iconImg: ciIconIsImg ? ciIconName : undefined,
 			value: ` ${ci.split(' ')[0]}`,
@@ -124,18 +62,7 @@ const service: DlItem[] = [
 	{ label: '规范域名', value: getDomain(appConfig.url) },
 ]
 
-/*
- * 「构建信息」组，7 项：
- *   Astro ^7.3.5 —— 迁移之后真正在跑的框架
- *   MDX ^8.0.2 —— 内容链路真正接手的一层（@astrojs/mdx，服务 previews/ 下的 .mdx）
- *
- * 2026-10-15 更正：原先列的 Vue 与 MDC 是 Nuxt 时代残留。项目早已零 Vue 岛、
- * 也没有 remark-mdc，那几个包都不在依赖里（package.json 与 pnpm-workspace.yaml
- * 全无匹配）。挂一个根本不参与构建的版本等于对读者撒谎，故删去并由 MDX 接替，
- * 项数 8 变 7。
- * 版式同时改为 `size="stack"`：一行一项、每项带图标（见 DlGroup 的 stack 说明）。
- * 图标逐个查过 icons.json 存在，不靠记忆。
- */
+/* 构建信息用 stack 版式：一行一项、每项带图标。 */
 const techstack: DlItem[] = [
 	{ label: 'Blog', value: SITE_VERSION, icon: 'tabler:file-text' },
 	{ label: 'Astro', value: ASTRO_VERSION, icon: 'simple-icons:astro' },
@@ -164,7 +91,7 @@ const techstack: DlItem[] = [
 
 <script>
 	function initExpand() {
-		for (const btn of document.querySelectorAll('[data-expand-toggle]')) {
+		for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-expand-toggle]')) {
 			if (btn.dataset.expandReady)
 				continue
 			btn.dataset.expandReady = '1'
@@ -179,7 +106,7 @@ const techstack: DlItem[] = [
 				if (label)
 					label.textContent = open ? '展开构建信息' : '收起构建信息'
 
-				const content = btn.parentElement?.querySelector('[data-expand-content]')
+				const content = btn.parentElement?.querySelector<HTMLElement>('[data-expand-content]')
 				if (content)
 					content.hidden = open
 			})
@@ -200,7 +127,6 @@ const techstack: DlItem[] = [
 	flex-direction: column;
 }
 
-/* 内联自 app/components/partial/Expand.vue */
 .toggle-btn {
 	display: block;
 	width: fit-content;
@@ -224,25 +150,9 @@ const techstack: DlItem[] = [
 }
 
 /*
- * DlGroup 是独立组件，带它自己的 scope；其内部元素不带本组件 scope，
- * 故后代选择器需要 :global()（陷阱 2/3）。
- *
- * 只剩 `img` 需要在这里约束：service 组那枚 ciIcons 是**外链 favicon**（EdgeOne），
- * 走 `<img>` 分支——img 不按字号算尺寸，没有约束会按固有像素（32px）撑高整行。
- * iconify 那条不需要：字号由 main.css 的 `:where(.iconify)` 给，包装层继承即可。
- * 原版 `.dl-group :deep(img)` 对两个 DlGroup 都生效，但**只有 service 组真有 img**，
- * 故这里只留它；日后若给 tech-stack 加 `iconImg`，`.dl-group.stack > .dl-icon`
- * 的 1.2em 宽槽装不下 32px 的固有尺寸，得同时补一条 img 约束。
- *
- * ⚠️ `.tech-service` / `.tech-stack` 自身也必须 global。
- * 它们是经 `<DlGroup class="…" />` 传给**子组件**的，渲染出的元素带 DlGroup 的
- * cid、不带本组件的，所以只放开后代还不够——父级选择器照样匹配不上。
- * 此前这三条规则整组失效，EdgeOne 那枚外链 favicon 因此没有 1.2em 约束、
- * 会按固有像素（32px）撑高整行。两个 class 名全站各只出现一次，无扩散风险。
- * 见 git: a4603b0^:docs/astro-phase1-findings.md §50，scripts/audit-dead-scope.mjs 可复现。
- *
- * 注：tech-stack 的 `.dl-icon` 尺寸已由 DlGroup 自己的 `.dl-group.stack` 规则接管，
- * 这里原先那条 `:global(.tech-stack) :global(.dl-icon)` 随之删除，避免两处都写。
+ * `.tech-service` 经 class 传给 DlGroup，渲染出的根元素不带本组件 scope，
+ * 故两侧都要 :global()。只约束 img：EdgeOne 的外链 favicon 不按字号算尺寸，
+ * 没有约束会按固有像素撑高整行；iconify 的字号由 main.css 负责。
  */
 :global(.tech-service) :global(img) {
 	height: 1.2em;

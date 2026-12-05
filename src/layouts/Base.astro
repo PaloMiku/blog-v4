@@ -286,7 +286,7 @@ const jsonLdText = JSON.stringify({ '@context': 'https://schema.org', '@graph': 
 			`"DOUYINSANSBOLD-GB", "InterVariable"`），而 `--font-creative` 只挂在
 			`Comment.astro` 的评论区标题与 `PostFooter.astro` 的签名上，都在首屏之下。
 			字体到位前会短暂回退到 InterVariable，`display=swap` 下这正是预期行为。
-			由 `scripts/check-critical-assets.mjs` 的第三方阻塞预算盯着（上限 3）。
+			非阻塞是有意的，别改成阻塞加载。
 		-->
 		<link
 			{...{

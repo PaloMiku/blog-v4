@@ -5,7 +5,7 @@
  * API 变化 / 降级：
  * 1. `v-html="title"` → `set:html`（Astro 侧输出未转义 HTML 的方式）。
  * 2. `<ProsePre :code language meta="wrap">` → 静态 `<pre><code>`。
- *    Astro 侧尚无 ProsePre 组件（映射早已完成，现状由 check-mdc-eval.mjs 守住），
+ *    Astro 侧尚无 ProsePre 组件（映射早已完成），
  *    按 `Mermaid.astro` 已确立的先例降级为静态 pre。代码高亮属 Phase 4/5。
  * 3. `.error-icon` 容器承载错误图标的局部样式。
  */

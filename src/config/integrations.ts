@@ -4,8 +4,7 @@
  *
  * ⚠️ `scripts` 里的属性会**原样透传**为 head 里 `<script>` 的属性
  * （`Base.astro` 的 `thirdPartyScripts`）。旧栈那种「双花括号包 SECRET 前缀」的
- * 运行时替换占位符在 Astro 构建链不解析——写进来会原样发到线上（见
- * `check-placeholder` 门禁）。
+ * 运行时替换占位符在 Astro 构建链不解析——写进来会原样发到线上。
  */
 
 /** 注入 `<head>` 的第三方脚本，src 之外的属性原样透传 */
