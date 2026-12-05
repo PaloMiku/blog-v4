@@ -42,8 +42,8 @@ logs
 
 # Custom
 .vercel
-# Plan
-docs/
+# Local planning notes
+/docs/plan/
 
 # Tencent Cloud EdgeOne
 .edgeone/*

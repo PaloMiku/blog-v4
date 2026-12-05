@@ -4,7 +4,8 @@
 
 ## 开发与验收
 
-- `pnpm check:fast` 运行类型检查、Lint 和测试。`pnpm dev` 用于开发，`pnpm preview` 的启停由用户管理。`pnpm new` 新建文章。
+- `pnpm check:fast` 运行类型检查和 Lint。`pnpm dev` 用于开发，`pnpm preview` 的启停由用户管理。`pnpm new` 新建文章。
+- 未经用户明确同意，不主动新增、扩充或恢复自动化测试。
 - 交互式小改按影响范围验证，默认省略完整门禁。用户明确要求验收，或多文件目标型工作需要终态验收时，运行 `pnpm accept`。汇报实际执行的检查和结果，区分构建、门禁和人工检查。
 - `pnpm accept` 运行构建和发布档；`pnpm accept:maintenance` 追加维护检查。发布档仅依赖本地源码和产物，无需浏览器、联网或外部基线。搜索流程、AI 摘要展开与收起等交互用本地预览人工验收。
 - `scripts/accept.mjs` 是门禁名单、分档和跳过策略的唯一来源。用 `node scripts/accept.mjs --print-policies` 确认接线，用 `--only <门禁名>` 定位单项，维护档门禁同时指定 `--profile maintenance`。`--skip-build` 复用 `dist/` 和匹配的构建日志。`--no-build-warnings` 表示明确放弃构建告警检查，须如实汇报。
@@ -18,7 +19,7 @@
 - 依赖版本集中在 `pnpm-workspace.yaml` 的 catalogs。UI 使用 Astro 组件，交互用组件内原生 `<script>` 和 `data-*`，样式用原生 CSS，令牌放在 `src/styles/`。引入 Vue 岛时须同时配置 Astro 集成、依赖和 catalog。
 - 内容、分类、友链在 `src/config/blog.ts`，第三方脚本和 Twikoo 在 `src/config/integrations.ts`。兼容开关集中在 `src/config/compat.ts`，逐项记录保留原因、验证证据、退出条件和复核日期。
 - 主题标识取自 `src/config/site-meta.ts`，保持与本仓库包版本独立。导航、页脚和交互默认值放在可直接在浏览器求值的 `src/lib/app-config.ts`。内容 schema 和 loader 在 `src/content.config.ts`，构建管线在 `astro.config.mjs`。
-- `src/lib/client.ts` 是浏览器共享工具入口。客户端模块避免引入站点配置、`parse-domain`、`node:*` 和 `src/lib/shared.ts` 聚合入口，遵循 `eslint.config.mjs` 的导入限制。可跨环境复用的模块通过 `configureContentId`、`configureTime` 等显式接收配置。客户端与共享实现的重复函数须保持行为一致，由 `tests/client-shared-parity.test.mjs` 对账。
+- `src/lib/client.ts` 是浏览器共享工具入口。客户端模块避免引入站点配置、`parse-domain`、`node:*` 和 `src/lib/shared.ts` 聚合入口，遵循 `eslint.config.mjs` 的导入限制。可跨环境复用的模块通过 `configureContentId`、`configureTime` 等显式接收配置。客户端与共享实现的重复函数须保持行为一致。
 
 ## 内容与摘要
 
@@ -30,7 +31,7 @@
 - `pnpm summary` 默认预览，加 `--write` 才调用模型并写盘。`sourceHash` 只跟踪正文，默认保留人工润色；`--only` 优先于 `--force`，两者同时使用时只重算指定条目。生成或解析失败时完整保留旧记录，包括旧哈希，确保下次可重试。
 - 摘要生成使用 Node 原生环境变量加载和 `scripts/lib/llm.mjs` 的 OpenAI 兼容 `fetch`，保持零 LLM SDK 依赖。请求模型与 `$meta.model` 使用同一完整 ID，只有成功生成后才更新署名。日志避免输出密钥、请求头和请求体。
 - 展示短名优先用 `$meta.modelLabel`，缺省时从模型 ID 推导，避免维护厂商 slug 到展示名的映射表。品牌图标用实际存在的 `simple-icons` 标识，无法识别时省略图标。缺少来源元数据时显示「AI 摘要」。
-
+- 创作声明写在 frontmatter 的 `creation`：`ai` 取 `handwritten` / `ai-polished` / `ai-assisted` / `ai-generated`，`voice` 只在真的用了语音输入时写 `true`，`models` 用与 `summaryModel` 同一套完整模型 ID。展示文案、悬浮说明、图标与配色在 `src/lib/shared/creation.ts`，胶囊形状与配色在 `src/styles/creation.css`（Excerpt 与独立成栏两种形态共用）。`creation` 缺省时不渲染声明区。创作协助模型与摘要模型是两件事，各自独立显示。
 ## Astro 组件与样式
 
 - 显式接收并转发组件属性和 `class`，在渲染后的 DOM 确认落点。图标可能有外层包装，调整字号、尺寸或对齐时检查实际承载元素。

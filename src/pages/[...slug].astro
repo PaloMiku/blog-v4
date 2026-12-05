@@ -134,12 +134,21 @@ const jsonLd: Record<string, unknown>[] = [
 		/>
 	)}
 
-	{/* 无摘要条目（JSON 里没键）整块不输出；来源模型与图标同期由 loader 注入 */}
+	{/*
+		摘要卡同时承载创作声明：声明区在卡片**上方**，用分隔线与摘要标题隔开。
+		两者讲的是同一篇文章的来源，并进一张卡避免同屏三层卡片。
+		无摘要条目（JSON 里没键）整块不输出——声明也无处可挂，
+		因为卡片本身就来自摘要；来源模型与图标同期由 loader 注入。
+	 */}
 	{entry.data.summary && (
 		<Excerpt
 			excerpt={entry.data.summary}
 			model={entry.data.summaryModel}
 			modelIcon={entry.data.summaryModelIcon}
+			modelId={entry.data.summaryModelId}
+			creationAi={entry.data.creation?.ai}
+			creationVoice={entry.data.creation?.voice}
+			creationModels={entry.data.creation?.models}
 		/>
 	)}
 

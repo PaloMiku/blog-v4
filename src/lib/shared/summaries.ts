@@ -198,6 +198,70 @@ export function deriveModelLabel(model?: string, label?: string): string {
 }
 
 /**
+ * 厂商 slug → 品牌写法。只用于**创作声明**里补回被剥掉的厂商词。
+ *
+ * `titleize` 只会把首字母大写，于是 `deepseek` 变成 `Deepseek`、
+ * `moonshotai` 变成 `Moonshotai`——都不是官方写法。
+ * `deriveModelLabel` 不碰厂商段，所以那边从来没暴露出这个问题。
+ * 认不出的厂商退回 `titleize`，长着也比丢信息好。
+ */
+const VENDOR_DISPLAY_NAMES: Record<string, string> = {
+	'alibaba': 'Alibaba',
+	'anthropic': 'Anthropic',
+	'baidu': 'Baidu',
+	'bytedance': 'ByteDance',
+	'deepseek': 'DeepSeek',
+	'google': 'Google',
+	'meta': 'Meta',
+	'meta-llama': 'Meta',
+	'mistral': 'Mistral',
+	'mistralai': 'Mistral',
+	'moonshot': 'Moonshot',
+	'moonshotai': 'Moonshot',
+	'openai': 'OpenAI',
+	'qwen': 'Qwen',
+	'x-ai': 'xAI',
+	'xai': 'xAI',
+}
+
+/**
+ * 带厂商前缀的可读短名，用于**创作声明**这类需要区分厂商的位置。
+ *
+ * `deriveModelLabel` 刻意剥掉与型号首词同形的厂商词，因为它服务的是摘要卡：
+ * 那里一行只有一个模型、且 JSON 通常已带显式 `modelLabel`。但创作声明里
+ * 同一个模型可能与别家并列，`Chat` / `Flash` 这类尾巴单看根本认不出是哪家。
+ *
+ * 所以这里**只补回被剥掉的那一段**，不动其它情况：
+ * - `deepseek/deepseek-chat` → `DeepSeek Chat`（补回 `DeepSeek`）
+ * - `anthropic/claude-sonnet-4.5` → `Claude Sonnet 4.5`（原样，厂商本来就在型号里）
+ * - `moonshotai/kimi-k2` → `Kimi K2`（原样，不硬拼成 `Moonshotai Kimi K2`）
+ *
+ * 判据与 `labelWords` 的去重条件完全一致（厂商首词 == 型号首词），
+ * 因此两函数在任何输入下的差异**只有**「是否补回那个同形词」。
+ */
+export function deriveModelNameWithVendor(model?: string): string {
+	const id = typeof model === 'string' ? model.trim() : ''
+	if (!id)
+		return ''
+	const slash = id.indexOf('/')
+	if (slash <= 0)
+		return deriveModelLabel(id)
+
+	const vendor = id.slice(0, slash)
+	const tail = id.slice(slash + 1)
+	const vendorHead = splitWords(vendor)[0] ?? ''
+	const tailHead = splitWords(tail)[0] ?? ''
+	const label = deriveModelLabel(id)
+	// 只在「厂商首词被当作型号首词剥掉」时补回；其余情况沿用短名，
+	// 免得把 `moonshotai` 这类路由 slug 硬拼进读者可见的标签
+	if (!vendorHead || vendorHead.toLowerCase() !== tailHead.toLowerCase())
+		return label
+	const display = VENDOR_DISPLAY_NAMES[vendor.toLowerCase()]
+		?? splitWords(vendor).map(titleize).join(' ')
+	return `${display} ${label}`.trim()
+}
+
+/**
  * 厂商 slug → `simple-icons` 图标名。
  *
  * 键取模型 ID 里 `/` 之前的那一段（小写）。别名（`mistral` / `moonshot` /
@@ -258,8 +322,7 @@ export function deriveModelIcon(model?: string): string {
 	return FAMILY_ICONS[family] ?? ''
 }
 
-/** 读出后 `$meta` / `entries` 一定存在（缺字段时补空对象），调用方不必再判空 */
-export interface LoadedSummaries {
+/** 读出后 `$meta` / `entries` 一定存在（缺字段时补空对象），调用方不必再判空 */export interface LoadedSummaries {
 	$meta: { model?: string, modelLabel?: string }
 	entries: Record<string, SummaryEntry>
 }

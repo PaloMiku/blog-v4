@@ -271,8 +271,22 @@ function ensureLinkTip() {
 	return linkTip
 }
 
-function showLinkTip(link: HTMLElement) {
-	const text = link.dataset.tip
+/**
+ * 浮层宿主判定：链接浮层与 `<Tip>` 的说明共用同一个 `.tippy-box`。
+ *
+ * 两者的差异只有一处——Tip 需要能被键盘用户触发，所以额外监听
+ * `focusin`/`focusout`。文案来源有两个：Tip 由 `<Tip tip="…">` 输出
+ * `data-tip-text`，外链由 `plugins/prose.ts` 在构建期写入 `data-tip`。
+ */
+const TIP_HOST_SELECTOR = 'a.z-link[data-tip], .tip[data-tip-text]'
+
+/** 取浮层文案。Tip 用 `data-tip-text`，链接用 `data-tip`，两者都退回空串。 */
+function tipTextOf(host: HTMLElement): string {
+	return host.dataset.tipText || host.dataset.tip || ''
+}
+
+function showLinkTip(host: HTMLElement) {
+	const text = tipTextOf(host)
 	if (!text)
 		return
 	const box = ensureLinkTip()
@@ -281,9 +295,16 @@ function showLinkTip(link: HTMLElement) {
 		content.textContent = text
 	box.hidden = false
 	// offsetWidth 要在 hidden 解除之后才量得到，故先置可见再定位。
-	const rect = link.getBoundingClientRect()
+	//
+	// 横向夹边：贴在正文最左侧/最右侧的 Tip，居中对齐会让浮层被视口裁掉半截。
+	// 夹在 8px 边距内，代价是极端位置上的箭头不再正对文字——比整块看不见好。
+	const rect = host.getBoundingClientRect()
+	const left = Math.min(
+		Math.max(rect.left + window.scrollX + rect.width / 2 - box.offsetWidth / 2, window.scrollX + 8),
+		window.scrollX + document.documentElement.clientWidth - box.offsetWidth - 8,
+	)
 	box.style.top = `${rect.top + window.scrollY - box.offsetHeight - 6}px`
-	box.style.left = `${rect.left + window.scrollX + rect.width / 2 - box.offsetWidth / 2}px`
+	box.style.left = `${left}px`
 }
 
 function hideLinkTip() {
@@ -293,20 +314,29 @@ function hideLinkTip() {
 
 /** 全站事件委托：prose 标记是构建期生成的，view-transition 导航后要继续有效。 */
 function onLinkPointerOver(event: Event) {
-	const link = (event.target as HTMLElement | null)?.closest<HTMLElement>('a.z-link[data-tip]')
-	if (link)
-		showLinkTip(link)
+	const host = (event.target as HTMLElement | null)?.closest<HTMLElement>(TIP_HOST_SELECTOR)
+	if (host)
+		showLinkTip(host)
 	else
 		hideLinkTip()
 }
 
 function onLinkPointerOut(event: Event) {
-	const link = (event.target as HTMLElement | null)?.closest<HTMLElement>('a.z-link[data-tip]')
-	// 在同一个链接内部移动（文字 ↔ 域名图标）不算离开
+	const host = (event.target as HTMLElement | null)?.closest<HTMLElement>(TIP_HOST_SELECTOR)
+	// 在同一个宿主内部移动（文字 ↔ 域名图标）不算离开
 	const related = (event as PointerEvent).relatedTarget
-	if (link && related instanceof Node && link.contains(related))
+	if (host && related instanceof Node && host.contains(related))
 		return
 	hideLinkTip()
+}
+
+/** 键盘焦点进入可悬浮元素时显示说明（与 hover 同一条路径）。 */
+function onFocusIn(event: Event) {
+	const host = (event.target as HTMLElement | null)?.closest<HTMLElement>(TIP_HOST_SELECTOR)
+	if (host)
+		showLinkTip(host)
+	else
+		hideLinkTip()
 }
 
 /* ═══════════════════════ 划选菜单：复制 / 引用到评论区 ═══════════════════════ */
@@ -655,7 +685,25 @@ function onSelectionChange() {
 	}, KEYBOARD_SETTLE_MS)
 }
 
-function onDragStart() {
+/**
+ * 按下鼠标 / 手指：进入拖选态，先收起菜单。
+ *
+ * ⚠️ **必须排除菜单自身**。这条监听挂在 `document` 上，用户点「引用」按钮时
+ * 它同样会触发；不排除的话顺序是这样：
+ *
+ *   1. `mousedown` 落在按钮上 → `dragging = true` + `hideSelectionMenu()`
+ *   2. 按钮当场被 `hidden`（`hideSelectionMenu` 里做的事），
+ *      它从渲染树里消失，**`mouseup` 与随后的 `click` 都落不到它身上**
+ *   3. 于是「引用」永远没反应，连菜单都没了
+ *
+ * 症状就是「点了引用毫无动静」——而且只在真机上手点才复现，
+ * 脚本里直接对按钮派发 click 不会经过这条 mousedown，测不出来。
+ *
+ * 判据与 `onSelectionEnd` 用同一个 `.closest()` 写法，两处必须一起维护。
+ */
+function onDragStart(event: Event) {
+	if ((event.target as HTMLElement | null)?.closest?.(`.${SELECTION_MENU}`))
+		return
 	dragging = true
 	cancelKeyboardShow()
 	hideSelectionMenu()
@@ -781,6 +829,13 @@ export function initProseEnhance() {
 	document.addEventListener('click', onSelectionMenuClick)
 	document.addEventListener('pointerover', onLinkPointerOver)
 	document.addEventListener('pointerout', onLinkPointerOut)
+	/*
+	 * 键盘可达性：Tip 是 `tabindex="0"` 的 span，只用指针事件的话
+	 * 键盘用户在它上面永远看不到说明。`focusin`/`focusout` 冒泡，
+	 * 在 document 上委托一次即可，与 pointer 那两条走同一个显隐函数。
+	 */
+	document.addEventListener('focusin', onFocusIn)
+	document.addEventListener('focusout', hideLinkTip)
 	// tippy 不会追着滚动走，这里直接收起；同理切页前也别留着上一页的浮层。
 	document.addEventListener('scroll', hideLinkTip, { passive: true, capture: true })
 	document.addEventListener('astro:before-swap', hideLinkTip)

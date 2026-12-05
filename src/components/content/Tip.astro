@@ -1,12 +1,13 @@
 ---
 import Icon from '../Icon.astro'
 /**
- * Tip 组件（Astro 版）。
+ * Tip 组件（Astro 版）：带虚线下划线的可悬浮词条，可选「点击复制」。
  *
  * 与 Nuxt 版的差异：
- * - `v-tip`（vue-tippy 的 tooltip）**暂不可用**，tooltip 能力属 Phase 4。
- *   为避免给出「hover 没反应」的假提示，这里**不渲染任何 tooltip 容器**，
- *   `tip` / `tipOptions` props 保留在签名里以便将来接回。
+ * - `v-tip`（vue-tippy 的 tooltip）原本「暂不可用」，现已由
+ *   `src/lib/prose-enhance.ts` 的浮层接管：它与外链浮层共用同一个
+ *   `.tippy-box` 外观，**不引入第三方库**。文案写在 `data-tip-text` 上，
+ *   指针悬浮与键盘聚焦都会显示。
  * - `useCopy` composable（VueUse clipboard）改为一段按 `data-` 自我初始化的原生脚本。
  * - 图标的 copied 态切换**不是**脚本改 `data-icon`（astro-icon 之后那是 no-op，
  *   详见模板注释），而是模板里渲染两颗图标、脚本只切 `.is-copied` 类，显示在 CSS 里。
@@ -31,8 +32,7 @@ function initialIcon() {
 <span
 	class="tip"
 	class:list={{ 'tip-copyable': copy }}
-	tabindex={copy ? '0' : undefined}
-	data-tip={copy}
+	tabindex={(copy || tip) ? '0' : undefined}
 	data-tip-text={tip}
 >
 	<slot>{text}</slot>
@@ -90,7 +90,13 @@ function initialIcon() {
 	}
 
 	function initAll() {
-		for (const el of document.querySelectorAll('[data-tip]'))
+		/*
+	 * 选 `.tip` 而不是 `[data-tip]`：后者原本靠 `data-tip={copy}` 渲染出
+	 * "true"/"false" 才存在，属于借用的选择器；现在 `data-tip` 已从模板移除
+	 * （它是布尔字符串，会污染 prose-enhance 的浮层宿主选择器）。
+	 * initTip 自己会用 `.tip-icon` 判断是不是可复制的那种，这里不必筛。
+	 */
+	for (const el of document.querySelectorAll('.tip'))
 			initTip(el)
 	}
 
@@ -105,8 +111,14 @@ function initialIcon() {
 .tip {
 	position: relative;
 	text-decoration: underline dashed var(--c-text-3);
-	cursor: pointer;
+	/* 有 tip 是「看说明」，copy 才是「点击复制」——两种情况光标不该一样 */
+	cursor: help;
 	text-underline-offset: 4px;
+}
+
+/* 可复制的那种是真的能点，光标回到指针 */
+.tip-copyable {
+	cursor: pointer;
 }
 
 /*

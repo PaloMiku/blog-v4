@@ -31,9 +31,17 @@ interface Props {
 	tag?: string
 	/** MDX / 布局层传入的 className；Astro 没有 attribute fallthrough，需显式接收后合并 */
 	class?: string
+	/**
+	 * 紧凑档：头像与站名并排，副标题收在站名下方，整块压到导航项的量级。
+	 *
+	 * 侧栏用它把原本「大头像 + 标题 + 副标题」的宽松块收窄，
+	 * 把纵向空间让给下面的导航。首页 h1 与 `/link` 页仍是默认档——
+	 * 那里站名是页面主角，间距也从宽。
+	 */
+	compact?: boolean
 }
 
-const { to, tag = 'div', class: className } = Astro.props
+const { to, tag = 'div', class: className, compact = false } = Astro.props
 
 const { header, title } = appConfig
 
@@ -52,7 +60,7 @@ const Target = to === undefined ? 'span' : 'a'
 const ariaCurrent = currentPageHref(to, Astro.url.pathname)
 ---
 
-<Target class:list={['blog-header', className]} href={to} aria-current={ariaCurrent}>
+<Target class:list={['blog-header', { 'is-compact': compact }, className]} href={to} aria-current={ariaCurrent}>
 	<!--
 		Logo 是常驻首屏元素：显式 `loading="eager"` 让 audit 的
 		perf-use-loading-lazy 不再把它当成可懒加载的候选（某些长页面里它的
@@ -128,6 +136,69 @@ const ariaCurrent = currentPageHref(to, Astro.url.pathname)
 		border-radius: 50%;
 		box-shadow: var(--box-shadow-1), var(--box-shadow-3);
 	}
+}
+
+/*
+ * 紧凑档（侧栏用）：小头像 + 站名，副标题排在站名下方。
+ *
+ * 默认档是「大头像 + 标题 + 副标题」的宽松块，约 83px 高，适合首页与
+ * `/link` 这类站名当主角的页面；侧栏里它吃掉两个导航项的高度，
+ * 而侧栏要优先把纵向空间留给下面的导航。
+ *
+ * 布局契约：文字块横向**占满**头像右侧的剩余宽度（`flex: 1 1 0`），
+ * 标题与副标题各**恰好一行**——给 `nowrap` 加省略号，任何视口宽度下都
+ * 不会塌成三行或把卡片撑宽。这是「两行」在两套主题、从 320px 抽屉到
+ * 1280px 三栏布局上都成立的保证，不是靠字号碰运气。
+ *
+ * 选择器带 `:global()` 的理由与 `.blog-header` 相同：本类落在动态标签上，
+ * 拿到的是调用方的 cid。`.blog-logo` / `.header-title` 在静态标签上，照常被 scope。
+ */
+:global(.blog-header.is-compact) {
+	gap: 0.45em;
+	margin: 0.75rem 1rem 0.6rem;
+}
+
+:global(.blog-header.is-compact) .blog-logo {
+	flex-shrink: 0;
+	height: 1.75em;
+
+	&.circle {
+		width: 1.75em;
+	}
+}
+
+:global(.blog-header.is-compact) .blog-text {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: 0.05em;
+	/* flex 子项默认 min-width:auto 会按内容撑开，加 0 才肯让位给省略号 */
+	min-width: 0;
+}
+
+:global(.blog-header.is-compact) .header-title {
+	overflow: hidden;
+	width: 100%;
+	font-size: 1.15em;
+	font-weight: 600;
+	line-height: 1.25;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/*
+ * 副标题字号用 `rem` 而不是 `em`。Chrome 的最小字号限制（zh-CN 下 12px）
+ * **只作用于 em / % 这类相对单位**，实测同样写 `0.75`：`0.75em` 被抬到 12px、
+ * 与设定值相符只是巧合，`0.65em` 则会被静默抬回 12px（本想要 10.4px）。
+ * 换 `rem` 后写多少就是多少，不受这层限制影响。
+ */
+:global(.blog-header.is-compact) .header-subtitle {
+	overflow: hidden;
+	width: 100%;
+	font-size: 0.75rem;
+	line-height: 1.3;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 /*

@@ -50,9 +50,10 @@
 	 * （图片 fallback、分隔线、分页 hover），而卡片边界的对比要求与它相反。
 	 *
 	 * 实测（`scripts/check-contrast.mjs` 守着卡片底 vs 卡片边界）：
-	 * 浅色 88% 对白卡 1.33:1、深色 28% 对 18% 卡片底 1.45:1。
+	 * 浅色 88% 对白卡 1.33:1、深色 23% 对 15% 卡片底 1.32:1。
 	 * 深色档原先直接拿 `--c-border`(20%) 压在 18% 卡片底上只有 **1.07:1**，
 	 * 等于没有边框，卡片全靠阴影「贴」在页面上——那才是夜间观感发糊的主因。
+	 * 后来卡片底随灰阶阶梯收到 15%，边界同步落到 23%，比值不变。
 	 */
 	--ld-border-card: hsl(var(--hue-theme) 10% 88%);
 	--ld-shadow: var(--c-bg-soft);
@@ -62,6 +63,33 @@
 	--c-warning-soft: #F932;
 	--c-error: #D55;
 	--c-error-soft: #F332;
+	/*
+	 * 创作声明的低饱和档（见 `src/lib/shared/creation.ts` 的档位表）。
+	 *
+	 * 与选中态 tint 同一套取舍：底色只比卡片亮/暗一点点，靠**色相**而非
+	 * 饱和度区分档位。一排胶囊里同时有 3~4 枚，谁都不能喊叫，
+	 * 否则文章头会变成信号灯。文字色取同色相的深/浅档，不是纯黑或纯白。
+	 *
+	 * 四档是「绿 → 蓝 → 琥珀 → 紫」的连续色阶：
+	 * 手写（绿）最静，全 AI（紫）最「非人工」，中间的蓝与琥珀是过渡。
+	 * 色相角与深浅值两套主题各自给，深色档一律压暗背景、提亮文字。
+	 */
+	--c-creation-handwritten-bg: hsl(150deg 45% 94%);
+	--c-creation-handwritten-border: hsl(150deg 35% 78%);
+	--c-creation-handwritten-text: hsl(150deg 55% 30%);
+	--c-creation-polished-bg: hsl(210deg 55% 94%);
+	--c-creation-polished-border: hsl(210deg 40% 78%);
+	--c-creation-polished-text: hsl(210deg 60% 32%);
+	--c-creation-assisted-bg: hsl(35deg 65% 94%);
+	--c-creation-assisted-border: hsl(35deg 50% 76%);
+	--c-creation-assisted-text: hsl(35deg 70% 30%);
+	--c-creation-generated-bg: hsl(265deg 45% 95%);
+	--c-creation-generated-border: hsl(265deg 35% 80%);
+	--c-creation-generated-text: hsl(265deg 50% 34%);
+	/* 语音输入：中性档，不属于四段色阶，避免与 AI 参与度抢同一套色相语义 */
+	--c-creation-voice-bg: hsl(var(--hue-theme) 25% 95%);
+	--c-creation-voice-border: hsl(var(--hue-theme) 20% 82%);
+	--c-creation-voice-text: hsl(var(--hue-theme) 25% 34%);
 
 	color-scheme: only light;
 }
@@ -70,12 +98,20 @@
 	--c-text: hsl(var(--hue-theme) 0% 100%);
 	--c-text-1: hsl(var(--hue-theme) 0% 90%);
 	--c-text-2: hsl(var(--hue-theme) 0% 70%);
-	/* 元信息档：深色下 62% 在 --c-bg-3（18%）上仍有 5.20:1，原 50% 只有 3.50:1。 */
+	/* 元信息档：深色下 62% 在 --c-bg-3（15%）上仍有 5.74:1，原 50% 只有 3.50:1。 */
 	--c-text-3: hsl(var(--hue-theme) 0% 62%);
 	--c-bg: hsl(var(--hue-theme) 0% 7%);
+	/*
+	 * 夜间灰阶阶梯：页面 10% → 内层容器 12% → 卡片面 15%。
+	 *
+	 * 原先按 10 / 14 / 18 排，卡片比页面亮 8 个百分点——而浅色档卡片
+	 * （100%）相对页面（98%）只高 2 个百分点。同一套「卡片浮在页面上」的语言，
+	 * 夜间被放大了四倍，于是整块侧栏在近黑的屏幕上像一块被点亮的灰板。
+	 * 收紧到三级各差 2~3 个百分点，卡片仍能读作「浮起」，但不再抢视线。
+	 */
 	--c-bg-1: hsl(var(--hue-theme) 10% 10%);
-	--c-bg-2: hsl(var(--hue-theme) 10% 14%);
-	--c-bg-3: hsl(var(--hue-theme) 10% 18%);
+	--c-bg-2: hsl(var(--hue-theme) 10% 12%);
+	--c-bg-3: hsl(var(--hue-theme) 10% 15%);
 	--c-bg-soft: hsl(var(--hue-theme) 100% 95% / 15%);
 	--c-border: hsl(var(--hue-theme) 10% 20%);
 	--c-border-strong: hsl(var(--hue-theme) 10% 48%);
@@ -95,8 +131,8 @@
 	--ld-bg-blur: var(--c-bg-a80);
 	--ld-bg-card: var(--c-bg-3);
 	--ld-bg-active: var(--c-primary-soft);
-	/* 深色档卡片底是 18%，边界取 28% —— 1.45:1，见浅色档同名校验注释。 */
-	--ld-border-card: hsl(var(--hue-theme) 10% 28%);
+	/* 深色档卡片底是 15%，边界取 23% —— 1.32:1，见浅色档同名校验注释。 */
+	--ld-border-card: hsl(var(--hue-theme) 10% 23%);
 	/*
 	 * 深色档的阴影**必须比浅色档淡得多**。`--c-bg-a50`（10% 黑 / 50%）压在
 	 * 已近黑的 `--c-bg-1`(10%) 上只会糊成一团黑、把双层阴影叠成一块脏斑；
@@ -104,6 +140,27 @@
 	 * 32% 让边缘仍能看出层次，同时不再压过卡片自己的边界。
 	 */
 	--ld-shadow: hsl(var(--hue-theme) 10% 4% / 32%);
+
+	/*
+	 * 创作声明：深色档反过来——底色压到接近卡片底的低明度，文字取同色相的高明度。
+	 * 浅色档那套 94% 的浅底直接搬过来会在夜间变成一排发光条，
+	 * 与刚收敛过的卡片灰阶对着干。
+	 */
+	--c-creation-handwritten-bg: hsl(150deg 30% 18%);
+	--c-creation-handwritten-border: hsl(150deg 30% 34%);
+	--c-creation-handwritten-text: hsl(150deg 55% 78%);
+	--c-creation-polished-bg: hsl(210deg 35% 20%);
+	--c-creation-polished-border: hsl(210deg 35% 36%);
+	--c-creation-polished-text: hsl(210deg 65% 80%);
+	--c-creation-assisted-bg: hsl(35deg 35% 19%);
+	--c-creation-assisted-border: hsl(35deg 40% 35%);
+	--c-creation-assisted-text: hsl(35deg 70% 78%);
+	--c-creation-generated-bg: hsl(265deg 25% 21%);
+	--c-creation-generated-border: hsl(265deg 30% 38%);
+	--c-creation-generated-text: hsl(265deg 55% 82%);
+	--c-creation-voice-bg: hsl(var(--hue-theme) 10% 17%);
+	--c-creation-voice-border: hsl(var(--hue-theme) 12% 32%);
+	--c-creation-voice-text: hsl(var(--hue-theme) 25% 80%);
 
 	color-scheme: dark;
 }

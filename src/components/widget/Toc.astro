@@ -142,7 +142,19 @@ const tocHtml = links.length ? renderToc(links) : ''
 	</Fragment>
 
 	{tocHtml
-		? <div class="toc" data-toc set:html={tocHtml} />
+		? (
+			/*
+			 * 指示条必须**由外层持有**：目录树是 `set:html` 注入的，若让它跟着
+			 * `.active` 的 `<li>` 自己画（`:before`），高亮换项时只会「旧条消失、
+			 * 新条出现」，没有任何可插值的几何——弹性动画无从谈起。
+			 * 抽成一个绝对定位的单一滑块，由脚本按当前项的位置与高度驱动，
+			 * 才能在章节之间做带过冲的曲线运动。
+			 */
+			<div class="toc" data-toc>
+				<div class="toc-tree" set:html={tocHtml} />
+				<span class="toc-indicator" data-toc-indicator aria-hidden="true" hidden />
+			</div>
+		)
 		: <p class="no-toc">暂无目录信息</p>}
 </BlogWidget>
 
@@ -153,6 +165,7 @@ const tocHtml = links.length ? renderToc(links) : ''
 		root.dataset.tocReady = '1'
 
 		const items = [...root.querySelectorAll('[data-toc-id]')]
+		const indicator = root.querySelector('[data-toc-indicator]')
 
 		/** 目录项 → 正文标题元素。取不到对应标题的项仍保留（与原实现一致，它只跳过 undefined 偏移） */
 		const entries = items.map(li => ({
@@ -213,11 +226,50 @@ const tocHtml = links.length ? renderToc(links) : ''
 			}
 		}
 
+		/**
+		 * 把滑块移到当前项的位置与高度。
+		 *
+		 * 传 `activeId` 命中不到时（如刚加载、正文还没有标题）隐藏滑块而不是
+		 * 留在上一次的位置——那会在目录底部出现一条「无主」的亮条。
+		 *
+		 * 测量的是 `<a>` 而不是 `<li>`：嵌套目录的 `<li>` 高度包含整棵子树，
+		 * 用它会让滑块在切到带子项的章节时突然变长。
+		 */
+		function moveIndicator(activeId) {
+			if (!indicator)
+				return
+			const anchor = activeId
+				? root.querySelector(`a[data-list-key="toc:${activeId}"]`)
+				: null
+			if (!anchor) {
+				indicator.hidden = true
+				return
+			}
+			indicator.hidden = false
+			/*
+			 * 只做「两者同一参照下相减」：`getBoundingClientRect` 都是视口坐标，
+			 * 目录滚动时两个值同步移动，差值恒为相对位置。
+			 * ⚠️ 不要在这里加 `root.scrollTop`——`.toc` 不是滚动容器
+			 * （滚动的是 BlogWidget 的 `.widget-body`），加了只会恒等于 0 或算重。
+			 */
+			const anchorRect = anchor.getBoundingClientRect()
+			const rootRect = root.getBoundingClientRect()
+			indicator.style.setProperty('--toc-indicator-y', `${anchorRect.top - rootRect.top}px`)
+			indicator.style.setProperty('--toc-indicator-h', `${anchorRect.height}px`)
+			/*
+			 * 首次定位不要动画：否则页面加载时滑块会从轨道顶端「飞」到当前章节，
+			 * 在一张刚打开的页面上看起来像误触。定位一次之后才允许过渡。
+			 */
+			if (!indicator.dataset.ready)
+				indicator.dataset.ready = ''
+		}
+
 		let activeId
 		function setActive(id) {
 			activeId = id
 			for (const { li, id: itemId } of entries)
 				li.classList.toggle('active', itemId === id)
+			moveIndicator(id)
 			/*
 			 * 祖先的 `has-active` 不再由脚本维护：CSS 侧 `:has(.active)` 表达同一语义
 			 * （「自身或后代里有 active」），省掉每个目录项一次的祖先链遍历。
@@ -298,15 +350,68 @@ const tocHtml = links.length ? renderToc(links) : ''
 <style>
 .toc {
 	position: relative;
+	/*
+	 * 给轨道留出呼吸位。目录树本身不再缩进（`ol` 的 `padding-inline-start`
+	 * 收到 0.6rem），否则「轨道 → 第一级」会空出一大块，目录看着更松散。
+	 */
+	padding-inline-start: 0.5rem;
 
+	/*
+	 * 轨道：一条极弱的竖线，铺满整棵目录树。
+	 * `inset-block` 与目录树的 padding 对齐，否则线会从第一条上方/最后一条下方
+	 * 探出一段空白，看起来像断了两头。
+	 */
 	&::before {
 		content: "";
 		position: absolute;
-		inset: 0.3rem;
+		inset-block: 0.35rem;
+		inset-inline-start: 0;
 		width: 3px;
 		border-radius: 1rem;
 		background-color: var(--c-bg-soft);
 	}
+}
+
+/*
+ * 指示条：单一滑块，由脚本写 `--toc-indicator-y/h`。
+ *
+ * 弹性感的来源不是「过渡时长」，而是**过冲**：`cubic-bezier` 的第二个控制点
+ * 越过 1（这里取 1.56），滑块会略微冲过目标位再回弹；高度独立插值，
+ * 于是切到长标题时它像被拉长又收回。三档属性分开写，位移的回弹最强、
+ * 高度次之，避免两者同时过冲显得晃动。
+ *
+ * ⚠️ 不能给它 `transition: all`：`hidden` 切换与 `top` 插值会互相干扰，
+ * 且 `all` 会连带把 `background-color` 也做成缓动，切主题时出现拖影。
+ */
+.toc-indicator {
+	position: absolute;
+	inset-inline-start: 0;
+	top: var(--toc-indicator-y, 0);
+	width: 3px;
+	height: var(--toc-indicator-h, 0);
+	border-radius: 1rem;
+	background-color: var(--c-primary);
+	pointer-events: none;
+	/*
+	 * ⚠️ 不能给它 `transition: all`：`hidden` 切换与 `top` 插值会互相干扰，
+	 * 且 `all` 会连带把 `background-color` 也做成缓动，切主题时出现拖影。
+	 *
+	 * 过渡只在 `data-ready` 之后生效——首次定位是「直接就位」，
+	 * 不能让滑块从轨道顶端飞过来（见脚本 `moveIndicator` 的说明）。
+	 */
+	transition:
+		top 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+		height 0.32s cubic-bezier(0.34, 1.4, 0.64, 1),
+		opacity 0.2s var(--motion-easing);
+
+	&:not([data-ready]) {
+		transition: none;
+	}
+}
+
+.toc-indicator[hidden] {
+	display: block;
+	opacity: 0;
 }
 
 /*
@@ -315,12 +420,13 @@ const tocHtml = links.length ? renderToc(links) : ''
  * .toc 外壳本身是本组件渲染的，仍走 scoped。
  */
 :global(.toc ol) {
-	padding-inline-start: 0.8rem;
+	padding-inline-start: 0.55rem;
 }
 
 :global(.toc li) {
-	opacity: 0.6;
+	opacity: 0.62;
 	font-size: 0.94em;
+	line-height: 1.75;
 	color: var(--c-text);
 	transition: opacity 0.2s;
 
@@ -337,29 +443,27 @@ const tocHtml = links.length ? renderToc(links) : ''
 		opacity: 1;
 		font-size: 1em;
 	}
+}
 
-	&.active::before {
-		content: "";
-		position: absolute;
-		inset-inline-start: 0.3rem;
-		margin: 0.2rem 0;
-		padding: 0.6rem 1.5px;
-		border-radius: 1rem;
-		background-color: var(--c-primary);
-	}
+/*
+ * ⚠️ 链接必须**整条**写进 `:global()`，不能像上面那样在 `:global(.toc li)`
+ * 里嵌套 `> a`：Astro 会给嵌套的尾选择器补上本组件的 scope 属性，
+ * 而目录树是 `set:html` 注入的、节点上没有 `data-astro-cid`，
+ * 选择器永远匹配不到——实测 `getComputedStyle(a).padding` 恒为 `0px`，
+ * 内边距、悬停底色与省略号全部失效（这是迁移时就带进来的静默缺陷，
+ * 目录看起来「挤」正是它造成的）。
+ */
+:global(.toc li > a) {
+	display: block;
+	overflow: hidden;
+	padding: 0.28em 0.6em;
+	border-radius: 0.5em;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	transition: background-color 0.2s, color 0.2s;
 
-	> a {
-		display: block;
-		overflow: hidden;
-		padding: 0.2em 0.5em;
-		border-radius: 0.5em;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		transition: all 0.2s;
-
-		&:hover {
-			background-color: var(--c-bg-soft);
-		}
+	&:hover {
+		background-color: var(--c-bg-soft);
 	}
 }
 
@@ -367,5 +471,16 @@ const tocHtml = links.length ? renderToc(links) : ''
 	padding: 1em;
 	text-align: center;
 	color: var(--c-text-3);
+}
+
+/*
+ * 弹性动画对前庭敏感的用户是实打实的不适源（过冲运动比匀速位移更强）。
+ * `animation.css` 的全局 reduced-motion 块只关掉列出的类名，管不到本组件的
+ * 滑块，所以在这里单独关。
+ */
+@media (prefers-reduced-motion: reduce) {
+	.toc-indicator {
+		transition: none;
+	}
 }
 </style>

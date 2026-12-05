@@ -3,13 +3,11 @@ import { Temporal } from 'temporal-polyfill'
 /**
  * 本模块的时区/语言取值，**模块内显式默认**，不 import 站点配置——
  * 这里是 `shared/` 纯模块层，拖进整个 blogConfig 曾让客户端 bundle 多 4.4KB
- * （见 `lib/client.ts` 头注释的实测），也让单测依赖真实配置。
+ * （见 `lib/client.ts` 头注释的实测），也让模块依赖真实配置。
  *
- * 站点侧的绑定在 `lib/shared.ts`（barrel）里调 `configureTime`；测试无需初始化，
- * 默认值与站点配置一致（Asia/Shanghai + zh-CN），`tests/harness.mjs` 另把
- * `TZ` 钉在同一时区保证 Date 本地 getter 分支的语义。
- * 改站点时区时这里与 barrel 各改一行——两者不一致会被 `tests/time.test.mjs`
- * 的 `Asia/Shanghai` 断言抓住。
+ * 站点侧的绑定在 `lib/shared.ts`（barrel）里调 `configureTime`；
+ * 默认值与站点配置一致（Asia/Shanghai + zh-CN）。改站点时区时这里与 barrel
+ * 各改一行，需保持同步。
  */
 let timeCfg = {
 	timeZone: 'Asia/Shanghai',

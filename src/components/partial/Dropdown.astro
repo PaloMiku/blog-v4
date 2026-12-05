@@ -199,6 +199,14 @@ const { trigger = 'click', tabindex, class: className } = Astro.props
 	top: 100%;
 	left: 0;
 	min-width: 100%;
+	/*
+	 * ⚠️ 绝对定位元素的 shrink-to-fit 以**包含块宽度**为上限，而这里的包含块
+	 * 就是 `.dropdown`（跟着触发器只有几十像素）。不写 width 时，面板会被压成
+	 * 触发器那么窄，分类名挨个换行（「全部/分类」「技术/探索」）。
+	 * `max-content` 才是「按内容取宽」；上限再夹到视口，避免长分类名顶出屏幕。
+	 */
+	width: max-content;
+	max-width: min(20rem, calc(100vw - 2rem));
 }
 
 /*

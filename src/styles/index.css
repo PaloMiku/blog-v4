@@ -16,6 +16,9 @@
 @import "./animation.css";
 @import "./article.css";
 @import "./color.css";
+/* 创作声明胶囊：Excerpt 与 Creation 两处共用同一份形状与配色，
+   放在 color.css 之后（要用那里的 `--c-creation-*` 令牌）。 */
+@import "./creation.css";
 @import "./font.css";
 @import "./main.css";
 @import "./reusable.css";

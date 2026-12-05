@@ -45,7 +45,7 @@
  *
  * | 视觉角色 | 采用 |
  * | --- | --- |
- * | 容器描边 | `1px solid var(--c-border-strong)`（`--c-border` 对比度不足 3:1） |
+ * | 容器描边 | `1px solid var(--ld-border-card)`（与卡片同档；控件交互态再回到 `--c-border-strong`） |
  * | 容器底 | `var(--c-bg-2)`（与 `--b-g-1` 只差 3% 灰阶，同屏两种底色看起来是脏） |
  * | 外层圆角 | `1rem` |
  * | 内层圆角 | `0.5em`（输入框、按钮、代码块、表情项） |
@@ -101,7 +101,7 @@
 	gap: 0.6em;
 	min-height: 8em;
 	padding: 1rem;
-	border: 1px dashed var(--c-border-strong);
+	border: 1px dashed var(--ld-border-card);
 	border-radius: 1rem;
 	background-color: var(--c-bg-2);
 	text-align: center;
@@ -163,12 +163,12 @@
 }
 
 /* 排序选项卡：与 `ThemeToggle` 同一形状（描边 + 底色 + 药丸圆角），
-   而不是 Twikoo 默认的一串裸文字按钮。 */
+   而不是 Twikoo 默认的一串裸文字按钮。描边走卡片档，悬停时当前项浮起。 */
 #twikoo .tk-comments-sort {
 	gap: 2px;
 	margin-inline-end: 0;
 	padding: 2px;
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 1rem;
 	background-color: var(--c-bg-2);
 
@@ -201,10 +201,16 @@
 /* ═══════════════════ 2. 输入框 / 文本域 / 按钮 ═══════════════════ */
 
 /* Twikoo 的输入框是 `#9093994f` 描边 + `4px` 圆角的原生感控件。
-   统一成：`--c-border-strong` 描边、`0.5em` 圆角、`--c-bg-1` 底，
-   聚焦时描边转主色并轻浮起（`--box-shadow-1`），失焦即回落。 */
+   统一成：`--ld-border-card` 常态描边、`0.5em` 圆角、`--c-bg-1` 底，
+   悬停抬到 `--c-border-strong`、聚焦转主色并轻浮起（`--box-shadow-1`）。
+
+   ⚠️ 常态**不能**直接用 `--c-border-strong`。那是「控件识别边界」令牌
+   （深色 48% / 浅色 56%），压在评论表单上会形成一整片亮度 0.18 的亮网格，
+   比全站卡片边（`--ld-border-card`，深色 23%）亮三倍多；本站的卡片语言已经
+   是「阴影 + 极弱描边」，常驻重线会与整页脱节。可辨识性交给交互态：
+   指针悬停与键盘聚焦时才提亮，状态变化本身就是提示。 */
 #twikoo .tk-input__inner {
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
 	background-color: var(--c-bg-1);
 	color: var(--c-text-1);
@@ -215,7 +221,7 @@
 	}
 
 	&:hover {
-		border-color: var(--c-text-3);
+		border-color: var(--c-border-strong);
 	}
 
 	&:focus {
@@ -243,9 +249,13 @@
 	line-height: 1.6;
 }
 
-/* 输入框里的前后缀（字数、清空、提交按钮）跟着内层圆角收边。 */
+/* 输入框里的前后缀（字数、清空、提交按钮）跟着内层圆角收边。
+   ⚠️ Twikoo 给这两个块自带 `rgba(144,147,153,.31)` 的三边描边，内侧那条还是
+   写死的 `rgb(51,51,51)` 深灰——独立看是灰线，叠在输入框描边上就成了「双框」，
+   深色模式下尤其显眼。整条 border 重写成卡片的弱边，只留贴合一侧的分隔。 */
 #twikoo .tk-input-group__prepend,
 #twikoo .tk-input-group__append {
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
 }
 
@@ -445,9 +455,9 @@
 }
 
 /* 展开更多回复：与站内次要按钮同一形状（描边 + 底色 + 圆角），
-   而不是一段悬停才变色的裸文字。 */
+   而不是一段悬停才变色的裸文字。常态走卡片弱边，悬停才亮成主色。 */
 #twikoo .tk-expand {
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
 	background-color: var(--c-bg-1);
 	color: var(--c-text-2);
@@ -551,7 +561,7 @@
 
 /* 预览容器（预览状态的「所见」框）：与输入框同一描边与圆角。 */
 #twikoo .tk-preview-container {
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
 	background-color: var(--c-bg-1);
 }
@@ -562,7 +572,7 @@
    页码是等宽数字的方块，当前页走主色。 */
 #twikoo .tk-pagination {
 	padding: 0.25rem;
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5rem;
 	background-color: var(--ld-bg-card);
 	color: var(--c-text-2);
@@ -624,7 +634,7 @@
  * 只有 `.OwO` 这一族可以不带 `#twikoo` 锚点，且必须靠重复类达到 (0,3,0)
  * （见选择器下方的特异性规则）。 */
 .OwO .OwO-body.OwO-body {
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 1rem;
 	box-shadow: var(--box-shadow-2);
 	background-color: var(--ld-bg-card);
@@ -717,7 +727,7 @@
    它跟着 `.tk-admin` 的 `visibility` 开关，所以在这里涂装是安全的
    （全局 `box-sizing: border-box`，加 1px 边框不会撑开布局）。 */
 #twikoo .tk-panel {
-	border: 1px solid var(--c-border-strong);
+	border: 1px solid var(--ld-border-card);
 	border-radius: 1rem;
 	background-color: var(--ld-bg-card);
 	color: var(--c-text-1);

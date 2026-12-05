@@ -189,7 +189,7 @@ function panelMarks(node: MdastNode): Mark[] {
 		 *     面板一的内容。
 		 * （中间不空行）时，mdast 产出的是**一个** paragraph，里面单个 `text`
 		 * 子节点的值是 `"#tab1\n面板一的内容。"`——`value` 为 undefined，段落
-		 * position 从 `#` 一直跨到句号。实测见 tests/tab-panels-debug.mjs。
+		 * position 从 `#` 一直跨到句号。
 		 * 所以这里拼出首行再判，markerEnd 用 start + 首行长度算，不依赖段落结束。
 		 */
 		const firstLine = firstLineOf(child)

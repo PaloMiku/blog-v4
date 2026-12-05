@@ -2,8 +2,9 @@ import { glob } from 'astro/loaders'
 import { defineCollection, z } from 'astro:content'
 import blogConfig from './config/blog'
 // generateId（条目 id = URL 合同）提取至 `./lib/shared/content-id.ts`，
-// 规则说明随函数一并移动；那里是无 astro 依赖的纯模块，可直接跑单测（tests/content-id.test.mjs）。
+// 规则说明随函数一并移动；那里是无 astro 依赖的纯模块，由本文件绑定站点配置。
 import { configureContentId, generateId } from './lib/shared/content-id'
+import { CREATION_AI_LEVELS } from './lib/shared/creation'
 import { withArticleMeta } from './loaders/with-article-meta'
 
 /** frontmatter `metaSlots` 的单条：`props` 是 MDC 属性，`content` 是已转换的 MDX 片段 */
@@ -17,7 +18,7 @@ export type MetaSlots = Record<string, MetaSlot>
 const articleTypes = Object.keys(blogConfig.article.types)
 
 // hidePostPrefix 的站点绑定：content-id.ts 本身零配置（默认值与当前合同一致），
-// 在这里灌真实配置——配置真身改了会跟随，模块默认值漂移则被 tests/content-id.test.mjs 抓住。
+// 在这里灌入真实配置；站点配置与模块默认值需保持一致。
 configureContentId({ hidePostPrefix: blogConfig.article.hidePostPrefix })
 
 /**
@@ -106,6 +107,30 @@ export const collections = {
 			isPost: z.boolean().optional(),
 
 			/**
+			 * 创作声明：AI 参与程度。
+			 *
+			 * 枚举值本身是**含义**（`handwritten` / `ai-polished` / `ai-assisted` /
+			 * `ai-generated`），展示文案与配色在 `src/lib/shared/creation.ts`。
+			 * 拆开的好处是改文案不必动 63 篇 frontmatter。
+			 *
+			 * 默认为空而不是 `handwritten`：只有作者真写下了声明才显示徽章。
+			 * 缺省时补一个默认档会让所有历史文章凭空多出一条「全部手写」的断言，
+			 * 而仓库里绝大多数文章并没有做过这个声明。
+			 */
+			creation: z.object({
+				/** AI 参与程度；不写则不显示这一枚胶囊 */
+				ai: z.enum(CREATION_AI_LEVELS).optional(),
+				/** 是否使用语音输入成文；只在真的用了时写 `true` */
+				voice: z.boolean().optional(),
+				/**
+				 * 协助创作的模型完整 ID（与 `summaryModel` 同一套写法，
+				 * 如 `anthropic/claude-sonnet-4.5`）。短名与厂商色相由
+				 * `deriveModelLabel` / `deriveModelHue` 派生，不在这里存展示串。
+				 */
+				models: z.array(z.string()).optional(),
+			}).optional(),
+
+			/**
 			 * 摘要相关字段，全部由 withArticleMeta loader 从 `src/data/summaries.json`
 			 * 按条目 id 注入，**frontmatter 里不再有 `description`**。
 			 *
@@ -120,6 +145,8 @@ export const collections = {
 			seo: z.string().optional(),
 			summaryModel: z.string().optional(),
 			summaryModelIcon: z.string().optional(),
+			/** 摘要来源模型的**完整 ID**（如 `deepseek/deepseek-flash`），用于算厂商色相 */
+			summaryModelId: z.string().optional(),
 		}),
 	}),
 }

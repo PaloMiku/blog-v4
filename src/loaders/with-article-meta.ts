@@ -1,4 +1,6 @@
-import type { Loader } from 'astro/loaders'
+import type { DataStore, Loader, LoaderContext } from 'astro/loaders'
+import type { LoadedSummaries } from '../lib/shared/summaries'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createProcessor } from '@mdx-js/mdx'
 import readingTimeOf from 'reading-time'
@@ -37,11 +39,24 @@ const mdxProcessor = createProcessor({ jsx: true })
 	.freeze()
 
 /**
- * 摘要真相源。每次 load 读一次（构建期，开发时会热更到读新内容）。
- * 键 = 条目 id，与 `content-id.ts` 的 `generateId` 同源。
+ * 摘要真相源。**每次 load 都要重新读**，不能在模块顶层读一次。
+ *
+ * 这里踩过一次热更新：原先写成模块级 `const summaries = readSummaries(...)`，
+ * 而 Vite 在 dev 下改 `summaries.json` 时只会让**数据存储**失效、重新调用
+ * loader 的 `load()`，**不会重新执行本模块**（模块图没变）。
+ * 后果是改了 JSON 后浏览器毫无反应，只有重启 `pnpm dev` 才看到——
+ * 因为那是唯一会让本模块重新求值的动作。
+ *
+ * 构建期多读一次文件的成本可以忽略；读错了要重启开发服务器才发现，
+ * 那个成本高得多。
  */
 const SUMMARIES_PATH = fileURLToPath(new URL('../data/summaries.json', import.meta.url))
-const summaries = readSummaries(SUMMARIES_PATH)
+
+/** 摘要数据目录：dev 下要整体交给 watcher，见 `load()` 里的说明 */
+const SUMMARIES_DIR = fileURLToPath(new URL('../data/', import.meta.url))
+
+/** 每次 `load()` 重新赋值，见上面注释；不在模块顶层初始化 */
+let summaries: LoadedSummaries
 /**
  * 模型来源优先读取每篇文章的记录；旧记录回退到 `$meta` 中的全局来源。
  * 名称与图标在注入文章数据时按该条目的模型派生。
@@ -145,52 +160,38 @@ export function withArticleMeta(inner: Loader): Loader {
 	const wrapped: Loader = {
 		name: `${inner.name}-with-article-meta`,
 		load: async (context) => {
+			/*
+			 * 每轮 load 重新读一遍摘要 JSON（理由见 `SUMMARIES_PATH` 的注释）。
+			 * 放在 `await inner.load(context)` 之前：下面那个循环要读它，
+			 * 而 inner.load 本来就不依赖它。
+			 */
+			summaries = readSummaries(SUMMARIES_PATH)
+
 			await inner.load(context)
 
-			for (const entry of context.store.values()) {
-				const id = entry.id
-				const rec = summaries.entries[id]
-				const hasEntryModel = rec?.model !== undefined
-				const legacyMeta = hasEntryModel ? undefined : summaries.$meta
-				const summaryModel = hasEntryModel ? rec?.model ?? '' : legacyMeta?.model ?? ''
-				const summaryModelLabel = deriveModelLabel(
-					summaryModel,
-					rec?.modelLabel ?? legacyMeta?.modelLabel ?? '',
-				)
-				const summaryModelIcon = deriveModelIcon(summaryModel)
-				// summary / seo 与正文无关（来自 JSON），但仍要在 continue 之前注入：
-				// 跳过分支会跳过整个循环体，摘要只在这里挂一次的话会漏。
-				const withSummary: Record<string, unknown> = { ...entry.data }
-				if (rec?.summary)
-					withSummary.summary = rec.summary
-				if (rec?.seo)
-					withSummary.seo = rec.seo
-				withSummary.summaryModel = summaryModelLabel
-				withSummary.summaryModelIcon = summaryModelIcon
+			applySummaries(context.store, summaries, context.generateDigest)
 
-				if (entry.data.isPost !== undefined && entry.data.readingTime) {
-					// 派生字段齐了，但摘要仍要写盘——JSON 可能变了而正文没变。
-					// 用 generateDigest(合并后的 data) 比对，摘要变了就落库，没变就跳过。
-					const digest = context.generateDigest(withSummary)
-					if (entry.digest !== digest)
-						context.store.set({ ...entry, data: withSummary, digest })
-					continue
-				}
-
-				const isPost = /[\\/]posts[\\/]/.test(entry.filePath ?? '')
-
-				// `.md` / `.mdx` 统一走 mdast：Nuxt 侧数的是 mdast 文本节点，
-				// 渲染后的 HTML（含标签实体）反而无法对齐。
-				const { text } = entry.body
-					? analyzeBody(entry.body)
-					: { text: '' }
-
-				const data: Record<string, unknown> = { ...withSummary, isPost }
-				if (text && !entry.data.readingTime)
-					data.readingTime = readingTimeOf(text)
-
-				// 同步刷新 digest，否则增量存储会判定为「未变更」而丢弃本次写入
-				context.store.set({ ...entry, data, digest: context.generateDigest(data) })
+			/*
+			 * dev 下把 `src/data/` 交给 watcher，并自己处理事件。
+			 *
+			 * ## 为什么必须自己处理
+			 *
+			 * Astro 的内容管线只监听 `src/content/`：`getEntryType()` 用
+			 * `contentFileExts`（md/mdx）与 `dataEntryExts`（仅 content 目录内的 json/yaml）
+			 * 判定，`src/data/summaries.json` 两者都不匹配，事件被判成 `ignored`
+			 * 直接 return。于是改摘要后浏览器毫无反应，只有重启 `pnpm dev` 才看得到。
+			 *
+			 * 光 `watcher.add()` 只解决「有没有事件」，解决不了「谁来重跑」——
+			 * Astro 的失效逻辑不认这个路径。glob loader 自己也是在 watcher 事件里
+			 * **直接写 store**（见 `content/loaders/glob.js` 的 `onChange`），
+			 * 这里照同样方式做：重读 JSON，把新摘要字段写回已加载的条目。
+			 *
+			 * 只重写摘要相关字段、不重跑 inner.load：正文没变，
+			 * 重跑一次完整解析没有任何收益。
+			 */
+			if (context.watcher) {
+				context.watcher.add(SUMMARIES_DIR)
+				bindSummaryWatcher(context)
 			}
 		},
 	}
@@ -202,4 +203,116 @@ export function withArticleMeta(inner: Loader): Loader {
 		Object.assign(wrapped, { createSchema: inner.createSchema })
 
 	return wrapped
+}
+
+/**
+ * 给已加载的条目挂上摘要字段。
+ *
+ * 抽成独立函数是因为它有**两个调用点**：一次完整的 `load()`，
+ * 以及 dev 下摘要 JSON 变更后的局部刷新。两处必须用同一套派生规则，
+ * 否则「改完 JSON 刷新一次」得到的字段会与「重启后重新加载」的不一致。
+ *
+ * `generateDigest` 由调用方注入：`load()` 传 context 的那个，watcher 传捕获的那个。
+ */
+function applySummaries(
+	store: DataStore,
+	file: LoadedSummaries,
+	generateDigest: (data: Record<string, unknown>) => string,
+): void {
+	for (const entry of store.values()) {
+		const id = entry.id
+		const rec = file.entries[id]
+		const hasEntryModel = rec?.model !== undefined
+		const legacyMeta = hasEntryModel ? undefined : file.$meta
+		const summaryModel = hasEntryModel ? rec?.model ?? '' : legacyMeta?.model ?? ''
+		const summaryModelLabel = deriveModelLabel(
+			summaryModel,
+			rec?.modelLabel ?? legacyMeta?.modelLabel ?? '',
+		)
+		const summaryModelIcon = deriveModelIcon(summaryModel)
+		// summary / seo 与正文无关（来自 JSON），但仍要在 continue 之前注入：
+		// 跳过分支会跳过整个循环体，摘要只在这里挂一次的话会漏。
+		const withSummary: Record<string, unknown> = { ...entry.data }
+		if (rec?.summary)
+			withSummary.summary = rec.summary
+		if (rec?.seo)
+			withSummary.seo = rec.seo
+		withSummary.summaryModel = summaryModelLabel
+		withSummary.summaryModelIcon = summaryModelIcon
+		// 完整 ID 也带上：Excerpt 要拿它算厂商色相（`deriveModelHue`）。
+		// 展示名是被剥过厂商词的，单看它算不出是哪一家。
+		withSummary.summaryModelId = summaryModel
+
+		if (entry.data.isPost !== undefined && entry.data.readingTime) {
+			// 派生字段齐了，但摘要仍要写盘——JSON 可能变了而正文没变。
+			// 用 generateDigest(合并后的 data) 比对，摘要变了就落库，没变就跳过。
+			const digest = generateDigest(withSummary)
+			if (entry.digest !== digest)
+				store.set({ ...entry, data: withSummary, digest })
+			continue
+		}
+
+		const isPost = /[\\/]posts[\\/]/.test(entry.filePath ?? '')
+
+		// `.md` / `.mdx` 统一走 mdast：Nuxt 侧数的是 mdast 文本节点，
+		// 渲染后的 HTML（含标签实体）反而无法对齐。
+		const { text } = entry.body
+			? analyzeBody(entry.body)
+			: { text: '' }
+
+		const data: Record<string, unknown> = { ...withSummary, isPost }
+		if (text && !entry.data.readingTime)
+			data.readingTime = readingTimeOf(text)
+
+		// 同步刷新 digest，否则增量存储会判定为「未变更」而丢弃本次写入
+		store.set({ ...entry, data, digest: generateDigest(data) })
+	}
+}
+
+/**
+ * dev 下监听 `src/data/`：摘要 JSON 一变就局部刷新条目，不必重启开发服务器。
+ *
+ * 事件处理照搬 glob loader 的做法（`content/loaders/glob.js` 的 `onChange`）：
+ * **直接写 store**，不经过 Astro 的模块失效机制。那条机制不认 `src/data`——
+ * `getEntryType()` 只认 `src/content/` 下的文件与 content 目录内的 json/yaml，
+ * 这个路径会被判成 `ignored` 直接 return，所以改完毫无反应。
+ */
+function bindSummaryWatcher(context: LoaderContext): void {
+	const { watcher, store } = context
+	if (!watcher)
+		return
+
+	/*
+	 * 用文件路径判据，且只认 summaries.json 本身。
+	 * `src/data/` 下将来可能放别的 JSON（图标清单之类），它们不该触发整站摘要刷新。
+	 */
+	const onSummariesChanged = debounce(() => {
+		try {
+			summaries = readSummaries(SUMMARIES_PATH)
+			applySummaries(store, summaries, context.generateDigest)
+			context.logger.info('Reloaded summaries from src/data/summaries.json')
+		}
+		catch (e) {
+			// JSON 写到一半被读、或语法错误时保留旧摘要，下次改动会重试
+			context.logger.error(`Failed to reload summaries: ${(e as Error).message}`)
+		}
+	}, 120)
+
+	watcher.on('change', (changedPath) => {
+		if (path.resolve(changedPath) === path.resolve(SUMMARIES_PATH))
+			onSummariesChanged()
+	})
+	watcher.on('add', (addedPath) => {
+		if (path.resolve(addedPath) === path.resolve(SUMMARIES_PATH))
+			onSummariesChanged()
+	})
+}
+
+/** 合并短时间内的连续事件，避免 `/write` 一次落盘多个字段时反复刷新 */
+function debounce(fn: () => void, ms: number): () => void {
+	let timer: ReturnType<typeof setTimeout> | undefined
+	return () => {
+		clearTimeout(timer)
+		timer = setTimeout(fn, ms)
+	}
 }

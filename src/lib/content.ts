@@ -146,7 +146,7 @@ function withinDays(a: string | undefined, b: string | undefined, days: number):
  * `2025-11-04T18:30:00` 会得到 `[2025, 11, NaN]`，于是「不可解析」被判真、
  * 返回 null，进而让调用方的 `recency` 权重**静默归零**——没有任何报错。
  * 一条带引号的 frontmatter 日期（`date: "2025-11-04T18:30:00"`，YAML 给字符串而非
- * `Date`，绕过了 schema 的格式化）就能触发。见 tests/content.test.mjs 的回归用例。
+ * `Date`，绕过了 schema 的格式化）就能触发，因此字符串形式也必须正确参与新近度计算。
  */
 function dateParts(value: string): [number, number, number] | null {
 	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())

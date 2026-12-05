@@ -37,7 +37,7 @@
  * 必须与 `src/lib/shared/content-id.ts` 的 `generateId` 逐字同源（permalink 优先、
  * 去 `/posts` 前缀、`index` 指目录本身）。这里不 import 它——`generateId` 的签名
  * 需要 glob loader 构造的 entry 对象，而这个门禁要处理的是**磁盘上还没有被 loader
- * 加载**的纯文件。两份算法靠测试（`tests/summaries.test.mjs`）钉住同一条 id 规则。
+ * 加载**的纯文件。维护 ID 规则时，应同步复核这里的算法与 `generateId`。
  *
  * ## 路径
  *
@@ -54,11 +54,8 @@ import { walkFiles } from './lib/walk.mjs'
  *
  * 这里**刻意不 import** 那个 `.ts`：`accept.mjs` 的 `runNode` 不带
  * `--experimental-transform-types`，从纯 `.mjs` 引 `.ts` 会直接失败。
- * 门禁侧持有一份字面量，源侧若改了上限，这里的判据会先红——这正是我们要的
- * （改上限必然伴随「现网 seo 全部超限或全部偏短」的可观测后果，不该静默）。
- * 唯一的成本是这行数字要在两处同步，由 `tests/summaries.test.mjs` 里
- * 「门禁侧常量与 seo.ts 同值」那条用例钉住——它读本文件的源码文本取值再比对，
- * 不是各写一个期望值。
+ * 门禁侧持有一份字面量，调整上限时要同步修改源侧与这里的值。
+ * 门禁会按此上限检查实际产物。
  */
 const SEO_DESCRIPTION_MAX = 150
 

@@ -1,0 +1,113 @@
+/**
+ * 创作声明胶囊的公共样式。
+ *
+ * 这批规则有两个消费者：`post/Excerpt.astro`（声明并进摘要卡之后）
+ * 与 `post/Creation.astro`（独立成栏时）。放在全局样式表而不是组件 `<style>` 里，
+ * 是因为两处必须**长得一模一样**——同一个「AI 润色」，在一篇文章里是绿的、
+ * 在另一处是别的绿，读者会以为是两种含义。
+ *
+ * 配色令牌在 `color.css`（`--c-creation-*`），档位与图标的映射在
+ * `src/lib/shared/creation.ts`。
+ */
+
+/* ═══════════════ 容器 ═══════════════ */
+
+/* 一排胶囊，可折行。字数不同、窄屏下都会换行，容器自身不设高度 */
+.creation-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* ═══════════════ 胶囊 ═══════════════ */
+
+/*
+ * 形状与摘要卡的来源胶囊同族（`999px` 圆角、1px 描边、`0.1rem 0.5rem` 内边距）。
+ *
+ * 图标不单独写尺寸规则：`main.css` 的 `:where(.iconify)` 给 1.2em，
+ * 而胶囊自己是 0.7rem，图标落在 0.84rem，比正文小一档正合适。
+ * 若在这里写 `.creation-chip :where(.iconify)`，同时给后代限定作用域，
+ * 图标是 `Icon` 渲染的、只带 astro-icon 自己的类，那条规则永不匹配。
+ *
+ * 默认是「语音输入」那套中性档：漏配一档时胶囊仍有可读的中性样式，
+ * 而不是变透明或继承父级。
+ */
+.creation-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-width: 0;
+	max-width: 16rem;
+	padding: 0.1rem 0.5rem;
+	border: 1px solid var(--c-creation-voice-border);
+	border-radius: 999px;
+	background-color: var(--c-creation-voice-bg);
+	font-size: 0.7rem;
+	font-weight: 500;
+	line-height: 1.7;
+	color: var(--c-creation-voice-text);
+	/* 有 `title` 的胶囊（全部档位）都该给出「可悬浮」的暗示 */
+	cursor: help;
+}
+
+/* 模型名可能很长（派生上限 40 字符），必须能省略，不能撑破卡片 */
+.creation-chip-text {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* ═══════════════ AI 参与度四档 ═══════════════ */
+
+.creation-chip--handwritten {
+	border-color: var(--c-creation-handwritten-border);
+	background-color: var(--c-creation-handwritten-bg);
+	color: var(--c-creation-handwritten-text);
+}
+
+.creation-chip--polished {
+	border-color: var(--c-creation-polished-border);
+	background-color: var(--c-creation-polished-bg);
+	color: var(--c-creation-polished-text);
+}
+
+.creation-chip--assisted {
+	border-color: var(--c-creation-assisted-border);
+	background-color: var(--c-creation-assisted-bg);
+	color: var(--c-creation-assisted-text);
+}
+
+.creation-chip--generated {
+	border-color: var(--c-creation-generated-border);
+	background-color: var(--c-creation-generated-bg);
+	color: var(--c-creation-generated-text);
+}
+
+/* ═══════════════ 模型：按厂商色相上色 ═══════════════ */
+
+/*
+ * 色相来自内联的 `--model-hue`（`deriveModelHue` 按厂商算出的角度）。
+ *
+ * 为什么用 HSL + 内联变量而不是枚举 class：厂商是开放集合，
+ * 只有色相是连续可算的维度，class 只能枚举，拼不出「任意厂商」。
+ * 饱和度和明度固定，保证一排里面任意两家看起来仍是同一个家族。
+ *
+ * `--anonymous` 是认不出厂商时的落点，直接沿用中性档（不额外写规则，
+ * 让上面的 `.creation-chip` 默认值生效），语义与 `deriveModelHue` 返回 null 对齐。
+ */
+.creation-chip--model.creation-chip--vendor {
+	border-color: hsl(var(--model-hue) 40% 72%);
+	background-color: hsl(var(--model-hue) 55% 94%);
+	color: hsl(var(--model-hue) 60% 32%);
+}
+
+.dark .creation-chip--model.creation-chip--vendor {
+	border-color: hsl(var(--model-hue) 35% 38%);
+	background-color: hsl(var(--model-hue) 30% 20%);
+	color: hsl(var(--model-hue) 55% 80%);
+}

@@ -1,6 +1,6 @@
 ---
 /**
- * Excerpt 组件（Astro 版）：文章开头的 AI 摘要。
+ * Excerpt 组件（Astro 版）：文章开头的 AI 摘要，卡片内同时承载创作声明。
  *
  * 对应 `app/components/post/Excerpt.vue`。原版是纯客户端交互（打字机 + 窄屏折叠），
  * 不做 Vue 岛：服务端直接输出**完整**摘要文本（与 Nuxt 侧 SSR 输出一致），
@@ -12,9 +12,24 @@
  *    静态产物没有 props 更新，那段逻辑只服务 Vue 的开发体验。
  * 3. `isReducedMotion` 只在渲染时读一次（见 renderExcerpt），
  *    原版额外注册的 `prefers-reduced-motion` change 监听没有可观察效果，一并省掉。
+ *
+ * ═══ 创作声明为什么并进这张卡 ═══
+ * 声明讲的是「这篇正文是怎么写出来的」，摘要讲的是「正文讲了什么」——
+ * 两件事都关乎这篇内容本身，分成两张卡会变成同屏三层卡片（标题 / 声明 / 摘要），
+ * 视觉上像三块同等重要的东西。并进摘要卡、用一条分隔线隔在**上方**，
+ * 读起来是「这张卡的抬头说明来源，下面是内容」。
+ * 声明区在摘要**展开之前**也始终可见，因为它是元信息而不是摘要的一部分。
  */
-
 import Icon from '../Icon.astro'
+import {
+	CREATION_AI_ICONS,
+	CREATION_AI_LABELS,
+	CREATION_AI_TONES,
+	CREATION_AI_DESCRIPTIONS,
+	deriveModelHue,
+	isCreationAiLevel,
+} from '../../lib/shared/creation'
+import { deriveModelIcon, deriveModelNameWithVendor } from '../../lib/shared/summaries'
 
 interface Props {
 	/** 完整长摘要，来自 `src/data/summaries.json`（loader 注入的 `summary`） */
@@ -23,9 +38,25 @@ interface Props {
 	model?: string
 	/** 同一模型的厂商图标名（`summaryModelIcon`），认不出时为空 */
 	modelIcon?: string
+	/** 摘要来源模型的完整 ID，用于算厂商色相；缺省时胶囊走中性档 */
+	modelId?: string
+	/** 创作声明：AI 参与程度 */
+	creationAi?: string
+	/** 创作声明：是否使用语音输入 */
+	creationVoice?: boolean
+	/** 创作声明：协助创作的模型完整 ID 列表 */
+	creationModels?: string[]
 }
 
-const { excerpt, model = '', modelIcon = '' } = Astro.props
+const {
+	excerpt,
+	model = '',
+	modelIcon = '',
+	modelId = '',
+	creationAi,
+	creationVoice,
+	creationModels,
+} = Astro.props
 
 const excerptConfig = {
 	animation: true,
@@ -35,6 +66,32 @@ const excerptConfig = {
 /** 胶囊文案：模型名优先，没有来源元数据时退回中性的「AI 摘要」 */
 const sourceLabel = model || 'AI 摘要'
 
+/** 摘要来源胶囊的厂商色相；认不出或没有完整 ID 时为 null（走中性档） */
+const sourceHue = deriveModelHue(modelId)
+
+const aiLevel = isCreationAiLevel(creationAi) ? creationAi : null
+
+/**
+ * 创作协助模型。空串与重复项滤掉，与 Creation 组件同一套处理。
+ *
+ * 展示名用 `deriveModelNameWithVendor`（补回被短名规则剥掉的厂商词），
+ * 因为这里同屏可能有多个模型，裸 `Chat` 认不出来源。
+ */
+const creationChips = [...new Set((creationModels ?? []).map(m => (typeof m === 'string' ? m.trim() : '')).filter(Boolean))]
+	.map((id) => {
+		const hue = deriveModelHue(id)
+		return {
+			id,
+			label: deriveModelNameWithVendor(id),
+			icon: deriveModelIcon(id),
+			tone: hue === null ? 'anonymous' : 'vendor',
+			style: hue === null ? undefined : `--model-hue:${hue}`,
+		}
+	})
+
+const hasAi = aiLevel !== null
+const hasVoice = creationVoice === true
+const hasCreation = hasAi || hasVoice || creationChips.length > 0
 ---
 
 {/* 对应原模板的 `v-if="excerpt"`：JSON 里没有该条目的 summary 时整块不输出 */}
@@ -45,6 +102,45 @@ const sourceLabel = model || 'AI 摘要'
 		data-excerpt-caret-char={excerptConfig.caret}
 		data-excerpt-animation={String(excerptConfig.animation)}
 	>
+		{/*
+			创作声明：卡片内的**上方**一行，用分隔线与摘要标题隔开。
+			它始终可见（不随摘要折叠），因为「这篇是怎么写出来的」
+			是读者在决定要不要展开摘要之前就该知道的事。
+		*/}
+		{hasCreation && (
+			<div class="ai-excerpt-creation" aria-label="创作声明">
+				<ul class="creation-chips">
+					{hasAi && (
+						<li
+							class:list={['creation-chip', `creation-chip--${CREATION_AI_TONES[aiLevel]}`]}
+							title={CREATION_AI_DESCRIPTIONS[aiLevel]}
+						>
+							<Icon name={CREATION_AI_ICONS[aiLevel]} />
+							<span>{CREATION_AI_LABELS[aiLevel]}</span>
+						</li>
+					)}
+
+					{hasVoice && (
+						<li class="creation-chip creation-chip--voice" title={CREATION_AI_DESCRIPTIONS.voice}>
+							<Icon name="tabler:microphone" />
+							<span>语音输入</span>
+						</li>
+					)}
+
+					{creationChips.map(chip => (
+						<li
+							class:list={['creation-chip', 'creation-chip--model', `creation-chip--${chip.tone}`]}
+							style={chip.style}
+							title={`${chip.label}（${chip.id}）`}
+						>
+							{chip.icon && <Icon name={chip.icon} />}
+							<span class="creation-chip-text">{chip.label}</span>
+						</li>
+					))}
+				</ul>
+			</div>
+		)}
+
 		<div class="ai-excerpt-toggle-outer">
 			<button
 				class="ai-excerpt-toggle"
@@ -55,10 +151,10 @@ const sourceLabel = model || 'AI 摘要'
 			>
 				<span class="ai-excerpt-toggle-leading">
 					<span class="ai-excerpt-toggle-sparkle"><Icon name="tabler:sparkles" /></span>
-					<span>AI</span>
+					<span>AI 摘要</span>
 				</span>
 				<span class="ai-excerpt-toggle-trailing">
-					<span class="ai-excerpt-source">
+					<span class:list={['ai-excerpt-source', sourceHue === null ? 'ai-excerpt-source--anonymous' : 'ai-excerpt-source--vendor']} style={sourceHue === null ? undefined : `--model-hue:${sourceHue}`}>
 						{modelIcon && <Icon name={modelIcon} />}
 						<span class="ai-excerpt-source-text">{sourceLabel}</span>
 					</span>
@@ -181,6 +277,23 @@ const sourceLabel = model || 'AI 摘要'
 	color: var(--c-text-2);
 }
 
+/*
+ * 创作声明行：卡片内的**最上方**，用分隔线把它与下面的摘要标题分开。
+ *
+ * 顺序上的理由：读者先知道「这篇是怎么写出来的」，再决定要不要展开摘要。
+ * 它不随摘要折叠——声明是元信息，不是摘要的一部分。
+ *
+ * 底色比卡片再浅一档（`--c-bg-3`），读作「卡片内的抬头区」，
+ * 与下面纯背景色的摘要标题形成层次，但不用描边或阴影，避免卡片里再套一张卡。
+ */
+.ai-excerpt-creation {
+	display: flex;
+	align-items: center;
+	padding: 0.5rem 1rem;
+	border-bottom: 1px solid var(--ld-border-card);
+	background-color: var(--c-bg-3);
+}
+
 .ai-excerpt-content[hidden] {
 	display: none;
 }
@@ -244,6 +357,10 @@ const sourceLabel = model || 'AI 摘要'
 /*
  * 来源胶囊：模型图标 + 模型名。
  *
+ * 配色与创作声明的模型胶囊共用一套厂商色相规则（`src/styles/creation.css`），
+ * 因为它们是同一件事的两种表述——「这段摘要出自哪个模型」。
+ * 认不出来源时走中性档（`--anonymous`），不猜颜色。
+ *
  * 图标尺寸**不单独写规则**：`main.css` 的 `:where(.iconify)` 给的是 1.2em，
  * 而胶囊自己是 0.7rem，图标自然落在 0.84rem——比正文小一档，正合适。
  * 若在这里写 `.ai-excerpt-source :where(.iconify)`，Astro 会把后代也加上本组件的
@@ -256,13 +373,26 @@ const sourceLabel = model || 'AI 摘要'
 	gap: 0.3rem;
 	min-width: 0;
 	padding: 0.1rem 0.55rem;
-	border: 1px solid var(--ld-border-card);
+	border: 1px solid var(--c-creation-voice-border);
 	border-radius: 999px;
-	background: var(--c-bg-3);
+	background: var(--c-creation-voice-bg);
 	font-size: 0.7rem;
 	font-weight: 600;
 	line-height: 1.6;
-	color: var(--c-text-2);
+	color: var(--c-creation-voice-text);
+}
+
+/* 认得出厂商时上色；色相由内联的 `--model-hue` 提供，规则与创作胶囊同源 */
+.ai-excerpt-source--vendor {
+	border-color: hsl(var(--model-hue) 40% 72%);
+	background: hsl(var(--model-hue) 55% 94%);
+	color: hsl(var(--model-hue) 60% 32%);
+}
+
+.dark .ai-excerpt-source--vendor {
+	border-color: hsl(var(--model-hue) 35% 38%);
+	background: hsl(var(--model-hue) 30% 20%);
+	color: hsl(var(--model-hue) 55% 80%);
 }
 
 /* 派生短名最长 40 字符（`deriveModelLabel` 的上限），必须能省略，不能撑破卡片 */

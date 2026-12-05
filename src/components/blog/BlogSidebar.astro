@@ -189,7 +189,7 @@ const iconNav = appConfig.footer.iconNav
 	 * 高度就自动等于那个差值，不必另写一套高度公式，也不必改 sticky 的偏移量。
 	 */}
 	<div class="sidebar-card">
-		<BlogHeader to="/" />
+		<BlogHeader to="/" compact />
 
 		<nav class="sidebar-nav scrollcheck-y" aria-label="主导航">
 			<button
@@ -473,14 +473,19 @@ const iconNav = appConfig.footer.iconNav
 .sidebar-nav {
 	flex-grow: 1;
 	/* 与卡片内站名（BlogHeader 的 1rem 侧边距）对齐 */
-	padding: 0 1rem;
+	padding: 0 1rem 0.25rem;
 	font-family: var(--font-basic);
-	font-size: 0.9em;
+	/*
+	 * 整列导航的字号。与站名块（紧凑档 1.15em 标题 / 0.75rem 副标题）一起构成
+	 * 侧栏的纵向节奏：导航项比标题小一档，读起来仍是「标题 + 条目」。
+	 */
+	font-size: 0.85em;
 	/* 同上：flex 子项不给 min-height:0 就不滚动 */
 	min-height: 0;
 
 	h3 {
-		margin: 2em 0 1em 1em;
+		/* 分组标题的上下留白同步收紧，否则每多一组就多出一整项的高度 */
+		margin: 1.4em 0 0.6em 1em;
 		font-family: var(--font-basic);
 		font-size: 1em;
 		font-weight: 700;
@@ -488,7 +493,7 @@ const iconNav = appConfig.footer.iconNav
 	}
 
 	li {
-		margin: 0.5em 0;
+		margin: 0.3em 0;
 	}
 }
 
@@ -497,13 +502,13 @@ const iconNav = appConfig.footer.iconNav
 	display: flex;
 	align-items: center;
 	gap: 0.5em;
-	padding: 0.5em 0.75em;
+	padding: 0.4em 0.7em;
 	/*
 	 * 描边**常态就要在**（透明），只有选中时上色。否则选中态多出 1px 边框，
 	 * 切页时整列导航的高度会跳一下——用背景色代替边框做不到这一点。
 	 */
 	border: 1px solid transparent;
-	border-radius: 0.75rem;
+	border-radius: 0.7rem;
 	font-family: var(--font-basic);
 	transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
@@ -630,7 +635,12 @@ const iconNav = appConfig.footer.iconNav
 :global(.sidebar-nav-item > .nav-icon) {
 	display: inline-block;
 	flex-shrink: 0;
-	font-size: 1.5em;
+	/*
+	 * 图标与字号的档位关系照抄线上（1.5em），但侧栏整体压到 0.85em 之后，
+	 * 1.5em 会重新变成「图标比字大一圈」的旧观感。1.35em 保持同样的
+	 * 图标:文字比例（1.35 / 0.85 ≈ 1.59 ≈ 原 1.5 / 0.9 ≈ 1.67 的近似值）。
+	 */
+	font-size: 1.35em;
 	/*
 	 * 显式 1em 见方，不依赖行盒计算：只写 `line-height: 1` 还差 1.34px，
 	 * `inline-block` 的基线对齐会留出下降部空隙（实测 23.31 vs 线上 21.59）。
@@ -746,10 +756,12 @@ const iconNav = appConfig.footer.iconNav
 	margin: 0.25em 0;
 }
 
-/* 子项比顶层项更紧凑；用后代选择器压过 .sidebar-nav-item，不依赖书写顺序 */
+/* 子项比顶层项更紧凑；用后代选择器压过 .sidebar-nav-item，不依赖书写顺序。
+   `.sidebar-nav` 已整体收到 0.85em，这一档若再乘 0.9 就只有 0.765em——
+   子项靠左缩进与更小的内边距表达层级就够了，字号不再二次缩水。 */
 .sidebar-subnav .sidebar-nav-item {
 	padding-inline-start: 0.5em;
-	font-size: 0.9em;
+	font-size: 1em;
 }
 
 .sidebar-subnav .sidebar-nav-item > .nav-icon {
@@ -773,10 +785,10 @@ const iconNav = appConfig.footer.iconNav
  */
 .search-btn {
 	width: 100%;
-	margin: 0 0 0.75rem;
-	padding: 0.5em 0.75em;
+	margin: 0 0 0.6rem;
+	padding: 0.4em 0.7em;
 	border: 1px solid var(--c-border);
-	border-radius: 0.75rem;
+	border-radius: 0.7rem;
 	background-color: var(--c-bg-2);
 	/* button 的 UA 样式是 text-align: center，会被内部文字继承 */
 	text-align: start;

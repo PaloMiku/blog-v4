@@ -4,8 +4,7 @@
 // 原生 type stripping 要求扩展名可解析。只在默认解析失败时补 `.ts` / `.js` /
 // `.mjs` 与目录 index，不改变任何正常解析路径。
 //
-// 与 `tests/harness-hooks.mjs` 的区别：这里不映射 `astro:content`，也不改时区——
-// 友链检测 CLI 只读纯数据模块，不需要内容集合。
+// 友链检测 CLI 只读纯数据模块，不需要内容集合；这里不映射 `astro:content`，也不改时区。
 export async function resolve(specifier, context, nextResolve) {
 	try {
 		return await nextResolve(specifier, context)
