@@ -1,37 +1,17 @@
 /**
- * 模态栈（Astro 版），对应 Nuxt 侧的 `@bikariya/modals`。
+ * 模态栈（Astro 版），对应 Nuxt 的 `@bikariya/modals`。
  *
- * ## 为什么不能照搬 `modalStore.use(() => h(Component, props), opts)`
- * Nuxt 侧栈里存的是**组件工厂**，`BikariyaModals` 再用 `<component :is>` 运行时
- * 渲染成 vnode。Astro 是构建期渲染，页面里没有「运行时把另一个组件塞进 DOM」的
- * 能力（没有组件工厂，也没有 Teleport）。所以这里的栈存的是**数据 + key**：
- * `openModal({ key, props })` 广播一个 `modal:open` 事件，由 `ModalHost.astro`
- * 在构建期把每种弹窗都静态渲染好、运行期只切显隐并灌 props。
- * 换句话说：**弹窗内容是构建期决定的，运行期只决定「哪一个开着、带什么参数」**。
+ * Nuxt 栈里存组件工厂并运行时渲染 vnode；Astro 没有组件工厂/Teleport，所以栈存
+ * **数据 + key**：`openModal({ key, props })` 广播 `modal:open`，由 ModalHost.astro
+ * 构建期静态渲染所有弹窗、运行期只切显隐并灌 props。
  *
- * ## 与 Nuxt 侧的逐条对应
- * | Nuxt | 这里 |
- * | --- | --- |
- * | `modalStore.modals` 数组 | 模块级 `stack` |
- * | `zIndex = (last?.zIndex ?? 510) + 2` | 同 |
- * | 遮罩在 `zIndex - 1`、点击关闭 | `ModalHost` 按同规则渲染 `.modal-scrim` |
- * | `close()` 先 `status='closing'`，`await promiseTimeout(duration)` 再出栈 | 同 |
- * | `onVnodeMounted` 把状态置 `open` | 入栈即 `open`（Astro 无 vnode 挂载时机） |
- * | `unique: true` 已入栈则直接 return | 同 key 不重复入栈 |
+ * `unique: true` 的 key 已在栈里时重新广播 `modal:open`（Nuxt 是直接 return）：
+ * 搜索框要求重复点击聚焦而非叠开，所以把「已在栈里」也当作聚焦信号。
  *
- * `unique` 分支比 Nuxt 多做一件事：已在栈里时**重新广播** `modal:open`。
- * Nuxt 是直接 return（此时组件不会重新聚焦），但本站的搜索框要求
- * 「重复点击应聚焦而非叠开」——`stores/search.ts` 用 `unique: true` 正是为此，
- * 所以这里把「已在栈里」也当作一次聚焦信号。
+ * 与 layout-state 是并列单例：「侧栏搜索按钮 ↔ 搜索弹窗」的联动由 SearchModal.astro
+ * 订阅 subscribeLayout() 完成。
  *
- * ## 与 layout-state 的关系
- * 两者是**并列**的单例，不是主从：模态栈不知道自己为什么被打开。
- * 「侧栏搜索按钮 ↔ 搜索弹窗」这条联动由 `SearchModal.astro` 订阅
- * `subscribeLayout()` 完成，与 `stores/search.ts` 里的 `watch` 位置对等。
- *
- * ## 作用域
- * 只应由 `.astro` 组件的 `<script>`（客户端）import，
- * 与 `layout-state.ts` 同理：模块顶层不碰 `document`，只在函数体内访问。
+ * 只应由 .astro 的 `<script>` import：模块顶层不碰 document，只在函数体内访问。
  */
 
 /** 弹窗的开关状态。`closing` 期间弹窗仍在 DOM 里，播退场动画 */
@@ -64,14 +44,7 @@ export interface ModalOpenOptions<P> {
 	duration?: number
 }
 
-/**
- * `ModalHost.astro` 需要为每种弹窗预渲染一块遮罩，
- * 所以「有哪几种弹窗」是一份共享常量，宿主与组件都从这里取，避免两处写错。
- *
- * ⚠️ `settings` 键已随设置面板整体移除（2026-11-09）：面板组件 `SettingsPanel.astro`
- * 与配套的 `user-settings.ts` 已删除，面板要重写。`MODAL_KEYS` 是**构建期**常量，
- * 重写面板时把它加回这个数组即可，铺满视口的遮罩会自动跟着回来。
- */
+/** ModalHost 需为每种弹窗预渲染遮罩，宿主与组件共用这份常量避免写错 */
 export const MODAL_KEYS = ['search', 'lightbox'] as const
 
 export type ModalKey = typeof MODAL_KEYS[number]
@@ -365,10 +338,6 @@ export function bindModalGlobals() {
 		}
 	})
 
-	/*
-	 * 与 `layout-state.ts` 同一时机：静态站整页跳转由浏览器卸载完成，
-	 * 栈自然消失，但先清一次可以避免退场定时器在旧文档上回调。
-	 * 若以后接入 ClientRouter 客户端路由，这一行就是对应的复位点。
-	 */
+	// 切页前复位：避免退场定时器在旧文档上回调
 	document.addEventListener('astro:before-swap', resetModals)
 }

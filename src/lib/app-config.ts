@@ -1,27 +1,10 @@
 /**
- * Nuxt 侧 `app/app.config.ts` 的 Astro 版本。
+ * Nuxt 侧 `app/app.config.ts` 的 Astro 版本，只显式列出被读取的键。
  *
- * 分批迁入，每批只加实际被消费到的字段：
- * 1. 内容组件（Phase 2）：`title` / `header` / `component`
- * 2. 站点外壳（Phase 3）：`nav` / `footer` / `themes`
- * 3. 页面级：`stats` / `pagination` / `link` 已迁入；`slide` 尚未迁入；
- *    `excerpt` 的 label 属集成文案，真相源在 `src/config/integrations.ts`
- *
- * 注意：Nuxt 的 `useAppConfig()` 在运行时可被覆盖，这里是构建期常量。
- * 另注意 Nuxt 侧是 `...blogConfig` 展开 + 同名字段覆盖，本文件只显式列出被读取的键。
- *
- * ⚠️ **本文件必须能在浏览器里求值。**
- * `BlogStats.astro` / `Excerpt.astro` 的 `<script>` 都会
- * import 它。曾经这里用 `node:fs` + `process.cwd()` 读版本号，构建日志因此报
- * `Module "node:fs" has been externalized for browser compatibility`；
- * 更早一版没有 `typeof process` 探测，直接让 66/67 个页面抛
- * `ReferenceError: process is not defined`。
- *
- * 改成静态 `import ... from '*.json'`：Vite 在**构建期**把 JSON 内联进产物，
- * 运行时不再有任何 Node 依赖，服务端与客户端拿到的是同一个值。
- * （早前注释说「避免依赖 resolveJsonModule」——那是纯 tsc 的顾虑，Vite 原生支持。）
+ * ⚠️ 本文件必须能在浏览器求值：`BlogStats.astro` / `Excerpt.astro` 的 `<script>`
+ * 都会 import 它，所以版本号走静态 JSON import（Vite 构建期内联），
+ * 不能引入 `node:fs` / `process` 等运行时 Node 依赖。
  */
-// title / subtitle 与 Nuxt 侧一致，来自根 blog.config（Nuxt 侧是 `...blogConfig` 展开进来的）
 import { Temporal } from 'temporal-polyfill'
 import blogConfig from '../config/blog'
 import { icp, themeVersion } from '../config/site-meta'

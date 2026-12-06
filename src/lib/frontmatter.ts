@@ -74,7 +74,7 @@ export function emptyFrontMatter(): AdminFrontMatter {
  */
 export function splitFrontMatter(body?: string): { raw: string, content: string } {
 	const text = body ?? ''
-	// 开头允许一个 BOM / 空行外的首个字符必须是 `-`
+	// 只认文件开头的 --- 围栏
 	const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
 	if (!match)
 		return { raw: '', content: text }

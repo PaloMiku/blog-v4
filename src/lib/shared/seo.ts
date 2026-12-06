@@ -1,25 +1,11 @@
 /**
  * meta description 的截断规则（纯函数，无 node / astro 依赖）。
  *
- * ═══ 为什么独立成一个文件 ═══
+ * 截断规则供生成期与渲染期共用——两份实现一旦漂移，门禁只校验 JSON 不校验渲染路径，
+ * 会出现「门禁全绿但产物 meta description 超长」的静默失败。
  *
- * 这套规则此前**逐字存在两份**：
- *
- * - `src/layouts/Base.astro` 的模块私有副本（渲染期，meta / og:description）
- * - `src/lib/shared/summaries.ts` 的导出版（生成期，`summary-core.mjs` 的
- *   `parseSummaryResponse` 用它兜底）
- *
- * 两份漂移的失败模式是静默的：生成期截到 140、渲染期截到 160 时，
- * 「什么算超长」的判断已经分叉，而 `check-summaries` 只校验 JSON 里的 `seo`
- * 是否 ≤ `SEO_DESCRIPTION_MAX`，**不校验渲染路径**——于是门禁全绿，
- * 只有产物里的 meta description 偶发超长。生成和渲染共用同一份截断规则。
- *
- * ⚠️ 本模块刻意**不放** `readSummaries` / `hashSource`。那两个带 `node:fs` /
- * `node:crypto`，而 `Base.astro` 是全站 68 页共用的根布局——把 node 内置依赖
- * 引进根作用域，等于邀请客户端 `<script>` 去 import barrel，而历史上
- * `SearchModal.astro` / `Comment.astro` 的做法是**内联复制**（见那两处的注释：
- * 「升级时需与源同改」）。那两份副本正是这种复制繁殖出来的，
- * 所以这里只收纯函数，别把 IO 也拖进来。
+ * ⚠️ 本模块只放纯函数，刻意不放 `readSummaries` / `hashSource`（带 node:fs / node:crypto）：
+ * Base.astro 是全站共用的根布局，把 node 依赖引进根作用域会波及客户端脚本。
  */
 
 /**

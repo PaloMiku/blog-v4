@@ -18,10 +18,8 @@
  *   1. `pointerdown` / `keydown` / `focusin`（捕获阶段、passive）→ 刷新缓存。
  *      任何用户触发的重排都必然先经过这三者之一，这是最稳的取样点。
  *   2. `scrollend` / `resize`（passive、rAF 节流）→ 刷新缓存，
- *      否则「先滚动再点排序」会拿到过期的坐标。
- *      用 `scrollend` 而非 `scroll`：FLIP 只在 DOM 变更时消费快照，滚动途中的
- *      坐标没有任何消费者，逐帧量全表是纯浪费（`/archive/` 有 214 个条目）。
- *      不支持 `scrollend` 的浏览器（Safari < 26.2）退回 `scroll`，见下方实现处的注释。
+ *      否则「先滚动再点排序」会拿到过期的坐标。用 `scrollend` 而非 `scroll`：
+ *      FLIP 只在 DOM 变更时消费快照，滚动途中逐帧量全表是纯浪费；不支持时退回 `scroll`。
  *   3. 元素自己带入场动画或尺寸变化时，公开的 `refresh()` 供页面主动调用。
  *   4. 每轮动画结束后自动刷新一次。
  *
@@ -29,10 +27,9 @@
  * `previous === undefined` 的同一条路径：短距离淡入。
  *
  * ## 快速连点时从动画当前位置接续
- * WAAPI 的 `fill: 'forwards'` 会让 transform 一直挂着，此时 `getBoundingClientRect()`
- * 返回的**就是动画当前帧的位置**——这正是 Vue 版注释里「快速连续排序也从动画的当前位置接续」
- * 的实现原理。因此**动画进行中再次触发时忽略缓存、直接实时重测**
- * （见下方 `running` 分支），缓存只服务于「尚未开始动画的第一次更新」。
+ * WAAPI 的 `fill: 'forwards'` 让 transform 一直挂着，此时 `getBoundingClientRect()`
+ * 返回的就是动画当前帧位置。因此动画中再次触发时忽略缓存、实时重测
+ * （见 `running` 分支），缓存只服务于尚未开始动画的第一次更新。
  *
  * ## 序列化：一次用户操作只产生一次动画
  * MutationObserver 对同一批同步变更只回调一次，但 `archive.astro` 的排序脚本
@@ -40,13 +37,11 @@
  * 故所有触发统一收敛到一个 rAF 里的 `run()`；动画期间到来的变更合并为
  * 「结束后再跑一轮」，不排队、不叠加。
  *
- * ## isomprhic 安全
- * 模块顶层**不触碰** `document` / `window` / `matchMedia`，全部访问都在函数体内。
- * 原因见 `git: a4603b0^:docs/astro-phase1-findings.md` §39：本项目出过「服务端模块被 import 进
- * 客户端产物」的错，`astro build` 的 SSR 阶段会因为顶层 `document` 直接崩。
- * 因此这个模块可以被 `.astro` 的 frontmatter 无条件 import 而不出事。
+ * ## isomorphic 安全
+ * 模块顶层不触碰 `document` / `window` / `matchMedia`，全部访问都在函数体内，
+ * 这样 .astro 的 frontmatter 可以无条件 import（SSR 阶段不会因顶层 document 崩）。
  *
- * 依赖只用 Web Animations + `es-toolkit`，与 Nuxt 侧一致。
+ * 依赖只用 Web Animations + `es-toolkit`。
  */
 import { once } from 'es-toolkit/function'
 
@@ -274,9 +269,8 @@ export function initListTransition(
 	 * 代价是滚动期间的快照会偏旧，但「先滚动、后点击」这条路径由上面的
 	 * `pointerdown` 取样点兜住（点击前必然先刷新一次），正确性不依赖这里。
 	 *
-	 * ⚠️ `scrollend` 的支持面比想象的窄：Chrome 114 / Firefox 109 / **Safari 26.2**。
-	 * Safari 用户会长期走 `scroll` 退路，所以两条分支都必须保持正确，
-	 * 不要按「迟早都会支持」把它删掉。
+	 * ⚠️ `scrollend` 支持面较窄，部分浏览器长期走 `scroll` 退路，
+	 * 两条分支都必须保持正确，不要按「迟早都会支持」删掉退路。
 	 */
 	const hasScrollEnd = 'onscrollend' in window
 	// rAF 合并仍然保留：`scroll` 分支逐帧触发，退路下它承担节流；

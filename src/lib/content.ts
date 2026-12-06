@@ -2,13 +2,7 @@ import type { CollectionEntry } from 'astro:content'
 import { getCollection } from 'astro:content'
 import blogConfig from '../config/blog'
 
-/**
- * 站点内容查询辅助层。
- *
- * Nuxt 侧用 `@nuxt/content` 的 SQL 式 API（`queryCollection` / `queryCollectionItemSurroundings`），
- * Astro 内容层是纯 JS 查询，这里把等价语义实现为构建期函数。
- * 63 篇规模下无性能问题。
- */
+/** 站点内容查询辅助层：把 Nuxt 的 @nuxt/content SQL 式查询实现为构建期纯 JS 函数 */
 
 export type ContentEntry = CollectionEntry<'content'>
 
@@ -27,7 +21,7 @@ export function toPath(entry: ContentEntry): string {
  * 对应 Nuxt 的 `queryCollection('content').where('stem', 'LIKE', 'posts/%').order('date', 'ASC')`。
  */
 export function getPostsSorted(): Promise<ContentEntry[]> {
-	return getCollection('content').then(list => list.filter(e => e.data.isPost).sort(byDateAsc))
+	return getCollection('content').then((list: ContentEntry[]) => list.filter((e: ContentEntry) => e.data.isPost).sort(byDateAsc))
 }
 
 /**
@@ -58,8 +52,8 @@ export async function getSurroundings(currentId: string): Promise<{
 export async function getByCollection(key: string | undefined): Promise<ContentEntry[]> {
 	if (!key)
 		return []
-	const list = await getCollection('content')
-	return list.filter(e => e.data.collection === key).sort(byDateAsc)
+	const list: ContentEntry[] = await getCollection('content')
+	return list.filter((e: ContentEntry) => e.data.collection === key).sort(byDateAsc)
 }
 
 /**
@@ -77,16 +71,11 @@ export async function getByCollection(key: string | undefined): Promise<ContentE
  * 这里只负责**实现**判据，不定义「什么算相关」。
  *
  * ## 破平与「零分候选」
- * 分数相同时依次比 `recommend`（大者前，缺省视为 0，与 `getRecommended` 同一约定）
- * → `date`（新者前）。第三键 date 是必须的：38 篇文章里有 23 篇的 top1 是并列的
- * （同分类的文章大量共享首分类），不破平的话同一个输入会拿到任意顺序，
- * 「同一篇文章的推荐每次构建都一样」这条性质就不成立了。
+ * 分数相同时依次比 `recommend`（大者前，缺省视为 0）→ `date`（新者前）。
+ * date 破平是必须的：大量文章共享首分类，不破平则同一输入每次构建顺序不定。
  *
- * 排序**不设门槛**：分数为 0 的候选不是被丢弃，而是排在有分的之后，
- * 于是 `limit` 个位置总能填满。实测 38 篇文章里有 3 篇与**所有**其它文章零重叠
- * （既不同分类、也无共同标签、不在合集里），若把 0 分当不合格，这三篇的推荐块
- * 会渲染成空的——空块比「勉强相关的几篇」更糟，它让读者以为站内没有更多内容。
- * 它们最终拿到的是最近发布的文章，因为 0 分组内部仍按 recommend → date 破平。
+ * 排序不设门槛：0 分候选排在有分之后而非丢弃，保证 `limit` 个位置总能填满——
+ * 空推荐块比「勉强相关的几篇」更糟，会让读者以为站内没有更多内容。
  */
 export async function getRelated(currentId: string, limit = blogConfig.article.related.limit): Promise<ContentEntry[]> {
 	const posts = await getPostsSorted()
@@ -96,11 +85,7 @@ export async function getRelated(currentId: string, limit = blogConfig.article.r
 
 	const weights = blogConfig.article.related
 
-	/*
-	 * 草稿排除。与 `stats.ts` 的 `includePaths` 语义对齐（`lib/frontmatter.ts:52`
-	 * 写的是「勾选后不进入列表与订阅源」）：推荐块是「站内还有这些」，把草稿推给
-	 * 读者等于提前泄露未发布内容。
-	 */
+	// 草稿排除：推荐块是「站内还有这些」，把草稿推给读者等于泄露未发布内容
 	const candidates = posts.filter(e => e.id !== currentId && !e.data.draft)
 
 	const scored = candidates
@@ -141,12 +126,8 @@ function withinDays(a: string | undefined, b: string | undefined, days: number):
 
 /**
  * `YYYY-MM-DD` 前缀 → 数字三元组（年、月、日）。不可解析时返回 `null`。
- *
- * ⚠️ 必须同时接受**空格与 `T` 两种分隔符**：原实现用 `split(/[- ]/)`，遇
- * `2025-11-04T18:30:00` 会得到 `[2025, 11, NaN]`，于是「不可解析」被判真、
- * 返回 null，进而让调用方的 `recency` 权重**静默归零**——没有任何报错。
- * 一条带引号的 frontmatter 日期（`date: "2025-11-04T18:30:00"`，YAML 给字符串而非
- * `Date`，绕过了 schema 的格式化）就能触发，因此字符串形式也必须正确参与新近度计算。
+ * 只取前 10 字符，所以空格与 `T` 两种分隔符都能正确解析——带引号的 frontmatter
+ * 日期字符串也必须参与新近度计算，否则 recency 权重会静默归零。
  */
 function dateParts(value: string): [number, number, number] | null {
 	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())
@@ -158,16 +139,9 @@ function dateParts(value: string): [number, number, number] | null {
 /**
  * 两个 `YYYY-MM-DD` 日期相隔的天数（绝对值向下取整），任一串缺失或不可解析时返回 null。
  *
- * ⚠️ frontmatter 的日期是**裸墙钟**（无时区），schema 已把它还原成字符串原样
- * （见 `content.config.ts` 的 `toDateStringFromUtc`）。这里只做「日期部分之间」的
- * 相减，两侧都不带时区，相减结果与真实时间差一致，因此**不需要**也不能引入
- * 时区转换——任何带瞬间的日期类型（`Temporal.ZonedDateTime` / `Instant`）都会引入
- * 构建机时区依赖，正是 PostFooter 注释里记的那次 2026-10-03 事故的成因。
- *
- * 另：**刻意不用 `Temporal.PlainDate`**。它虽然只解析日历日、不涉及时区，
- * 但 `temporal-polyfill` 在本仓库有过一次代价记录（`Excerpt.astro` 头注：顶层 import
- * 让 56 KB 的 polyfill 进了客户端 chunk）。这里只需要「取前 10 个字符再拆」，
- * 一个正则足够，不值得为它拉进一个依赖。
+ * frontmatter 日期是裸墙钟（schema 已还原为字符串），只做日期部分相减即可；
+ * 不能引入带瞬间的日期类型，否则会带入构建机时区依赖。
+ * 也不用 `Temporal.PlainDate`——这里只需取前 10 字符再拆，不值得为此拉进 polyfill。
  */
 function daysBetween(a: string | undefined, b: string | undefined): number | null {
 	if (!a || !b)

@@ -16,20 +16,9 @@
  * 只应由 `.astro` 组件的 `<script>`（客户端）import。
  * frontmatter 是构建期代码，import 本模块会把 `document` 访问带进 SSR 阶段。
  *
- * ## 遗留取舍
- * - `avoidTargets` / `useAvoidTransform` 未移植。Nuxt 侧只有 `pages/archive.vue`
- *   和 `partial/Pagination.vue` 注册避让目标。这**不是**因为「外壳自身从不注册」
- *   （origin 是面板、注册的是目标方，原先的注释把两者搞混了），
- *   而是因为面板与这些目标**几何上永不重叠**——已用 CDP 在
- *   1600×1000 与 390×844 两个视口、四个滚动状态、七个页面上量过，
- *   `#blog-panel` 的 transform 恒为 `none`。逐条数字见 `BlogPanel.astro` 顶部注释。
- *   结论：在当前站点上省略它与线上不可区分，但这是几何巧合而非不变式。
- * - 搜索态 `'search'` 是**联动**，不是「只切状态、不打开任何 UI」。此前的注释
- *   说真正的搜索弹层要等 Phase 4，那是错的：`popover/SearchModal.astro` 已经
- *   订阅本状态，进入时调 `openModal({ key: 'search' })`、离开时调
- *   `closeModalByKey('search')`（双向，见该文件「与布局状态的双向联动」一段，
- *   `lib/modal.ts:198` 的注释也记着这条关系）。模态栈已是实装，Phase 4 剩下的
- *   是 vue-tippy 一类浮层，与这条链路无关。
+ * 遗留取舍：`avoidTargets` / `useAvoidTransform` 未移植——面板与注册目标几何上不重叠，
+ * 省略它与线上不可区分，但这是几何巧合而非不变式。
+ * 搜索态 `'search'` 是联动：SearchModal.astro 订阅本状态，进出时开/关搜索弹窗。
  */
 export type LayoutState = 'none' | 'sidebar' | 'aside' | 'search' | 'lightbox'
 
@@ -37,13 +26,9 @@ export type LayoutState = 'none' | 'sidebar' | 'aside' | 'search' | 'lightbox'
  * 两侧栏各自的「多窄以下成为抽屉」断点。**唯一的定义处。**
  *
  * ## 为什么它必须只有一份
- * 同一个数字此前出现在三处，且彼此只靠注释保持一致：
- *   - `src/layouts/Blog.astro` 的 `<style>` 里的 `@media`（决定盒子是常驻列还是抽屉）
- *   - `src/layouts/Blog.astro` 的 `COLUMNS`（决定 `aria-hidden` / `inert`）
- *   - `src/layouts/Blog.astro` 的 `<style>` 注释（`hide-above-*` 工具类）
- * 一旦漂移，症状是**「抽屉已经滑出画布却仍可 Tab 进去」**：CSS 认为它是抽屉，
- * JS 认为它是常驻列，于是收起时没有写 `inert`——正是 `applyColumnVisibility()`
- * 存在的理由被自己捅穿。
+ * CSS 的 `@media`（盒子常驻列还是抽屉）与 JS 的 `aria-hidden` / `inert` 若各写一份、
+ * 只靠注释同步，一旦漂移就会出现「抽屉已滑出画布却仍可 Tab 进去」：CSS 认为是抽屉，
+ * JS 认为是常驻列，收起时没写 inert。
  *
  * ⚠️ 两处 `@media` 真的**要各写一次**（媒体查询条件里不能插值 `var()`，
  * 所以全站断点只能靠字面量 + 门禁把住，见 `scripts/check-breakpoints.mjs`），
@@ -154,10 +139,6 @@ export function bindLayoutGlobals() {
 			toggleLayout(btn.getAttribute('data-layout-toggle') as LayoutState)
 	})
 
-	/*
-	 * Nuxt 侧是 `router.beforeEach(close)`。静态站整页跳转由浏览器卸载完成，
-	 * 状态自然复位；但若以后接入 Astro 的 ClientRouter 客户端路由，
-	 * 这一行就是对应的复位时机。两种情况都安全，故保留。
-	 */
+	// 切页前复位布局状态
 	document.addEventListener('astro:before-swap', closeLayout)
 }

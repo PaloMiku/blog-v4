@@ -1,44 +1,15 @@
 /**
- * astro-icon 的 symbol 会被页面自己的「整块替换」误杀。
+ * 在整块替换子树前，把 astro-icon 的 symbol 定义搬到常驻宿主。
  *
- * ═══ astro-icon 1.2.0 的输出形状 ═══
- * 每个图标实例渲染成
+ * astro-icon 每个图标实例渲染成 `<svg><symbol id="ai:…"/>…<use href="#ai:…"/></svg>`，
+ * symbol 定义全局只有一份（挂在文档顺序第一个用到该图标的 svg 上），其余都是 `<use>`。
+ * `<use>` 按文档级 id 解析，所以首屏卡片被 `replaceChildren` 换掉时，它携带的 symbol
+ * 一并消失，所有引用同时变空白——且是解析期变化，MutationObserver 抓不到。
+ * 不能给每个实例补 symbol（id 重复），也不能运行时重建字形（数据在构建期）；
+ * 只能替换前把定义捞到不会被替换的宿主，`<use>` 解析不关心 symbol 在哪个 svg 里。
  *
- *     <svg class="iconify" data-icon="tabler:pencil-minus">
- *       <symbol id="ai:tabler:pencil-minus"><path …/></symbol>   ← 只有「首次出现」的那一个带
- *       <use href="#ai:tabler:pencil-minus"></use>
- *     </svg>
- *
- * 也就是说 **symbol 定义全局只有一份，挂在文档顺序里第一个用到该图标的 `<svg>` 上**，
- * 其余实例全是纯 `<use>`。`<use>` 按文档级 id 解析，所以只要那一份还在，48 个引用都成立；
- * 它一旦没了，全部引用同时变空白（不是某个图标坏，是整批）。
- *
- * astro-icon 1.2.0 的 `IntegrationOptions` 只有 `include` / `iconDir` / `svgoOptions`
- * （见 `node_modules/astro-icon/typings/integration.d.ts`），**没有**「统一挂到一个共享
- * sprite 容器」的开关，所以这件事只能在应用侧兜。
- *
- * ═══ 实际踩到的两处 ═══
- * 首页 `?page=2` 与归档页的重排都走 `menu.replaceChildren(...)`，而首屏那张卡恰好
- * 持有 `ai:tabler:pencil-minus` 与 `ai:tabler:pilcrow` 的定义（文档顺序上它排在
- * OrderToggle 的分类下拉之后，所以分类图标 `tabler:bulb` 的定义在 `<menu>` 之外，
- * 幸存下来——**这正是「只有日期图标和字数图标消失、分类图标还在」的原因**）。
- *
- * 实测（2026-10-03，Chrome headless，localhost:4321）：
- *   首屏   document 内 symbol 54 个
- *   翻页后 document 内 symbol 52 个，`#ai:tabler:pencil-minus` 查不到，
- *          `use.getBBox()` = [0, 0]；而分类图标 `useBox` = [18, 18] 正常。
- * 时间线上是渲染完成后约 150 ms 内发生的**解析期**变化，MutationObserver 记录不到
- * 任何移除事件——所以别指望用 observer 抓它。
- *
- * ═══ 为什么是「搬走」而不是别的 ═══
- * - 不能让每个实例各带一份 symbol：id 重复，HTML 体积按实例数翻倍。
- * - 不能在脚本里补 cid / 重建字形：字形数据在构建期，运行时拿不到。
- * - `<use>` 按**文档级** id 解析，symbol 搬到哪个 `<svg>` 里都一样成立。
- *   所以只需在替换子树**之前**把定义捞到一个不会被替换的宿主。
- *
- * ⚠️ 宿主不能用 `display:none`：它装的是 `<symbol>`，而部分浏览器在祖先 `<svg>`
- * 处于 `display:none` 时不给 `<use>` 展开影子树。这里用零尺寸 + `aria-hidden`
- * 这个 sprite sheet 的常规藏法，实测两种写法都能正常渲染。
+ * ⚠️ 宿主不能用 `display:none`：部分浏览器在祖先 svg 隐藏时不展开 `<use>` 影子树，
+ * 这里用零尺寸 + `aria-hidden` 的常规 sprite sheet 藏法。
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg'

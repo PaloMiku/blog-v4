@@ -3,27 +3,14 @@
  *
  * ## 为什么不能直接用 `lib/shared.ts`
  *
- * `lib/shared.ts` 转出了 `shared/utils/*` 的全部四个模块，而其中两个会把
- * 非纯函数的东西拖进客户端 chunk：
+ * 该桶 re-export 的 `shared/time.ts` 顶层引入整个 blog 配置、`shared/link.ts` 依赖
+ * `parse-domain`，两者都会把非纯依赖拖进客户端 chunk 且摇不掉。
+ * 因此会进浏览器 bundle 的代码只能从本文件取，或就地内联。
  *
- * | 模块 | 顶层依赖 | 后果 |
- * | --- | --- | --- |
- * | `lib/shared/time.ts` | 顶层引入整个 blog 配置（`../../config/blog`） | 整个 4.4 KB 站点配置进客户端包（摇不掉） |
- * | `lib/shared/link.ts` | 顶层依赖 `parse-domain` | 拖进一整个域名解析库，而这里只需要取个主域名 |
+ * - `<script>`（打包到客户端）→ 用本文件
+ * - Astro frontmatter（只构建期跑）→ 用 `lib/shared.ts`，无此顾虑
  *
- * 实测教训：从 `lib/shared.ts` import 一个 5 行的 `safelyDecodeUriComponent`，
- * 客户端 chunk 会多出 4.4 KB。因此凡是**会进浏览器 bundle** 的代码，
- * 只能从本文件取，或自行内联实现。
- *
- * ## 什么时候用哪个
- *
- * - `<script>` 里（会打包到客户端）→ 用本文件，或就地内联
- * - Astro frontmatter 里（只在构建期跑）→ 用 `lib/shared.ts`，无此顾虑
- *
- * 另注：`lib/shared/icon.ts` 的 `getDomainIcon` 依赖 `lib/shared/link.ts` 的
- * `getDomain` / `getMainDomain`，而后者又依赖 `parse-domain`（本项目的正式依赖）
- * 与内联的 `isPathFile` 扩展名白名单（原先来自 `site-config-stack`，已内联）。
- * 整条链是纯 JS、可在浏览器跑，但体积不划算，因此下面给出一份自包含实现。
+ * 下面给出自包含的域名处理实现，避免把整条 parse-domain 链带进客户端。
  */
 
 const ESCAPE_MAP: Record<string, string> = {

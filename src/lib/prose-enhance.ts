@@ -201,27 +201,12 @@ function onTableToggle(event: Event) {
  * 外链显示域名、内链显示解码后的 href——文案由 plugins/prose.ts 在构建期
  * 算好写进 `data-tip`，这里只做显隐。
  *
- * ⚠️ 不引入 tooltip 第三方库，浮层用 `.tippy-box` / `.tippy-content` 类名复刻
- * 以复用 main.css 既有样式。定位策略：`position: absolute` +
- * 实测偏移，而不是 fixed + 视口翻转。代价是链接贴着视口上沿时浮层会被裁掉
- * 一角——Comment.astro 的浮层也是同样的取舍。
+ * ⚠️ 不引入 tooltip 第三方库，浮层用 `.tippy-box` / `.tippy-content` 类名复刻以复用
+ * main.css 既有样式。定位用 `position: absolute` + 偏移而非 fixed + 视口翻转，
+ * 代价是链接贴视口上沿时浮层会被裁掉一角。
  *
- * ═══ 为什么这 4 处浮层没有抽成共享模块（2026-10-08 复核，别再试一次）═══
- * `partial/Dropdown.astro`、`post/Comment.astro`、`content/FeedCard.astro`
- * 也都用 `.tippy-box` + `.tippy-content`，看着像同一套东西抄了 4 遍，
- * 但逐个读过之后它们的**定位坐标系、宿主元素、markup 形状全都不同**，
- * 抽 `showTip`/`hideTip` 只会得到一个四维配置对象，不是去重：
- *
- *   Dropdown   纯 CSS 定位（`position:absolute; top:100%; left:0`），**没有任何 JS 定位**；
- *              面板留在组件内，不传送到 body。
- *   Comment    JS 定位，但坐标系是 **section 局部**（`rect.bottom - sectionRect.top`），
- *              不传送到 body。
- *   FeedCard   `position: fixed` + 视口上沿翻转 + 左右夹边，且**开时传送到 body、
- *              关时搬回 wrapper**；另外它**没有 `.tippy-content` 这层壳**。
- *   本文件     运行时 `createElement` + `position:absolute` + **页面绝对坐标**
- *              （`scrollX/scrollY`）+ 挂 body + 单例重挂。
- *
- * 真正共享的只有类名与 `hidden` 开关那几行，抽象收益为负。
+ * 与 Dropdown / Comment / FeedCard 的浮层看着相似，但定位坐标系、宿主元素、
+ * markup 形状都不同，抽共享模块只会得到多维配置对象，收益为负。
  */
 let linkTip: HTMLElement | null = null
 
@@ -322,10 +307,8 @@ function onFocusIn(event: Event) {
  *
  * ## 为什么换掉段落按钮
  *
- * 旧实现给每个 `.prose-paragraph` 注入一颗 hover 才显现的按钮，点击后**整段**进评论区。
- * 问题有三个：只有桌面指针设备能用（触屏完全看不到）、只能引整段（想引半句没办法）、
- * 每段都藏一颗按钮（34 段 × 1 颗，正文右侧因此长期留 1.8em 的空白）。
- * 划选菜单把入口收进浏览器原生的「选中文字」这个动作里，三个问题一起消失。
+ * 旧实现给每段注入 hover 按钮、点击引整段：触屏不可用、不能引半句、每段常驻一颗按钮。
+ * 划选菜单把入口收进浏览器原生的「选中文字」动作，三个问题一起消失。
  *
  * ## 为什么用 mouseup / selectionchange 而不是 mouseup 一处
  *
@@ -364,11 +347,10 @@ let menuSelection = ''
  *
  * sprite（`symbol#ai:*`）是按页隔离的，只含本页渲染过的图标；
  * 菜单在客户端才创建，构建期没有对应节点，硬写 `#ai:tabler:copy`
- * 会在没渲染过该图标的页面上画出**空白**且不报错（`prose-enhance.ts`
- * 旧注释记的正是这个坑）。
+ * 会在没渲染过该图标的页面上画出空白且不报错，因此用内联路径。
  *
- * 代价是图标数据复制自 `@iconify-json/tabler`（MIT），因此必须与源包逐字一致——
- * `scripts/check-prose-layer.mjs` 会拿这份常量与包内数据比对，漂移即红。
+ * 图标数据复制自 `@iconify-json/tabler`（MIT），须与源包逐字一致：
+ * `scripts/check-prose-layer.mjs` 会比对，漂移即红。
  */
 const MENU_ICONS: Record<string, string> = {
 	'copy': '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M7 9.667A2.667 2.667 0 0 1 9.667 7h8.666A2.667 2.667 0 0 1 21 9.667v8.666A2.667 2.667 0 0 1 18.333 21H9.667A2.667 2.667 0 0 1 7 18.333z"/><path d="M4.012 16.737A2 2 0 0 1 3 15V5c0-1.1.9-2 2-2h10c.75 0 1.158.385 1.5 1"/></g>',
@@ -477,10 +459,8 @@ function hideSelectionMenu() {
 	/*
 	 * ⚠️ 必须先摘掉 `is-entering`。
 	 *
-	 * `&[data-anchor='top'].is-entering` 的特异性是 (0,3,0)，而 `&.is-leaving` 只有
-	 * (0,1,0)——两个类同时在身上时，**入场动画会压过退出动画**，菜单不是缩回去
-	 * 而是直接消失（`hidden` 一挂就没了）。实测只在动画进行中点击才会撞上，
-	 * 但那时正是用户最常操作的时刻。
+	 * `.is-entering` 的特异性高于 `.is-leaving`，两类同时在身上时入场动画会压过
+	 * 退出动画，菜单直接消失而非缩回——必须先摘掉 `is-entering`。
 	 */
 	menu.classList.remove('is-entering')
 	menu.classList.add('is-leaving')
@@ -619,7 +599,7 @@ function onSelectionMenuClick(event: Event) {
 /** 拖选是否进行中。`mousedown` 置真，`mouseup` 置假。 */
 let dragging = false
 
-/** 键盘划选的落定延时：按键连发间隔约 30–50ms，120ms 足以区分「还在按」和「停了」。 */
+/** 键盘划选的落定延时：120ms 足以区分「按键连发还在继续」和「已经停了」。 */
 const KEYBOARD_SETTLE_MS = 120
 let keyboardTimer: number | undefined
 
@@ -664,18 +644,9 @@ function onSelectionChange() {
 /**
  * 按下鼠标 / 手指：进入拖选态，先收起菜单。
  *
- * ⚠️ **必须排除菜单自身**。这条监听挂在 `document` 上，用户点「引用」按钮时
- * 它同样会触发；不排除的话顺序是这样：
- *
- *   1. `mousedown` 落在按钮上 → `dragging = true` + `hideSelectionMenu()`
- *   2. 按钮当场被 `hidden`（`hideSelectionMenu` 里做的事），
- *      它从渲染树里消失，**`mouseup` 与随后的 `click` 都落不到它身上**
- *   3. 于是「引用」永远没反应，连菜单都没了
- *
- * 症状就是「点了引用毫无动静」——而且只在真机上手点才复现，
- * 脚本里直接对按钮派发 click 不会经过这条 mousedown，测不出来。
- *
- * 判据与 `onSelectionEnd` 用同一个 `.closest()` 写法，两处必须一起维护。
+ * ⚠️ 必须排除菜单自身：监听挂在 document 上，点「引用」按钮也会触发；
+ * 若不排除，mousedown 会先 hidden 掉按钮，随后的 mouseup/click 落不到它身上，
+ * 「引用」就毫无反应。判据与 `onSelectionEnd` 同一个 `.closest()` 写法，需一起维护。
  */
 function onDragStart(event: Event) {
 	if ((event.target as HTMLElement | null)?.closest?.(`.${SELECTION_MENU}`))

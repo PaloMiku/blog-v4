@@ -8,10 +8,8 @@ import { getAllContent } from './content'
  * `/api/stats` 端点与 `BlogStats` 组件的 `stats` prop 共用本模块，
  * 保证「页面上的数字」与「公开 JSON」永远是同一份数据，不会各自漂移。
  *
- * 已知与 Nuxt 版的偏差（沿用 Astro 端点原有行为，未改动）：
- * Nuxt 的年份取 `toZonedTemporal(post.date || '').year`，且只看 `date`；
- * 这里取 `date || published` 的前四位。对 `2024-03-07 19:24:26` 这类字面量
- * 两者结果一致，改动会牵动已发布的 JSON，故保留原样。
+ * 已知偏差（沿用原行为）：年份取 `date || published` 的前四位，而 Nuxt 取
+ * `toZonedTemporal(date).year`。常见字面量下两者一致，改动会牵动已发布 JSON，故保留。
  */
 
 export interface StatsEntry {

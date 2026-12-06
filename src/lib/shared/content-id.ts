@@ -5,10 +5,8 @@
 //   3. blogConfig.article.hidePostPrefix 去掉 /posts 前缀
 //      （`/posts/foo` → `/foo`，`/posts/a/b` → `/a/b`）
 //
-// 本模块是从 `src/content.config.ts` 提取出的纯函数版本（EC-005）：不依赖 astro、
-// 不依赖站点配置（blogConfig 曾被顶层 import，纯度被打破；现改为模块内显式默认 +
-// `configureContentId` 绑定口）。
-// `src/content.config.ts` 只 import 使用，改动这里等价于改动 URL 合同，先读上面三条再动手。
+// 本模块是不依赖 astro / 站点配置的纯函数版本，配置经 `configureContentId` 绑定。
+// 改动这里等价于改动 URL 合同，先读上面三条再动手。
 let contentIdCfg = {
 	/** 与 blogConfig.article.hidePostPrefix 同源；站点侧绑定见 content.config.ts */
 	hidePostPrefix: true,

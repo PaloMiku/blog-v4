@@ -62,10 +62,8 @@ const ATTR_RE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
  * 把 iconify 的 body 字符串（`<path d="…"/>` / `<g>…</g>` 的有限子集）
  * 解析成 hast 节点。
  *
- * 为什么不用 `@iconify/utils` 的 `iconToSVG`：它返回的 `body` 是**字符串**而不是
- * 节点数组（实测 `Array.isArray === false`），而且不读集合级的 `width`/`height`
- * ——ri / tabler / simple-icons 集合级都是 24，devicon 是 128，
- * 单独调 `iconToSVG` 会得到错误的 `0 0 16 16` viewBox 并裁掉图形。
+ * 不用 `iconToSVG`：它返回的 body 是字符串而非节点数组，且不读集合级 width/height，
+ * 单独调用会得到错误的 `0 0 16 16` viewBox 并裁掉图形。
  */
 function parseSvgBody(body: string): HastNode[] {
 	const root: HastNode = { type: 'element', tagName: 'svg-fragment', properties: {}, children: [] }
@@ -132,14 +130,9 @@ export function iconElement(name: string, cls?: string): HastNode | undefined {
 	const top = found.top ?? 0
 
 	/*
-	 * `iconify` 无条件带上，不能只靠调用方记得传。
-	 *
-	 * `main.css:87` 的 `:where(.iconify) { display:inline-block; flex-shrink:0;
-	 * font-size:1.2em; vertical-align:sub }` 是 astro-icon（`Icon.astro` 根元素）
-	 * 与 Nuxt `@nuxt/icon` 共用的尺寸契约，而这条 rehype 路径**不经** `Icon.astro`。
-	 * 早先只有两处调用方（代码块文件名图标、链接域名图标）自己传了 `iconify`，
-	 * 折叠箭头、两个表格切换图标、行内代码的 check/copy、引用按钮五处都漏了——
-	 * 于是它们停在 1em 且不沉底。合并时去重，那两处的产物不变。
+	 * `iconify` 无条件带上：它是 astro-icon 与 Nuxt @nuxt/icon 共用的尺寸契约
+	 * （display/flex-shrink/font-size/vertical-align），而这条 rehype 路径不经 Icon.astro。
+	 * 不能靠调用方各自记得传。
 	 */
 	const classes = ['iconify', ...(cls?.split(/\s+/) ?? [])].filter((c, i, all) => !!c && all.indexOf(c) === i)
 

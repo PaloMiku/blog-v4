@@ -1,14 +1,9 @@
 import { escape, escapeRegExp } from 'es-toolkit/string'
 
 /**
- * `toArray` 内联拷贝。
- *
- * 原先来自 `@vueuse/core`（Nuxt 根依赖，astro-site 没装）。照抄
- * @vueuse/core@14.4.0 dist 的实现，即 `Array.isArray(value) ? value : [value]`。
- * ⚠️ 它**不做** null/undefined 兜底——`toArray(undefined)` 得到的是 `[undefined]`。
- * 本文件唯一调用点 `highlightHtml` 紧跟着 `.filter(t => !!t?.trim())`，
- * 那个可选链会把 `[undefined]` 里的元素滤掉，所以有没有兜底结果相同。
- * 但仍按原样实现、不额外加兜底，免得悄悄改变上游语义。
+ * `toArray`：不做 null/undefined 兜底（`toArray(undefined)` 得到 `[undefined]`）。
+ * 唯一调用点 highlightHtml 紧接着 `.filter(t => !!t?.trim())` 会滤掉它，结果相同；
+ * 保持原样而非加兜底，避免改变上游语义。
  */
 function toArray<T>(value: T | T[]): T[] {
 	return Array.isArray(value) ? value : [value]

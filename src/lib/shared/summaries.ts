@@ -130,20 +130,10 @@ function splitWords(text: string): string[] {
 /**
  * 从模型 ID 派生可读短名。
  *
- * ## 只用型号段，不拼厂商名
- *
- * 厂商 slug 是**路由命名空间**，读者不认识：`moonshotai/kimi-k2-instruct` 拼出来
- * 是 `Moonshotai Kimi K2 Instruct`，前一个词纯属噪音。所以标签只由型号段构成。
- *
- * 唯一的去重判据是**厂商首词 == 型号首词**：`deepseek/deepseek-flash` 两边都是
- * `deepseek`，剥掉首词即可（否则是 `DeepSeek DeepSeek Flash`）；而 `moonshotai/kimi`
- * 两边不同，一个都不动。
- *
- * ⚠️ 判据必须限定在**首词**。早先按「厂商各词与型号任意词求交集」判断，
- * `meta-llama` 的 `llama` 命中了 `llama-4-70b` 的首词，于是整个型号被剥成 `4 70b`
- * ——只剩版本号碎片，读者完全不知道是什么模型。这比显示长名字糟得多。
- *
- * 裸 ID（`gpt-5`，自建端点常见）没有厂商段，判据自然不成立，直接用尾段。
+ * 只用型号段，不拼厂商名：厂商 slug 是路由命名空间，读者不认识。
+ * 去重判据限定在**厂商首词 == 型号首词**（如 `deepseek/deepseek-flash` 剥掉重复首词）；
+ * 若按任意词求交集，会把 `llama-4-70b` 剥成只剩版本号的碎片，比长名字更糟。
+ * 裸 ID（无厂商段）判据不成立，直接用尾段。
  */
 function labelWords(vendor: string, tail: string): string[] {
 	const tailWords = splitWords(tail).filter(w => !ROUTE_NOISE.has(w.toLowerCase()))
@@ -164,13 +154,8 @@ function titleize(word: string): string {
 
 /**
  * 从模型 ID 派生可读短名，用作摘要来源元数据。
- *
- * 模型 ID 是**路由标识**不是产品名：`deepseek/deepseek-v3.1-terminus:free`
- * 有 35 个字符，`moonshotai/kimi-k2-0905-preview` 有 31 个。JSON 保留完整 ID
- * 供复现调用，`modelLabel` 保存短名，方便阅读和后续展示。
- *
- * 推导不出可读短名时，或结果只剩 `4 70B` 这类碎片时，退回完整 ID。
- *
+ * 模型 ID 是路由标识不是产品名，完整 ID 保留在 JSON 供复现，短名用于展示。
+ * 推导不出或只剩碎片时退回完整 ID。
  */
 export function deriveModelLabel(model?: string, label?: string): string {
 	const explicit = typeof label === 'string' ? label.trim() : ''
@@ -322,7 +307,8 @@ export function deriveModelIcon(model?: string): string {
 	return FAMILY_ICONS[family] ?? ''
 }
 
-/** 读出后 `$meta` / `entries` 一定存在（缺字段时补空对象），调用方不必再判空 */export interface LoadedSummaries {
+/** 读出后 `$meta` / `entries` 一定存在（缺字段时补空对象），调用方不必再判空 */
+export interface LoadedSummaries {
 	$meta: { model?: string, modelLabel?: string }
 	entries: Record<string, SummaryEntry>
 }

@@ -1,36 +1,14 @@
 /**
  * `metaSlots[*].content` 的解析。
  *
- * ═══ 这个模块为什么存在 ═══
+ * Nuxt 侧 meta slot 存 MDC AST 并求值渲染；Astro 的 codemod 把它转成字符串，
+ * 若直接用 set:html 注入，里面的 `<LinkCard>` 会变成浏览器不认识的未知元素，
+ * widget 静默渲染成空白——页高、计算样式、数量门禁都看不见根因。
  *
- * `rehype-meta-slots` 在 Nuxt 侧把正文里的 `::meta-aside-xxx` 整块抽进
- * `file.data.slots`，存的是**MDC AST 节点**；
- * `useWidgets()` 用 `h(ContentRenderer, { value: slotsTree })` 把它**求值**渲染。
- *
- * Astro 侧的 codemod 把同一块转成了**字符串**（frontmatter 的
- * `metaSlots.<name>.content`），而 `BlogWidget.astro` 原来用 `set:html` 注入。
- * ⇒ 字符串里的 `<LinkCard … />` 变成一个浏览器**不认识的未知元素**，
- * 整个侧栏 widget 渲染成空白。实测 `/previews/example` 线上有一个
- * `a.link-card[href="…/docs/files/markdown"]`，本地是
- * `<linkcard title="…" …></linkcard>`（原样输出、从未求值），
- * 连带另一条 `img[src$="/favicon.ico"]` 的计数差异——**两条差异同一个根因**。
- *
- * 页高看不见它（空白也是合法盒子），计算样式看不见它（压根没有元素），
- * 语义签名探针只报两条数量差，不指出根因。
- *
- * ═══ 判据：能解析什么、不能解析什么 ═══
- *
- * **只支持** `content-components.ts` 里注册过的 PascalCase 组件，
- * 外加纯文本。组件可以有纯文本 children（`::meta-aside-foo` 里的 `<Blur>`）。
- *
- * 其余形态（小写 HTML 标签、属性里的 `{…}` 表达式、组件嵌套组件）
- * 一律**抛错**，让构建失败。原因与 `content-components.ts` 的注释同一条：
- * **静默渲染成空白是最坏的失败方式**——它让一个 widget 消失，
- * 而所有门禁都只会报「数量差 1」。
- *
- * 真要支持小写标签（例如槽位里写 `[a](#x){icon=…}`，Nuxt 侧会走 `ProseA`
- * 拿到 `z-link` 类与域名图标）时，正确的做法是**显式加一条分支**并补测试，
- * 而不是把未知输入原样吐出去。
+ * 判据：只支持 `content-components.ts` 注册过的 PascalCase 组件 + 纯文本，
+ * 可带纯文本 children。其余形态（小写 HTML 标签、`{…}` 表达式、组件嵌套组件）
+ * 一律抛错让构建失败——静默渲染成空白是最坏的失败方式。
+ * 要支持新形态应显式加分支，而不是把未知输入原样吐出去。
  */
 
 /** `content-components.ts` 里注册过的组件名集合，由调用方注入以免这里反向依赖 */
