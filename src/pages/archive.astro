@@ -2,25 +2,12 @@
 /**
  * 归档页 —— 全部文章按年份分组。
  *
- * 对应 `app/pages/archive.vue`。
+ * 排序 / 方向 / 分类由 OrderToggle 自管状态并派发 partial:change，
+ * 页面在客户端重排段内条目与段序；密度面板同理驱动 CSS 变量。
+ * 构建期只负责首屏产物与组件初值。
  *
- * ## 排序 / 分类 / 密度三个状态
- * Nuxt 侧是三个 `ref`（`sortOrder` / `isAscending` / `category`）加两个
- * （`spacing` / `column`），由 `OrderToggle`、两个 `ZSlider` 与一个 `ZToggle` 双绑。
- * Astro 的 prop 不能携带回调，故沿用本仓库既有约定：**单向 prop 出构建期初值，
- * 组件自管运行时状态并派发 `partial:change`，页面在这里重排 DOM**。
- *
- * 此前这一页的监听器只认 `d.category`，把 `sortOrder` 与 `isAscending` 丢掉了
- * （等于每次都按构建期默认值重排），于是排序按钮与方向按钮全是死的。
- * 现在三个字段全部参与。
- *
- * ## 「年份分组随 sortOrder 变化」这件事没复现（已知差异）
- * Nuxt 的 `getArticleYear(article[sortOrder])` 意味着切到「更新日期」后，
- * 一篇文章可能被分进**另一个年份**的段（创建于 2024-03、更新于 2025-06 的文章
- * 会从 2024 段跳到 2025 段），段里的字数与篇数也要跟着重算。
- * 客户端要复现就得整段重建 `<section>`（含年份大字、年龄、字数、篇数），
- * 且年份集合本身可能随之增减。本次只做**段内重排 + 段序重排**，
- * 分组键固定为构建期的 `sortOrder`。见交付报告。
+ * 年份分组随 sortOrder 切换：构建期渲染 date 与 updated 年份的并集，
+ * 客户端按当前字段重新分桶并更新标题统计；分类只在段内过滤。
  */
 import Blog from '../layouts/Blog.astro'
 import Archive from '../components/post/Archive.astro'
@@ -35,10 +22,9 @@ import { categorizeArticles, getAllContent, sortArticles, toPath } from '../lib/
 import { appConfig } from '../lib/app-config'
 import { formatNumber, toZonedTemporal } from '../lib/shared'
 import { getStats } from '../lib/stats'
-																import blogConfig from '../config/blog'
+import blogConfig from '../config/blog'
 
 const posts = (await getAllContent()).filter(e => e.data.isPost)
-/* 博客统计：与 /api/stats 同源，构建期算出后作为 prop 注入侧栏 */
 const stats = await getStats()
 const { sorted, sortOrder, isAscending } = sortArticles(posts)
 const { categories, byCategory } = categorizeArticles(sorted)
@@ -46,7 +32,7 @@ const list = byCategory(undefined)
 
 const birthYear = appConfig.component.stats?.birthYear ?? 0
 
-/** 密度面板的初值，逐条对应 archive.vue 的 `const spacing = ref(0)` / `const column = ref(1)` */
+/** 密度面板初值 */
 const spacing = 0
 const column = 1
 
@@ -61,66 +47,54 @@ function getArticleYear(date?: string) {
 	}
 }
 
-// 默认按日期倒序时分组也要倒序（最新的年份在前）
-const groups = Object.entries(
-	list.reduce<Record<string, typeof list>>((acc, e) => {
-		const y = getArticleYear(e.data[sortOrder] ?? e.data.date)
-		;(acc[y] ??= []).push(e)
-		return acc
-	}, {}),
-)
-if (!isAscending)
-	groups.reverse()
+function articleYear(entry: typeof list[number], field: 'date' | 'updated') {
+	return getArticleYear(entry.data[field] ?? entry.data.date)
+}
 
-/**
- * `useUpdated` 的两种形态各存一份 `<li>`。
- *
- * `Archive.astro` 里的 `mainDate = useUpdated ? updated : date` 换掉的是
- * **`<time>` 的文本**（还会多出一个「创建于」的补充日期），客户端没法凭空算出
- * `toZdtLocaleString(zdt, 'monthDay')` 的措辞——那是构建机的 locale 决定的。
- * 所以两种形态都渲染出来，客户端按 `sortOrder` 挑。
- */
+// 构建期渲染两种字段下所有可能的年份，客户端切换 sortOrder 时只需重新分桶
+const groupedByYear = list.reduce<Record<string, typeof list>>((acc, e) => {
+	const y = articleYear(e, sortOrder)
+	;(acc[y] ??= []).push(e)
+	return acc
+}, {})
+const allYears = [...new Set(list.flatMap(e => [articleYear(e, 'date'), articleYear(e, 'updated')]))].sort()
+if (!isAscending)
+	allYears.reverse()
+const yearSections = allYears.map(year => ({ year, yearGroup: groupedByYear[year] ?? [] }))
+
+// 两种日期形态各渲染一份：日期措辞由构建机 locale 决定，浏览器无法复现
 const listStates = ['date', 'updated'] as const
 ---
 
 <Blog title="归档" hasAside description={`${blogConfig.title}的所有文章归档。`}>
-	{/* 不要在这里再套 `<main>`：`Blog.astro` 已提供 `<main id="main-content">`，
-	    嵌套 main 是无效 HTML。基线产物里 #main-content 的子元素就是
-	    `div.archive.proper-height`，没有多余层级。 */}
+	{/* Blog.astro 已提供 main；可见标题由外壳承担，sr-only 只进无障碍树 */}
 	<div class="archive proper-height">
-		{/*
-		  本页按设计没有可见的页面级标题（外壳承担），产物里因此一个 `<h1>` 都没有。
-		  Nuxt 基线同样如此，所以**不能**补可见 h1——那会让 `/archive/` 页高偏离基线。
-		  `sr-only` 让标题留在无障碍树与索引里，布局零影响（见 reusable.css 的说明）。
-		*/}
 		<h1 class="sr-only">归档</h1>
 		<OrderToggle
 			sortOrder={sortOrder}
 			isAscending={isAscending}
 			categories={categories}
 		>
-			{/* archive.vue:51-56 —— 密度面板的开关藏在 OrderToggle 的槽位里 */}
 			<Secret>
 				<Toggle label="密度调节" />
 			</Secret>
 		</OrderToggle>
 
-		<ListTransition id="archive-list">
+		<ListTransition
+			id="archive-list"
+			style={{ '--archive-item-gap': `${spacing}em`, '--archive-item-column': column }}
+		>
 			<div
 				data-archive-list
 				data-default-order={sortOrder}
 				data-default-ascending={String(isAscending)}
 				data-show-category={column < 3 ? '1' : '0'}
 			>
-				{groups.map(([year, yearGroup]) => (
+				{yearSections.map(({ year, yearGroup }) => (
 					<section
 						class="archive-group"
 						data-archive-group={year}
-						data-year={year}
-						style={{
-							'--archive-item-gap': `${spacing}em`,
-							'--archive-item-column': column,
-						}}
+						hidden={yearGroup.length === 0}
 					>
 						<div
 							class="archive-title"
@@ -158,10 +132,6 @@ const listStates = ['date', 'updated'] as const
 									delay={index * 0.03}
 									data-list-key={toPath(article)}
 									data-archive-item=""
-									data-date={article.data.date ?? ''}
-									data-updated={article.data.updated ?? article.data.date ?? ''}
-									data-category={article.data.categories?.[0] ?? ''}
-									data-words={article.data.readingTime?.words ?? 0}
 								/>
 							))}
 						</menu>
@@ -170,14 +140,6 @@ const listStates = ['date', 'updated'] as const
 			</div>
 		</ListTransition>
 
-		{/*
-		 * archive.vue:101-119 的密度面板。
-		 *
-		 * `hidden` 的坑已在 `.card` 自身收口（reusable.css 里
-		 * `&:not([hidden])` + `&[hidden]` 配对），本文件 `.archive-tuning`
-		 * 另有一条同特异度覆盖兜底，理由见该处的注释。
-		 * 滑杆的 min/max/step/springMin/springMax/list 与 Nuxt 逐字一致。
-		 */}
 		<div
 			class="archive-tuning card"
 			data-archive-tuning
@@ -204,7 +166,7 @@ const listStates = ['date', 'updated'] as const
 			/>
 		</div>
 
-		{/* 全量数据的两种 useUpdated 形态，惰性（<template> 不参与布局） */}
+		{/* <template> 惰性，不参与布局；两枚 <li> 对应两种日期形态 */}
 		<template data-archive-dataset>
 			{list.flatMap(article => listStates.map(state => (
 				<Archive
@@ -222,10 +184,12 @@ const listStates = ['date', 'updated'] as const
 					data-list-key={toPath(article)}
 					data-list-state={state}
 					data-archive-item=""
-					data-date={article.data.date ?? ''}
-					data-updated={article.data.updated ?? article.data.date ?? ''}
-					data-category={article.data.categories?.[0] ?? ''}
-					data-words={article.data.readingTime?.words ?? 0}
+					data-date={state === 'date' ? (article.data.date ?? '') : undefined}
+					data-updated={state === 'date' ? (article.data.updated ?? '') : undefined}
+					data-year-date={state === 'date' ? articleYear(article, 'date') : undefined}
+					data-year-updated={state === 'date' ? articleYear(article, 'updated') : undefined}
+					data-category={state === 'date' ? (article.data.categories?.[0] ?? '') : undefined}
+					data-words={state === 'date' ? (article.data.readingTime?.words ?? 0) : undefined}
 				/>
 			)))}
 		</template>
@@ -239,150 +203,141 @@ const listStates = ['date', 'updated'] as const
 
 <script>
 	/**
-	 * 归档页控制器：`OrderToggle` 的三个字段全部参与重排，密度面板驱动布局变量。
-	 *
-	 * 比较器 = `orderBy(list, [sortOrder, 'date'], [isAscending ? 'asc' : 'desc'])`。
-	 * 段内按该序重排；段序按年份升降（Nuxt 是 `isAscending ? groupList : groupList.reverse()`，
-	 * 而分组键来自 `groupBy` 的插入序，故升序即年份升序）。
+	 * 归档页控制器：比较器与构建期 sortArticles 同源（先按选定字段，同值回退 date）。
 	 */
 	import { hoistIconSprites } from '../lib/icon-sprite'
 	import { compareValues } from '../lib/shared/pagination'
+	import { formatNumber } from '../lib/shared/str'
+
+	type PartialChangeDetail = Record<string, unknown>
+	type PartialChangeEvent = CustomEvent<PartialChangeDetail>
+	function detailOf(event: Event): PartialChangeDetail {
+		return (event as PartialChangeEvent).detail || {}
+	}
 
 	function initArchiveList() {
-		const root = document.querySelector('[data-archive-list]')
-		if (!(root instanceof HTMLElement) || root.dataset.sortReady)
+		const found = document.querySelector('[data-archive-list]')
+		if (!(found instanceof HTMLElement) || found.dataset.sortReady)
+			return
+		const root: HTMLElement = found
+
+		const groups = [...root.querySelectorAll<HTMLElement>('[data-archive-group]')]
+		const shell = root.closest<HTMLElement>('.archive')
+		const dataset = document.querySelector('[data-archive-dataset]')
+		const tuning = document.querySelector<HTMLElement>('[data-archive-tuning]')
+		const flip = document.querySelector<HTMLElement & { listTransition?: { refresh: () => void } }>('#archive-list')
+		if (!groups.length || !(dataset instanceof HTMLTemplateElement))
 			return
 		root.dataset.sortReady = '1'
 
-		/*
-		 * 与 index.astro 同一个坑：`menu.replaceChildren(...)` 会连同 astro-icon 内联在
-		 * 首条里的 `<symbol>` 定义一起丢掉，其余 `<use>` 全部变空白。详见 src/lib/icon-sprite.ts。
-		 */
+		// replaceChildren 会带走 astro-icon 的 symbol 定义，先搬到常驻宿主
 		hoistIconSprites(root)
 
-		const groups = [...root.querySelectorAll('[data-archive-group]')]
-		const dataset = document.querySelector('[data-archive-dataset]')
-		const tuning = document.querySelector('[data-archive-tuning]')
-		const flip = document.querySelector('#archive-list')
-		if (!groups.length || !(dataset instanceof HTMLTemplateElement))
-			return
-
 		/**
-		 * path → { date/updated: 排序用的字符串, category, byState: { date: <li>, updated: <li> } }
-		 *
-		 * ⚠️ 排序字段叫 `date`/`updated`、DOM 节点必须换一组键名（`byState`），
-		 * 否则 `item.date = row` 会把排序用的日期串直接覆盖掉。
+		 * key → { date/updated/category/words/yearDate/yearUpdated, byState: 两种日期形态的 <li> }
+		 * 排序字段与 DOM 节点必须分开存，否则 a[order] 拿到节点、排序静默失效。
 		 */
 		const pool = new Map()
-		for (const row of dataset.content.querySelectorAll('[data-archive-item]')) {
+		for (const row of dataset.content.querySelectorAll<HTMLElement>('[data-archive-item]')) {
 			const key = row.dataset.listKey
 			if (!key)
 				continue
 			let item = pool.get(key)
 			if (!item) {
-				item = {
-					/* 身份要留在 item 上：下面决定「谁是真·第一条」时按 key 回认 */
-					key,
-					date: row.dataset.date || '',
-					updated: row.dataset.updated || '',
-					category: row.dataset.category || '',
-					byState: {},
-				}
+				item = { key, date: '', updated: '', category: '', words: 0, yearDate: '', yearUpdated: '', byState: {} }
 				pool.set(key, item)
 			}
+			// 字段只在首枚 state 上带，遇到有值的那枚补上
+			item.date = item.date || row.dataset.date || ''
+			item.updated = item.updated || row.dataset.updated || ''
+			item.category = item.category || row.dataset.category || ''
+			item.words = item.words || Number(row.dataset.words || 0)
+			item.yearDate = item.yearDate || row.dataset.yearDate || ''
+			item.yearUpdated = item.yearUpdated || row.dataset.yearUpdated || ''
 			item.byState[row.dataset.listState || 'date'] = row
 		}
 
-		/*
-		 * 分组键固定为构建期的 sortOrder（见头注「已知差异」），
-		 * 所以每段包含哪些条目是常量：init 时记一次，之后只重排不重分组。
-		 */
-		const layout = groups.map((group) => {
+		const layout = new Map(groups.map((group) => {
 			const menu = group.querySelector('.archive-list')
-			const keys = [...group.querySelectorAll('[data-archive-item]')]
-				.map(i => i.dataset.listKey)
-				.filter(k => k && pool.has(k))
-			return { group, menu, keys }
-		})
+			const info = group.querySelector('.archive-info')
+			return [group.dataset.archiveGroup ?? '', { group, menu, info }]
+		}))
 
 		function apply(order, ascending, category) {
-			/*
-			 * 关键顺序：先量旧位置，再改 DOM。
-			 * MutationObserver 在变更**之后**的微任务里才回调，那时新位置已落布局，
-			 * 拿不到 before rect；引擎只能靠位置缓存，所以必须手动 refresh()。
-			 */
+			// MutationObserver 在 DOM 变更后才回调，拿不到 before rect，先手动取样
 			flip?.listTransition?.refresh()
 
 			const state = order === 'updated' ? 'updated' : 'date'
+			const yearKey = order === 'updated' ? 'yearUpdated' : 'yearDate'
 			const dir = ascending ? 1 : -1
 
-			/*
-			 * 段序：升序时年份升序，降序时倒序。**先算出来**，因为下面决定
-			 * 「哪一条是全页第一项」要用它——首选项得是**视觉上的第一行**，
-			 * 不是 DOM 里的第一个 `<section>`（`groups` 是构建期顺序，
-			 * 用户切到升序之后段序会反过来）。
-			 */
-			const sortedGroups = [...groups].sort((a, b) =>
-				dir * compareValues(a.dataset.year || '', b.dataset.year || ''))
+			// 按当前排序字段的年份重新分桶，而不是沿用构建期的分组
+			const buckets = new Map()
+			for (const item of pool.values()) {
+				const year = item[yearKey]
+				if (!buckets.has(year))
+					buckets.set(year, [])
+				buckets.get(year).push(item)
+			}
 
-			for (const { group, menu, keys } of layout) {
+			for (const [year, { group, menu, info }] of layout) {
 				if (!(menu instanceof HTMLElement))
 					continue
-				const sorted = keys
-					.map(k => pool.get(k))
-					.filter(Boolean)
+				const sorted = (buckets.get(year) ?? [])
+					.filter(item => !category || item.category === category)
 					.sort((a, b) => {
 						const p = compareValues(a[order] || '', b[order] || '')
 						return p !== 0 ? p * dir : compareValues(a.date, b.date) * dir
 					})
 
+				let words = 0
 				const rows = sorted.map((item, index) => {
 					const source = item.byState[state]
 					if (!source)
 						return null
 					const row = source.cloneNode(true)
-					// getFixedDelay(index * 0.03)
 					row.style.setProperty('--delay', `${(index * 0.03).toFixed(2)}s`)
-					row.hidden = Boolean(category) && item.category !== category
+					words += item.words
 					return row
 				}).filter(Boolean)
 				menu.replaceChildren(...rows)
+
+				const wordsEl = info?.children[0]
+				const countEl = info?.children[1]
+				if (wordsEl)
+					wordsEl.textContent = `${formatNumber(words)}字`
+				if (countEl)
+					countEl.textContent = `${sorted.length}篇`
+				group.hidden = sorted.length === 0
 			}
 
-			// 段序：用上面已算好的 `sortedGroups`
-			for (const g of sortedGroups)
-				root.appendChild(g)
-		}
-
-		/** 密度：间距 / 列数驱动段上的自定义变量与两个派生 class */
-		function applyDensity(spacing, column) {
-			for (const group of groups) {
-				group.style.setProperty('--archive-item-gap', `${spacing}em`)
-				group.style.setProperty('--archive-item-column', String(column))
-				// archive.vue:64 —— :class="{ 'hide-info': column > 1 }"
-				group.classList.toggle('hide-info', column > 1)
+			for (const year of [...layout.keys()].sort((a, b) => dir * compareValues(a, b))) {
+				const entry = layout.get(year)
+				if (entry)
+					root.appendChild(entry.group)
 			}
-			// archive.vue:93 —— :show-category="column < 3"
-			root.dataset.showCategory = column < 3 ? '1' : '0'
 		}
 
 		/**
-		 * 密度初值从面板根节点读，而不是从两个 `[data-slider-root]` 里按序猜——
-		 * 后者一旦 Slider 组件调整渲染顺序就会串位。
+		 * 密度变量写在 ListTransition 根节点（FLIP 只观察内容层），
+		 * 避免拖动滑杆时的高频属性变更触发整表测量与动画。
 		 */
+		function applyDensity(spacing, column) {
+			flip?.style.setProperty('--archive-item-gap', `${spacing}em`)
+			flip?.style.setProperty('--archive-item-column', String(column))
+			for (const group of groups)
+				group.classList.toggle('hide-info', column > 1)
+			root.dataset.showCategory = column < 3 ? '1' : '0'
+		}
+
 		let spacing = Number(tuning?.dataset.archiveSpacing ?? 0)
 		let column = Number(tuning?.dataset.archiveColumn ?? 1)
 
-		/*
-		 * 密度面板的两个控件都**挂在各自的根上**监听，而不是在 document 上按 detail 猜：
-		 * `partial:change` 的 detail 在两个 `Slider` 之间完全同形（都只有
-		 * `{ value, spring }`），Toggle 又是第三种形状，挂在 document 上只能靠
-		 * 「哪个字段恰好出现」来猜身份——那是最容易悄悄错的一种写法。
-		 */
+		// 两个 Slider 的 partial:change 同形，按各自根节点定位
 		const sliders = tuning ? [...tuning.querySelectorAll('[data-slider-root]')] : []
 		sliders.forEach((slider, index) => {
 			slider.addEventListener('partial:change', (e) => {
-				const value = e.detail?.value
+				const value = detailOf(e).value
 				if (typeof value !== 'number')
 					return
 				if (index === 0)
@@ -393,16 +348,17 @@ const listStates = ['date', 'updated'] as const
 			})
 		})
 
-		const densityToggle = document.querySelector('[data-toggle-root]')
+		const densityToggle = shell?.querySelector('[data-toggle-root]')
 		densityToggle?.addEventListener('partial:change', (e) => {
-			if (typeof e.detail?.checked !== 'boolean' || !(tuning instanceof HTMLElement))
+			const checked = detailOf(e).checked
+			if (typeof checked !== 'boolean' || !(tuning instanceof HTMLElement))
 				return
-			tuning.hidden = !e.detail.checked
+			tuning.hidden = !checked
 		})
 
-		document.addEventListener('partial:change', (e) => {
-			const d = e.detail || {}
-			// 密度面板的两个控件已在各自的根上处理（见上），这里只管 OrderToggle
+		// 挂在页面容器上，随节点移除一起回收；挂 document 会在 View Transitions 往返后累积
+		shell?.addEventListener('partial:change', (e) => {
+			const d = detailOf(e)
 			if (d.category !== undefined || d.sortOrder !== undefined || d.isAscending !== undefined) {
 				apply(
 					d.sortOrder ?? root.dataset.defaultOrder ?? 'date',
@@ -421,7 +377,6 @@ const listStates = ['date', 'updated'] as const
 </script>
 
 <style>
-/* 对应 app/pages/archive.vue 的 <style scoped>（Phase 4-6 移植时整块漏失）。 */
 .archive {
 	padding: 1rem; /* 防止内部 outline 被 mask */
 	mask-image: linear-gradient(#FFF 50%, #FFF7);
@@ -436,53 +391,27 @@ const listStates = ['date', 'updated'] as const
 		column-gap: calc((5 - var(--archive-item-column, 1)) * 0.2em);
 	}
 
-	/*
-	 * 分类筛选用 `hidden` 隐藏条目，但 `Archive.astro` 给 `.article-item` 写了
-	 * 作者级 `display: flex`——它优先级高于 UA 的 `[hidden] { display: none }`，
-	 * 于是 `el.hidden = true` 是个**空操作**（`.article-item` 由子组件渲染，
-	 * 带的是它自己的 cid，故后半段必须 :global()）。
-	 * 这与 `src/styles/prose.css:276-292` 记的是同一类问题。
-	 */
-	> .archive-list > :global(.article-item)[hidden] {
-		display: none;
-	}
-
-	/* archive.vue:138 —— &.hide-info :deep(.dim-hover) { display: none } */
 	&.hide-info :global(.dim-hover) {
 		display: none;
 	}
 }
 
-/*
- * 密度面板（archive.vue:143-150）。`.z-slider` 由 `Slider.astro` 渲染，
- * 带的是它自己的 cid，故必须 :global()。
- */
 .archive-tuning {
 	position: sticky;
 	bottom: min(2em, 5%);
 
-	/*
-	 * `.card` 现在自带 `&[hidden] { display: none }`（见 reusable.css）。
-	 * 这条派生覆盖按理可以删，但两处特异度相同（`.card[hidden]` 对
-	 * `.archive-tuning[hidden][cid]`），胜负取决于样式表先后——而
-	 * `.card` 属于 reusable.css、这里属于本页内联 `<style>`，顺序会随
-	 * 打包方式变。留着它零成本（`display: none` 幂等），删掉它换来一个
-	 * 「面板一直占位可见」的回归风险，不划算。
-	 */
+	/* 与 .card[hidden] 同特异度，保留兜底避免面板隐藏失效 */
 	&[hidden] {
 		display: none;
 	}
 
+	/* .z-slider 带 Slider.astro 自己的 cid */
 	> :global(.z-slider) {
 		margin: 0.5em 0.8em;
 	}
 }
 
-/*
- * 列数 ≥ 3 时隐藏标题前的分类图标（archive.vue:93 的 `:show-category="column < 3"`）。
- * 不能用 `hidden` 属性：`src/styles/main.css:87` 的 `:where(.iconify) { display: inline-block }`
- * 是作者级样式，同样压过 UA 的 `[hidden]`。改由 `data-show-category` 显式控制。
- */
+/* 列数 ≥ 3 时隐藏分类图标：.iconify 的作者级 display 会压过 UA 的 [hidden] */
 [data-show-category='0'] :global(.article-item .article-title .iconify) {
 	display: none;
 }
@@ -533,17 +462,7 @@ const listStates = ['date', 'updated'] as const
 	}
 }
 
-/*
- * 悬停：整组高亮时显示年份标题、并让「几岁」淡出。
- *
- * ⚠️ 必须是**顶层完整选择器**，不能写成 `.archive-title { :hover > & { … } }`。
- *
- * Astro 的 CSS 处理只展平出现在**选择器开头**的 `&`。凡是要表达「父级悬停时作用于
- * 自己」，`&` 都会落在末尾：轻则原样输出成 `[data-astro-cid-xxx]:hover>&`（非法 CSS，
- * 浏览器整条静默丢弃），重则整条规则在构建期就被吞掉、产物里根本不出现——
- * 两种都是「悬停效果全没了且零报错」，后者更难查，因为连搜都搜不到。
- * `check-layout.mjs` 第 4b 段盯的正是这个形态。
- */
+/* 必须是顶层选择器：Astro 只展平开头的 &，父级悬停写成嵌套 & 会产出非法 CSS 且无报错 */
 .archive-group:hover .archive-title {
 	color: var(--c-text-3);
 }

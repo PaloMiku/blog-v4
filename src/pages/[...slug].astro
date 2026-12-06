@@ -13,15 +13,8 @@ import { contentComponents } from '../lib/content-components'
 import blogConfig from '../config/blog'
 import { compat } from '../config/compat'
 
-// 对应 Nuxt 侧的 app/pages/[...slug].vue + content:file:afterParse 的 path 改写。
-// 条目 id 已由 content.config.ts 的 generateId 处理（permalink 优先，其次去 /posts 前缀）。
-//
-// RESERVED：由 `src/pages/` 下的专用静态路由独占的内容条目 id。
-// `link.mdx` 的正文由 `link.astro` 合并渲染（友链列表 + 申请要求同一页），
-// 若兜底路由继续为它声明 `/link`，两条路由指向同一输出文件，
-// Astro 每次构建都会打一条 route conflict 告警（EC-002 前靠白名单放行）。
-// 注意：getStaticPaths 会被提升到组件作用域之外，集合必须写在这里函数体内。
-// 新增专用路由且其路径恰好命中内容条目 id 时，在这里加一项。
+// getStaticPaths 会提升到组件作用域之外，集合必须在这里声明。
+// 排除 link：它有专用路由 link.astro，否则两条路由指向同一产物。
 export async function getStaticPaths() {
 	const reserved = new Set(['link'])
 	const entries = await getCollection('content')
@@ -36,28 +29,17 @@ export async function getStaticPaths() {
 const { entry } = Astro.props
 const { Content, headings } = await render(entry)
 
-// 「合集」区块的显隐由 compat.hideCollectionBlock 统一控制（2026-10-13 起暂时关闭，
-// 组件与登记项都还在仓库里）。开关语义与恢复条件见 src/config/compat.ts。
-
-// 对应 Nuxt 的 useWidgets()：frontmatter 的 aside 决定侧栏挂哪些组件。
-// `meta-aside-*` 由 rehype-meta-slots 提取成 metaSlots，消费侧需去掉 `meta-` 前缀。
-const asideNames = (entry.data.aside as string[] | undefined) ?? ['toc']
+// 侧栏由 frontmatter 的 aside 决定；meta-aside-* 由 rehype 提取时带前缀
+const asideNames = entry.data.aside ?? ['toc']
 const hasAside = asideNames.length > 0
 const tocHeadings = asideNames.includes('toc') ? headings : []
 
-/**
- * 内容页的 BlogPosting 结构化数据。
- *
- * 基线的 unhead `schemaOrgGraph` 只有 WebSite + WebPage 两个节点
- * （`app/app.vue` 里并没有 useSeoMeta，meta 是逐页声明的），
- * 不含 headline / datePublished / author / image——这里补齐，属净增项。
- * 用 `jsonLd` prop 传下去，Base.astro 不再反查内容集合。
- */
+/** 内容页的 BlogPosting 结构化数据，补齐基线的 WebSite/WebPage 节点没有的字段 */
 function toIsoDate(value?: string) {
 	if (!value)
 		return undefined
 	const [date, time = '00:00:00'] = value.split(' ')
-	// frontmatter 日期按 blog.config.ts 的 timeZone（Asia/Shanghai，1991 年后无夏令时）转 +08:00
+	// frontmatter 是无时区墙钟，按 blogConfig.timeZone（Asia/Shanghai）固定 +08:00
 	return `${date}T${time}+08:00`
 }
 
@@ -65,18 +47,7 @@ const siteUrl = blogConfig.url
 const canonicalUrl = new URL(`/${entry.id}`, siteUrl).toString()
 const imageUrl = entry.data.image ? new URL(entry.data.image, siteUrl).toString() : undefined
 
-/**
- * meta description：`seo` 优先，缺省时**不要**让 22 个页面共用同一句站点简介。
- *
- * 2026-10-03 实测：63 个 mdx 里有 25 个没有摘要（全是 `content/games/`
- * 下的 galgame 条目），它们全部回落到 `blogConfig.description`，于是 25 个页面的
- * meta description 逐字相同。重复的 description 对这些页面没有任何区分度——
- * 它们能被抓到的关键词全在标题里，描述栏却写着一句跟本页无关的站点简介。
- *
- * 这里按「标题 + 站点名」合成一句：至少**逐页唯一**、含标题这个主检索词。
- * ⚠️ 这是**占位**，质量上限有限。games/ 下的条目没有写进 summaries.json，
- * 要给它们正经描述得先补 JSON 条目。
- */
+// 无 seo 时按标题合成，避免 games/ 等无摘要条目共用同一句站点简介
 const seoDescription = entry.data.seo
 	?? `「${entry.data.title ?? entry.id}」——${blogConfig.title}`
 
@@ -102,24 +73,14 @@ const jsonLd: Record<string, unknown>[] = [
 ---
 
 <Blog
-		title={entry.data.title ?? entry.id}
-		hasAside={hasAside}
-		description={seoDescription}
-		image={entry.data.image}
-		ogType="article"
-		jsonLd={jsonLd}
-	>
-	{/*
-	 * 这里**不能再套一层 `<main>`**：布局层 `Blog.astro` 已经提供了
-	 * `<main id="main-content">`，一个文档只能有一个 main，嵌套是无效 HTML。
-	 *
-	 * 而且基线的层级是 `#main-content > [post-header, excerpt, article,
-	 * post-footer, surround-post, z-comment]` —— 全是兄弟节点。
-	 * 此前把 post-header 与 excerpt 放进了 `<article>` 内部，
-	 * 于是它们开始继承 `styles/article.css` 的正文样式
-	 * （那份文件的注释明说 `.article` 是正文样式的唯一入口），
-	 * 实测这正是「侧栏目录矮 126px、正文高 126px」两边抵消的来源之一。
-	 */}
+	title={entry.data.title ?? entry.id}
+	hasAside={hasAside}
+	description={seoDescription}
+	image={entry.data.image}
+	ogType="article"
+	jsonLd={jsonLd}
+>
+	{/* Blog.astro 已提供 main；基线里这些块是兄弟节点，不要嵌套 */}
 	{entry.data.title && (
 		<PostHeader
 			title={entry.data.title}
@@ -134,12 +95,7 @@ const jsonLd: Record<string, unknown>[] = [
 		/>
 	)}
 
-	{/*
-		摘要卡同时承载创作声明：声明区在卡片**上方**，用分隔线与摘要标题隔开。
-		两者讲的是同一篇文章的来源，并进一张卡避免同屏三层卡片。
-		无摘要条目（JSON 里没键）整块不输出——声明也无处可挂，
-		因为卡片本身就来自摘要；来源模型与图标同期由 loader 注入。
-	 */}
+	{/* 摘要卡同时承载创作声明；无摘要时整块不输出 */}
 	{entry.data.summary && (
 		<Excerpt
 			excerpt={entry.data.summary}
@@ -152,10 +108,7 @@ const jsonLd: Record<string, unknown>[] = [
 		/>
 	)}
 
-	{/*
-	 * 合集块：位于正文**之前**（移植自 plumz.me 的 playlist 位置——文章 meta 之后、
-	 * 正文之前），理由与那边相同：读者进正文前先知道「这是连载第几篇、前面还有什么」。
-	 */}
+	{/* 合集块位于正文之前；开关语义与恢复条件见 src/config/compat.ts */}
 	{!compat.hideCollectionBlock && <Collection currentId={entry.id} collectionKey={entry.data.collection} />}
 
 	{/* `article` 只包正文本身，class 与基线一致。 */}
@@ -172,20 +125,12 @@ const jsonLd: Record<string, unknown>[] = [
 			references={entry.data.references}
 		/>}
 	<PostSurround currentId={entry.id} />
-	{/*
-	 * 相关阅读：排在上下篇之后、评论之前。它是「读完这篇还能读什么」，
-	 * 而上下篇解决的是「按时间接着走」——两者是不同的意图，后者先答完。
-	 * 组件内部对非文章条目（游戏页、关于页）算出空候选时整块不输出，
-	 * 因此这里不需要条件渲染。
-	 */}
+	{/* 相关阅读排在上下篇之后：上下篇回答「按时间接着走」，它回答「还能读什么」 */}
 	<PostRelated currentId={entry.id} />
 	<Comment />
 
 	<Fragment slot="aside">
-		{/* 只要 aside 里有 toc 就渲染。Nuxt 侧 Toc 是 widget 系统里的一环，
-		    始终挂载、无标题时由组件自己显示 `.no-toc` 占位；
-		    此前按 `tocHeadings.length > 0` 跳过，导致无目录的页面
-		    整个目录组件消失，而 `.no-toc` 的样式成了死 CSS。 */}
+		{/* 按 aside 配置渲染；无标题时由组件自己显示 `.no-toc` 占位 */}
 		{asideNames.includes('toc') && <Toc headings={tocHeadings} />}
 	</Fragment>
 </Blog>

@@ -6,21 +6,11 @@ import feeds from '../lib/feeds'
 import { toZonedTemporal } from '../lib/shared'
 
 /**
- * 对应 Nuxt 侧的 server/routes/subscriptions.opml.get.ts。
- *
- * 这个端点完全不碰 content 集合——`app/feeds.ts` 是友链的静态数据，
- * 所以整段逻辑基本是 1:1 搬运。刻意**不**搬运的是 Nuxt 的 buildTime：
- * 它把构建时钟写进 `head.dateModified` 与无 date 条目的 `created`，
- * 两次 build 产物必然不同——而这份 OPML 是纯静态数据的函数，
- * 没有理由不可复现。created 的缺省值改用下面的固定纪元，
- * 判据由 `scripts/check-feeds.mjs` 钉住。
+ * 对应 Nuxt 的 server/routes/subscriptions.opml.get.ts；数据是友链的静态列表。
+ * 刻意不用 Nuxt 的 buildTime：那会让两次构建产物不同，而这份 OPML 无需不可复现的时间戳。
  */
 
-/**
- * 无 date 条目的 created 缺省值：固定纪元，不取构建时刻。
- * 「条目加入时间」对这些条目本来不可知——不可知就写稳定的未知值，
- * 别把时钟藏在里面（改这个值时 check-feeds 会红，这是接线的两侧）。
- */
+/** 无 date 条目的 created 用固定纪元，不写入构建时钟（判据见 scripts/check-feeds.mjs） */
 const CREATED_EPOCH = '2000-01-01T00:00:00Z'
 
 const builder = new XmlBuilder({
@@ -53,12 +43,10 @@ function flattenGroups(groups: FeedGroup[]) {
 export const prerender = true
 
 export const GET: APIRoute = async () => {
-	// myFeed 不再单独预置：feeds.ts:13 已把它放进第一个分组，
-	// 这里再 mapEntry 一次就是订阅器里同站两遍（check-feeds 判据 1）。
+	// feeds.ts 已含 myFeed，重复预置会让订阅器里同站出现两遍
 	const outlines = flattenGroups(feeds)
 
-	// 站点自身没有「最后修改时间」的可知来源（友链是仓库里的静态数据），
-	// dateModified 取 dateCreated——自建站以来无已知修改，且不含构建时钟。
+	// 友链是静态数据，无「最后修改时间」来源，dateModified 取建站时间
 	const established = toZonedTemporal(blogConfig.timeEstablished).toInstant().toString()
 
 	const opml = {

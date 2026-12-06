@@ -7,15 +7,7 @@ import { themeName, themeVersion } from '../config/site-meta'
 import { getAllContent, toPath } from '../lib/content'
 import { toZonedTemporal } from '../lib/shared'
 
-/**
- * 对应 Nuxt 侧的 server/routes/atom.xml.get.ts。
- *
- * 两处框架差异：
- * 1. `useRuntimeConfig().public.buildTime` → `Temporal.Now.zonedDateTimeISO().toString()`，
- *    与 nuxt.config.ts 里 runtimeConfig.public.buildTime 的取值完全一致（构建期常量）。
- * 2. `queryCollection(event, 'content').where('stem','LIKE','posts/%').order('updated','DESC')`
- *    → `getAllContent()` + `isPost` 过滤 + JS 排序，见 sortByUpdatedDesc。
- */
+/** 对应 Nuxt 的 server/routes/atom.xml.get.ts；buildTime 为构建期常量，文章按 updated 降序。 */
 
 const buildTime = Temporal.Now.zonedDateTimeISO().toString()
 
@@ -52,16 +44,8 @@ function renderContent(post: { path: string, image?: string, title?: string, sum
 }
 
 /**
- * 对应 SQL 的 `ORDER BY updated DESC LIMIT n`。
- *
- * 两点必须显式固定，否则结果不可复现：
- * - SQLite 的 `DESC` 把 NULL 排到最后（无 updated 的文章沉底），这里用 undefined 排最后保持一致。
- * - 38 篇文章里 32 篇没有 `updated`，全部互为并列；SQLite 对并列行返回的是插入顺序
- *   （@nuxt/content 遍历 content/ 的文件顺序），无法在 Astro 侧复刻，
- *   因此补一个 `path` 升序做稳定 tie-break。
- * - 排序键用解析后的 instant 而非原始字符串：原库混用 `...Z` 与不带时区的写法，
- *   字符串比较会错位（`2025-04-11T18:00:00` 实际是 Asia/Shanghai 的 10:00Z）。
- *   当前数据集下两种排序结果一致，差异只会在新增异格式日期时体现。
+ * `ORDER BY updated DESC`：无 updated 的沉底（对齐 SQLite 的 NULL 规则），
+ * 并列时按 path 升序稳定破平；排序键用 instant 而非字符串，避免带/不带时区混排错位。
  */
 function sortByUpdatedDesc(a: { path: string, updated?: string }, b: { path: string, updated?: string }): number {
 	const key = (e: { updated?: string }) => (e.updated ? toZonedTemporal(e.updated).toInstant().epochMilliseconds : -Infinity)
@@ -80,9 +64,7 @@ export const GET: APIRoute = async () => {
 			image: entry.data.image,
 			summary: entry.data.summary,
 			updated: entry.data.updated,
-			// Nuxt 侧是 `post.author || blogConfig.author.name`；Astro 的 content schema
-			// 没有 author 字段，且全库 63 篇内容无一在 frontmatter 里声明 author，
-			// 所以那个 fallback 恒成立，这里直接取站点作者。
+			// content schema 无 author 字段，直接取站点作者（对应基线的 fallback）
 			author: blogConfig.author.name,
 			categories: entry.data.categories,
 			published: entry.data.published ?? entry.data.date,

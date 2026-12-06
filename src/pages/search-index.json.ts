@@ -4,28 +4,14 @@ import GithubSlugger from 'github-slugger'
 import { nuxtHeadingId } from '../lib/slug'
 
 /**
- * 搜索索引（构建期静态 JSON），对应 Nuxt 侧的
+ * 搜索索引（构建期静态 JSON），对应 Nuxt 的
  * `queryCollectionSearchSections('content', { ignoredTags: ['pre'] })`。
  *
- * ## 为什么是静态端点而不是构建期内联进 ModalHost
- * 索引是全站 63 篇文章的标题层级 + 正文切片，量级在百 KB。
- * 内联进 `ModalHost` 意味着**每一个页面**的 HTML 都要背上这份数据，
- * 而绝大多数访客不会打开搜索框。做成 `/search-index.json` 后：
- * 页面 HTML 保持原样，首次打开搜索框时才 `fetch` 一次并缓存在内存里。
- * 参照已有的 `src/pages/api/stats.ts`，同样 `prerender = true`。
+ * 做成端点而非内联 ModalHost：索引量级百 KB，内联会让每页 HTML 都背上它，
+ * 而多数访客不打开搜索框；端点形式首次打开时才 fetch 一次。
  *
- * ## 分节模型
- * 与 Nuxt 侧 `queryCollectionSearchSections` 的返回结构保持一致，
- * 因为 `SearchItem` 的展示逻辑依赖这几个字段：
- * - `id`：可跳转的 URL，标题节点带 `#slug` 锚点
- * - `title`：本节标题
- * - `titles`：祖先标题（面包屑）
- * - `content`：本节正文纯文本
- * - `level`：标题深度；`1` 表示文章自身（正文首节），`SearchItem` 据此显示文章图标
- *
- * 锚点 slug 用 `github-slugger` 生成——Astro 自己给 heading 生成 `id`
- * 用的就是同一个库（`Toc.astro` 消费的 `render().headings[].slug` 同源），
- * 因此这里不自己实现 slug 规则，避免与实际 DOM 里的锚点对不上。
+ * 返回结构与基线一致（SearchItem 依赖 id/title/titles/content/level）。
+ * 锚点用 github-slugger，与 Astro 给 heading 生成 id 的库同源，避免锚点对不上。
  */
 
 export const prerender = true
@@ -41,11 +27,8 @@ export interface SearchSection {
 
 const HEADING_RE = /^(#{1,6})\s+(\S.*)$/
 /**
- * 围栏代码块。开启行允许最多 3 个前导空格（再多就是缩进代码块而非围栏），
- * 闭合行必须同种标记、长度不短于开启行、且后面不能跟 info string。
- * 长度条件不能省：`previews/example.mdx` 里存在 ````mdc wrap expand` 里再嵌
- * ```md` 的写法，只做「遇到 ``` 就翻转」会把整段围栏状态搅乱，
- * 导致围栏内的 `# 标题` 被当成真标题、围栏内容漏进索引。
+ * 围栏代码块：开启行最多 3 个前导空格；闭合行须同种标记、长度不短于开启行。
+ * 长度条件不能省——存在长围栏嵌套短围栏的文档，只做「遇 ``` 翻转」会搅乱状态。
  */
 const FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})/
 const FENCE_CLOSE_RE = /^\s{0,3}(`{3,}|~{3,})\s*$/
@@ -98,9 +81,7 @@ function stripFrontmatter(body: string): string {
 }
 
 /**
- * 把一篇正文切成若干搜索节。
- *
- * 逐行扫描：围栏代码块整体丢弃（对应 Nuxt 侧 `ignoredTags: ['pre']`），
+ * 逐行扫描切节：围栏代码块整体丢弃（对应 ignoredTags: ['pre']），
  * ATX 标题切节，其余行压成纯文本累加到当前节。
  */
 function splitSections(body: string, path: string, docTitle: string): SearchSection[] {
@@ -117,13 +98,7 @@ function splitSections(body: string, path: string, docTitle: string): SearchSect
 
 	/** 开一节；`level` 为 0 表示文章自身（首个标题之前的正文） */
 	function startSection(level: number, title: string, anchor: string) {
-		/*
-		 * 祖先标题 = 深度比本节浅的那些。
-		 * 必须过滤空位：本文档的标题通常从 `##`（深度 2）起，
-		 * `headingStack[0]` 从未被赋值，是个空洞，
-		 * 直接 slice 会得到 [undefined] → 序列化后变成 [null]，
-		 * 客户端再拿去 split() 就炸。
-		 */
+		// 标题多从 ## 起，headingStack[0] 是空洞；不过滤会序列化成 [null]，客户端 split 时炸
 		const titles = level === 0 ? [] : headingStack.slice(0, level - 1).filter((t): t is string => Boolean(t))
 		current = {
 			id: anchor ? `${path}#${anchor}` : path,
@@ -199,14 +174,7 @@ function splitSections(body: string, path: string, docTitle: string): SearchSect
 	}
 
 	ensureFirstSection()
-	/*
-	 * 丢掉「只有标题没有正文」的小节（`SearchItem` 里表现为只有面包屑、没有摘要）。
-	 *
-	 * 但 level 1 的文章节要保留：多数文章正文第一个字符就是 `##`，
-	 * 首节正文为空，若一并丢掉，frontmatter 里的文章标题就成了搜不到的东西
-	 * （Nuxt 侧有同样的缺口——那里文章标题由 PostHeader 渲染，本就不在正文里）。
-	 * 保留一个「只有标题」的条目，好让按标题能直接跳到文章。
-	 */
+	// 丢掉「只有标题没正文」的小节；但保留 level 1 文章节，否则按文章标题搜不到
 	return sections.filter(s => s.content || s.level === 1)
 }
 

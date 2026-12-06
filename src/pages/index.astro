@@ -1,61 +1,12 @@
 ---
 /**
- * 首页（基线路径 `/`），对应 `app/pages/index.vue`。
+ * 首页（基线路径 `/`）。
  *
- * ## 路由说明
- * 内容集合里没有根路径条目：`content/games/index.md` 经 `generateId` 映射为 `games`
- * 而不是空串，所以 `/` 只由本文件提供，与 `[...slug].astro` 无冲突。
+ * 排序 / 分类 / 分页在 Nuxt 里是一条响应式链；静态站没有响应式运行时，
+ * 所以拆成两半：构建期算首屏，客户端读 `<template>` 里的全量产物按事件重排。
  *
- * ## 数据来源
- * 排序 / 分类 / 精选三段计算都走 `src/lib/content.ts` 的共享辅助层
- * （`sortArticles` / `categorizeArticles` / `getRecommended`），不在页面里重复实现。
- *
- * ## 排序 / 分类 / 分页：静态站里怎么活起来
- * Nuxt 是三个响应式 composable 串起来的一条链：
- *   `useArticleSort` → `useArticleCategory` → `usePagination`
- * 静态站没有响应式运行时，**同一个链搬过来永远收不到信号**——控制条照常派发
- * `partial:change`，页面却毫无反应（这正是迁移时整块功能静默消失的原因）。
- * 所以这里把链拆成两半：
- *   - **构建期**（本文件 frontmatter）：算出首屏那一页，与基线逐字一致；
- *   - **客户端**（本页 `<script>`）：读全量数据、按事件重排 DOM。
- *
- * ### 全量数据放在哪
- * 放在 `<template data-post-dataset>` 里。选它而不是 `<script type="application/json">`
- * 有两个硬理由：
- *   1. **`<template>` 的内容是惰性的**（HTML 规范：`template { display: none }`，
- *      其内容在独立的 DocumentFragment 里），不占布局、不加载图片。
- *      而全局 `.card` 之类作者级 `display` 也够不到它——它在文档树里不是渲染盒。
- *   2. **卡片必须由服务端渲染**。`Article.astro` 的样式是 scoped 的，
- *      元素身上带 `data-astro-cid-*`；客户端用 JS 拼出来的卡片没有这个属性，
- *      于是 Article 的**整组 scoped CSS 全成死规则**（卡片会彻底散架）。
- *      克隆 `<template>` 里的构建期产物则一个属性都不丢。
- *
- * ### 每个条目为什么有两份
- * Nuxt 的 `:use-updated="state === 'updated'"` 会让卡片在**创建日期**与
- * **更新时间**之间切换（`Article.astro:75-77` 的 `showCreated` / `showUpdated`，
- * 且 `isTimeDiffSignificant` 为真时两个都显示、只交换顺序）。
- * 那是**结构**差异（`UtilDate` 节点出现 / 消失），不是属性差异，
- * 客户端没法靠切 class 还原——所以两种 state 各存一份卡片。
- * 客户端按当前 `sortOrder` 挑那一份克隆。
- *
- * ## 与 Nuxt 版的差异
- * 1. **查询参数只能单向**：`?sort=` / `?asc=` / `?category=` / `?page=` 在**加载时**
- *    读取并生效，变化时用 `history.replaceState` 写回；
- *    但 URL 里的参数不会在静态产物里改变服务器返回的 HTML（那需要为每种组合预渲染，
- *    属路由策略决策）。深链接只能靠客户端补齐首屏，这是静态站的天花板，不是实现取舍。
- * 2. **`page` 越界时的行为**：Nuxt 的 `transformPage` 只在**从路由读**时校验页码，
- *    纯排序变化不会重新校验（`@update:category="page = 1"` 只覆盖分类）。
- *    但排序不改变条目数，`total` 恒定，所以「越界」只在分类变化时可达——
- *    那条路径本文件已照抄 `@update:category="page = 1"`。
- *    客户端仍对 `page` 做了 clamp，纯属兜底，不改变可达行为。
- * 3. **`WidgetBlogStats` 的 `stats` 改为构建期注入**：原组件在客户端
- *    `useFetch('/api/stats')`，静态站里那会让统计数字晚于首屏出现。这里改为
- *    `await getStats()`（`src/lib/stats.ts`）算好后作为 prop 传入，
- *    与 `/api/stats` 端点共用同一份实现，数字在首屏即到位。
- * 4. **`useSeoMeta({ title: page > 1 ? '第N页' : '' })`**：多页标题在静态站无意义，
- *    故 `title` 恒为空串（`Base.astro` 会退回纯站点标题，与基线 `/` 一致）。
- * 5. **`PostSlide` 的 `v-if` 条件**（`page === 1 && !category`）未复现：轮播由
- *    `Slide.astro` 渲染，本页拿不到它的根节点来切显隐。见交付报告的「已知差异」。
+ * 已知差异：查询参数只在加载时读取、变化时用 replaceState 写回，不会改变服务器返回的 HTML；
+ * 轮播的 `v-if="page === 1 && !category"` 未复现（见 Slide.astro）。
  */
 import Article from '../components/post/Article.astro'
 import BlogHeader from '../components/blog/BlogHeader.astro'
@@ -76,33 +27,21 @@ import { categorizeArticles, getAllContent, getRecommended, sortArticles, toPath
 import { getStats } from '../lib/stats'
 
 const all = await getAllContent()
-
-/* 博客统计：与 /api/stats 同源，构建期算出后作为 prop 注入侧栏 */
 const stats = await getStats()
-
-/* 排序：构建期固定为 useArticleSort 的初始态（倒序、最新在前） */
 const { sorted: listSorted, sortOrder, isAscending } = sortArticles(
 	all.filter(entry => entry.data.isPost),
 	{ initialOrder: appConfig.pagination.sortOrder },
 )
-
-/* 分类：构建期无选中分类，故取全量 */
 const { categories, byCategory } = categorizeArticles(listSorted)
 const listCategorized = byCategory(undefined)
 
-/* 分页：构建期取第 1 页 */
 const perPage = appConfig.pagination.perPage
 const totalPages = Math.ceil(listCategorized.length / perPage) || 1
 const listPaged = listCategorized.slice(0, perPage)
 
-/**
- * `<template>` 里要存的两种 `useUpdated` 形态。
- * `date` = Nuxt 排序方式为创建日期时的样子，`updated` = 按更新日期排时的样子。
- * 与 Nuxt 的 `state === 'updated'` 逐字对应。
- */
+// 两种日期形态各存一份：日期措辞由构建机 locale 决定，浏览器无法复现
 const listStates = ['date', 'updated'] as const
 
-/* 精选：对应 `listRecommended`，构建期恒满足 page === 1 && !category */
 const listRecommended = await getRecommended()
 const slideList = listRecommended.map(entry => ({
 	title: entry.data.title,
@@ -112,7 +51,6 @@ const slideList = listRecommended.map(entry => ({
 	path: toPath(entry),
 }))
 
-/* 预览文章数：对应 queryCollection('content').where('stem','LIKE','previews/%').count() */
 const previewCount = all.filter(entry => entry.id.startsWith('previews/')).length
 ---
 
@@ -128,13 +66,6 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 		data-default-order={sortOrder}
 		data-default-ascending={String(isAscending)}
 	>
-		{/*
-		 * ⚠️ 这一块曾在一次「编辑失手」中被**整段删掉**（当时只核对了列表结构、
-		 * 没有核对兄弟节点是否还在）。后果是：
-		 * `previewCount` 变成算了没人用的死变量，预览入口 `<Secret>` 从首页消失。
-		 * 判据不是「文件还编译得过」——它编译得过，只是少了一块内容。
-		 * 恢复时按 HEAD 逐字还原。
-		 */}
 		<OrderToggle categories={categories}>
 			{previewCount > 0 && (
 				<Secret>
@@ -169,24 +100,12 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 
 		<Pagination totalPages={totalPages} sticky avoid />
 
-		{/*
-		 * 全量数据。`<template>` 惰性：不参与布局、不加载图片、不进无障碍树，
-		 * 所以首屏可见 DOM 与页高都不受影响（页高门禁 4px 容差）。
-		 * 客户端按 key 取出对应 state 的那一枚克隆进 <menu>。
-		 */}
+		{/* 全量数据惰性存放；客户端按 key 取对应 state 的卡片克隆进 <menu> */}
 		<template data-post-dataset>
 			{listCategorized.flatMap(entry => listStates.map((state, index) => (
 				/*
-				 * `data-post-date` / `data-post-updated` 只在每组的**第一枚**上出现。
-				 *
-				 * 两枚 state 的这两个值恒等（实测 38 篇 × 2 枚全部相同：排序与日期
-				 * 是条目属性，与当前排的是哪个日期无关），而客户端 `initPostList`
-				 * 只按 key 建一次 `entries` map、同一个 key 的后到条目不会覆盖
-				 * 已存的值（见下面 byState 的写法）。所以第二枚再带一遍纯属重复——
-				 * 实测省掉约 10 KB 的属性文本。
-				 *
-				 * ⚠️ 反过来 `data-post-state` 必须**两枚都有**：客户端靠它把
-				 * `item.byState[state] = node` 填满，缺一个 state 就会取不到节点。
+				 * 日期字段只在首枚带；两枚值恒等。`data-post-state` 两枚都必须有，
+				 * 客户端靠它把 byState 填满，缺一个 state 就取不到节点。
 				 */
 				<div
 					data-post-entry
@@ -223,36 +142,24 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 
 <script>
 	/**
-	 * 首页列表控制器：把 `OrderToggle` / `Pagination` 派发的 `partial:change`
-	 * 接到「排序 → 分类 → 分页」这条链上，重排既有 DOM。
-	 *
-	 * 逐条对应 Nuxt 侧：
-	 *   - 比较器 = `orderBy(list, [sortOrder, 'date'], [isAscending ? 'asc' : 'desc'])`
-	 *     （es-toolkit 的 `compareValues` 用的是 `<` / `>`，**不是** `localeCompare`；
-	 *      构建期 `src/lib/content.ts` 的 `sortArticles` 用的是 `localeCompare`，
-	 *      两者对 ISO 日期串结果一致，见交付报告）
-	 *   - 分类 = `!category || item.categories?.[0] === category`（「全部分类」即 category 为空）
-	 *   - 分页 = `Math.ceil(len / perPage) || 1`，`slice((page - 1) * perPage, …)`
-	 *   - `@update:category="page = 1"`
-	 *   - `getFixedDelay(index * 0.05)` = `--delay: ${(index * 0.05).toFixed(2)}s`
-	 *
-	 * `compareValues` 与 `getPaginationIndicator` 原先在本文件内各写了一份，
-	 * 现已移到 `src/lib/shared/pagination.ts`——后者必须与 `Pagination.astro`
-	 * 的构建期实现同源，理由见下面 `syncPager` 的注释。
+	 * 首页列表控制器：按 OrderToggle / Pagination 的 partial:change 重排 DOM。
 	 */
 	import { hoistIconSprites } from '../lib/icon-sprite'
 	import { compareValues, getPaginationIndicator } from '../lib/shared/pagination'
 
-	/**
-	 * 在同 key 的另一枚 entry 上回读排序字段。
-	 *
-	 * 数据集为了省体积只在每组第一枚上带 `data-post-date` / `data-post-updated`
-	 * （两枚的值恒等），正常路径读第一枚就够。这里只是兜底：万一生成侧调整了
-	 * 顺序，让第一枚恰好是缺属性的那枚，排序会静默退化成「全部相等」——
-	 * 而 `compareValues` 恒返回 0 是不会报错的。
-	 */
-	function findSiblingDate(dataset, key, attr) {
-		for (const node of dataset.content.querySelectorAll('[data-post-entry]')) {
+	interface PartialChangeDetail {
+		category?: string
+		sortOrder?: string
+		isAscending?: boolean
+		value?: number
+	}
+	function detailOf(event: Event): PartialChangeDetail {
+		return (event as CustomEvent<PartialChangeDetail>).detail || {}
+	}
+
+	/** 数据集只在首枚带日期；缺值时回扫同 key 的另一枚，否则排序会静默退化成「全部相等」 */
+	function findSiblingDate(dataset: HTMLTemplateElement, key: string, attr: 'postDate' | 'postUpdated') {
+		for (const node of dataset.content.querySelectorAll<HTMLElement>('[data-post-entry]')) {
 			if (node.dataset.postKey !== key)
 				continue
 			const v = node.dataset[attr]
@@ -263,54 +170,37 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 	}
 
 	function initPostList() {
-		const root = document.querySelector('[data-post-list]')
-		if (!(root instanceof HTMLElement) || root.dataset.postListReady)
+		const found = document.querySelector('[data-post-list]')
+		if (!(found instanceof HTMLElement) || found.dataset.postListReady)
 			return
+		const root: HTMLElement = found
 		const dataset = root.querySelector('[data-post-dataset]')
-		const menu = root.querySelector('[data-post-menu]')
-		if (!(dataset instanceof HTMLTemplateElement) || !(menu instanceof HTMLElement))
+		const foundMenu = root.querySelector('[data-post-menu]')
+		if (!(dataset instanceof HTMLTemplateElement) || !(foundMenu instanceof HTMLElement))
 			return
+		const menu: HTMLElement = foundMenu
 		root.dataset.postListReady = '1'
 
-		/*
-		 * 首屏第一张卡持有 `tabler:pencil-minus` / `tabler:pilcrow` 两个 symbol 的**唯一定义**
-		 * （astro-icon 只在首次出现处内联 `<symbol>`，其余都是 `<use>`）。render() 马上要
-		 * `menu.replaceChildren(...)` 把这张卡连同定义一起丢掉，于是所有 `<use>` 变空白——
-		 * 症状是「翻到第 2 页后卡片上的日期图标和字数图标消失，分类图标还在」。
-		 * 详见 src/lib/icon-sprite.ts 的文件头。
-		 */
+		// replaceChildren 会带走 astro-icon 的 symbol 定义，先搬到常驻宿主
 		hoistIconSprites(menu)
 
 		const perPage = Number(root.dataset.perPage) || 1
 		const defaultOrder = root.dataset.defaultOrder || 'date'
 		const defaultAscending = root.dataset.defaultAscending === 'true'
-		const pager = root.querySelector('[data-pagination-root]')
-		const toggle = root.querySelector('[data-order-toggle-root]')
-		/* FLIP 句柄由 ListTransition.astro 挂在根节点上；改 DOM 之前必须先 refresh() */
-		const flip = root.querySelector('[data-list-transition-root]')
+		const pager = root.querySelector<HTMLElement>('[data-pagination-root]')
+		const toggle = root.querySelector<HTMLElement>('[data-order-toggle-root]')
+		// FLIP 句柄由 ListTransition.astro 挂在根节点上，改 DOM 前先取样
+		const flip = root.querySelector<HTMLElement & { listTransition?: { refresh: () => void } }>('[data-list-transition-root]')
 
-		/**
-		 * key → { date/updated: 排序用的字符串, category, byState: { date: 包装节点, updated: 包装节点 } }
-		 *
-		 * ⚠️ 排序字段必须叫 `date` / `updated`（`a[order]` 要按 `sortOrder` 索引），
-		 * 所以 DOM 节点必须换一组键名。第一版图省事写成 `item[state] = node`，
-		 * 结果 `a['date']` 拿到的是**节点**，`compareValues` 恒返回 0——
-		 * 「按更新日期排」会静默退化成「按创建日期排」，而任何门禁都看不见。
-		 */
+		/** 排序字段与 DOM 节点分开存，否则 a[order] 拿到节点、比较恒为 0 */
 		const entries = new Map()
-		for (const node of dataset.content.querySelectorAll('[data-post-entry]')) {
+		for (const node of dataset.content.querySelectorAll<HTMLElement>('[data-post-entry]')) {
 			const key = node.dataset.postKey
 			if (!key)
 				continue
 			let item = entries.get(key)
 			if (!item) {
 				item = {
-					/*
-					 * 兜底而不是只在第一枚上取值：数据集里只有每组第一枚带
-					 * `data-post-date`，靠 DOM 顺序才读得到。万一将来生成侧换了
-					 * 顺序（比如按 state 反序输出），这里会静默读到空串——排序随即
-					 * 全部失效，且没有报错。所以缺值时回扫同 key 的另一枚。
-					 */
 					date: node.dataset.postDate || findSiblingDate(dataset, key, 'postDate'),
 					updated: node.dataset.postUpdated || findSiblingDate(dataset, key, 'postUpdated'),
 					category: node.dataset.postCategory || '',
@@ -318,7 +208,7 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 				}
 				entries.set(key, item)
 			}
-			item.byState[node.dataset.postState] = node
+			item.byState[node.dataset.postState || 'date'] = node
 		}
 
 		let order = defaultOrder
@@ -344,18 +234,7 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 			return Math.max(1, Math.ceil(n / perPage))
 		}
 
-		/**
-		 * 重画分页条。
-		 *
-		 * `Pagination.astro` 的页码数组是**构建期**算的（`getPaginationIndicator` 逐字
-		 * 照搬自 composable），所以筛选改变了 `totalPages` 之后，页码按钮会与实际页数
-		 * 对不上——Nuxt 侧是响应式的，这里必须由页面自己重排。
-		 * 只动 prev / next 之间的那段，两侧的翻页按钮保持原位（CSS 的
-		 * `:first-child` / `:last-child` 自动外推间距依赖它们的位置）。
-		 *
-		 * ⚠️ 这就是它必须 import 同一个 `getPaginationIndicator` 的原因：
-		 * 这份重画结果与首屏那份是**同一套算法**的两个调用点，不是两份副本。
-		 */
+		/** 重画页码：与构建期共用 getPaginationIndicator，只动 prev / next 之间的段落 */
 		function syncPager(total) {
 			if (!(pager instanceof HTMLElement))
 				return
@@ -363,11 +242,10 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 			pager.dataset.value = String(page)
 			pager.setAttribute('aria-label', `第${page}页，共${total}页`)
 
-			const prev = pager.querySelector('[data-page-prev]')
-			const next = pager.querySelector('[data-page-next]')
+			const prev = pager.querySelector<HTMLButtonElement>('[data-page-prev]')
+			const next = pager.querySelector<HTMLButtonElement>('[data-page-next]')
 			if (!prev || !next)
 				return
-			// 摘掉 prev 与 next 之间的全部旧页码
 			for (let n = prev.nextElementSibling; n && n !== next;) {
 				const doomed = n.nextElementSibling
 				n.remove()
@@ -387,13 +265,11 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 					btn.setAttribute('aria-label', `第${p}页`)
 					btn.classList.toggle('active', p === page)
 					btn.textContent = String(p)
-					// key 与构建期同一命名空间（`page:<n>`），刷新后才认得回同一项
 					btn.setAttribute('data-list-key', `page:${p}`)
 				}
 				pager.insertBefore(btn, next)
 			}
 
-			// 折叠宽度跟着页码个数走（Pagination.astro 在构建期写死成 `--collapsed-width`）
 			pager.style.setProperty('--collapsed-width', `${arr.length * 2 + 6}em`)
 			prev.disabled = page <= 1
 			next.disabled = page >= total
@@ -413,7 +289,6 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 				if (!source?.firstElementChild)
 					return null
 				const card = source.firstElementChild.cloneNode(true)
-				// getFixedDelay(index * 0.05)
 				card.style.setProperty('--delay', `${(index * 0.05).toFixed(2)}s`)
 				return card
 			}).filter(Boolean)
@@ -432,10 +307,10 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 			const categoryLabel = toggle.querySelector('[data-category-btn] .order-text')
 			if (categoryLabel)
 				categoryLabel.textContent = category || '全部分类'
-			for (const btn of toggle.querySelectorAll('[data-category-item]'))
+			for (const btn of toggle.querySelectorAll<HTMLElement>('[data-category-item]'))
 				btn.classList.toggle('active', (btn.dataset.categoryItem || '') === category)
 
-			const sortBtn = toggle.querySelector('[data-order-sort]')
+			const sortBtn = toggle.querySelector<HTMLElement>('[data-order-sort]')
 			if (sortBtn) {
 				let labels = {}
 				try {
@@ -449,7 +324,7 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 			toggle.querySelector('[data-order-direction] .toggle-direction')?.classList.toggle('ascending', ascending)
 		}
 
-		/** 只回写真正变了的那个键，与 Nuxt `useRouteQuery` 的单键写入同形 */
+		/** 只回写真正变了的键；回到初始值就删掉参数 */
 		function writeQuery(keys) {
 			const url = new URL(location.href)
 			for (const k of keys) {
@@ -462,7 +337,6 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 					value = category
 				else
 					value = String(page)
-				// 回到初始值就别在 URL 里留痕（Nuxt 侧由 routeQuery 自己判断）
 				if (!value || (k === 'sort' && value === defaultOrder) || (k === 'asc' && value === String(defaultAscending)))
 					url.searchParams.delete(k)
 				else
@@ -472,20 +346,19 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 		}
 
 		function applyState(changes) {
-			/* 关键顺序：先量旧位置，再改 DOM。
-			 MutationObserver 在变更**之后**的微任务里才回调，那时新位置已落布局，
-			 拿不到 before rect；引擎只能靠位置缓存，所以必须在这里手动 refresh()。 */
+			// MutationObserver 在变更后才回调，拿不到 before rect，先取样
 			flip?.listTransition?.refresh()
 			render()
 			writeQuery(Object.keys(changes))
 		}
 
-		document.addEventListener('partial:change', (e) => {
-			const d = e.detail || {}
+		// 挂在页面容器上，随节点移除一起回收；挂 document 会在 View Transitions 往返后累积
+		root.addEventListener('partial:change', (event) => {
+			const d = detailOf(event)
 
 			// OrderToggle：{ category, sortOrder, isAscending }
 			if (d.sortOrder !== undefined || d.category !== undefined || d.isAscending !== undefined) {
-				const changed = {}
+				const changed: Record<string, boolean> = {}
 				if (d.sortOrder !== undefined && d.sortOrder !== order) {
 					order = d.sortOrder
 					changed.sort = true
@@ -495,7 +368,6 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 					changed.asc = true
 				}
 				if (d.category !== undefined) {
-					// `@update:category="page = 1"`
 					page = 1
 					changed.category = true
 					changed.page = true
@@ -516,7 +388,7 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 			}
 		})
 
-		/* —— 首屏：按 URL 里的查询参数还原状态 —— */
+		/* 首屏按 URL 还原；状态与构建期一致时不碰 DOM，避免 FLIP 放无意义的入场动画 */
 		const query = new URLSearchParams(location.search)
 		const sort = query.get('sort')
 		if (sort)
@@ -531,8 +403,6 @@ const previewCount = all.filter(entry => entry.id.startsWith('previews/')).lengt
 		if (query.get('page') !== null && Number.isInteger(rawPage) && rawPage >= 1)
 			page = rawPage
 
-		/* 状态与构建期一致时**不碰 DOM**：首屏可见节点逐字保持构建期产物，
-		   页高门禁比的就是这一份。多余的一次重排会让 FLIP 放一段无意义的入场动画。 */
 		if (order !== defaultOrder || ascending !== defaultAscending || category !== '' || page !== 1) {
 			syncToggle()
 			render()
