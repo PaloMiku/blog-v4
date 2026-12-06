@@ -3,26 +3,15 @@
  * BlogWidget 组件（Astro 版），对应 `app/components/blog/BlogWidget.vue`。
  * 小组件容器：三个具名 slot（title / action / 默认）。
  *
- * ## 关键差异
- * 1. `NuxtImg` → 裸 `<img>`（astro:assets 属 Phase 5）
- * 2. `defineExpose({ body })` 已删除。原版是给 `Toc.vue` 用的：
- *    `useTemplateRef('toc')` 拿到本组件实例后读 `.body` 拿滚动容器。
- *    Astro 没有组件实例，Toc 直接在自己的 `<script>` 里
- *    `root.querySelector('.widget-body')` 即可，不需要暴露。
- * 3. **作用域**：slot 传入内容（图标、图片、链接、`<p>`）由调用方渲染，
- *    带的是**调用方**的 scope 属性，本组件的 scope 不会落在它们身上，
- *    所以每一条面向 slot 内容的层级选择器都必须单独 `:global()`（陷阱 2/3）。
- *    反过来 `#blog-aside` 是本组件**祖先**上的元素，同理要 `:global()`。
+ * 关键差异：NuxtImg → 裸 `<img>`；defineExpose 已删（Astro 无组件实例，Toc 自己 querySelector）。
  *
- * `data-transition-enter` 是 `app/plugins/article-transition.client.ts` 的
- * 钩子标记（该插件尚未移植），此处原样保留 DOM 契约。
+ * 作用域：slot 内容由调用方渲染、带调用方的 scope 属性，所以每条面向 slot 内容的
+ * 层级选择器都必须单独 `:global()`；`#blog-aside` 是祖先元素，同理。
  *
- * ## meta-aside-* 具名槽位
- * 传入 `metaName`（`meta-aside-foo`）与 `metaSlots`（frontmatter 记录）后，
- * 组件按 `app/composables/useWidgets.ts` 的 `renderMetaSlots` 语义自渲染：
- * props 覆盖同名 prop，`card` 缺省值由槽位是否存在决定，
- * body 由 `MetaSlotContent` **求值渲染**（不是 `set:html` 注入）。
- * 调用方是 `BlogAside.astro`（`[...slug].astro` 不在本次改动范围内）。
+ * `data-transition-enter` 是文章过渡插件的钩子标记，原样保留 DOM 契约。
+ *
+ * meta-aside-* 槽位：传入 metaName 与 metaSlots 后按 renderMetaSlots 语义自渲染，
+ * body 由 MetaSlotContent 求值渲染（不是 set:html 注入）。调用方是 BlogAside.astro。
  */
 import type { MetaSlot, MetaSlots } from '../../content.config'
 import MetaSlotContent from './MetaSlotContent.astro'

@@ -9,21 +9,11 @@
  *   { label: '图片存储', icon: 'devicon:cloudflare', value: ' R2' }
  * 这比 `set:html` 拼字符串安全，也不需要跨组件传 HTML。
  *
- * `size="large"` 在原组件里**没有对应 CSS**（只有 `.small` / `.medium`），
- * BlogLog 一直传的就是 `large`，这里照搬该行为。
+ * `size="large"` 在原组件里没有对应 CSS（只有 .small/.medium），照搬该行为。
  *
- * ## `size="stack"`：本项目新增的第四种尺寸
- * BlogTech 的「构建信息」要改成「一行一项、每项带图标」（用户 2026-10-02 定的版式）。
- * 原有三种都做不到：
- *   `.small`  = flex wrap，**多项挤在一行**；
- *   `.medium` = 两列 grid，label 与 value **并排**；
- *   `large`   = 无 CSS，走默认 block 流，**label 一行、value 再一行**（两行一项）。
- * `stack` 一行一项，且把图标**提到 `dt` 之前**占住第一列，于是每项形如
- * `[图标] label …… value`。其余三种尺寸的 DOM 与 CSS 一字未动。
- *
- * ⚠️ 图标位置是**条件分支**而不是纯 CSS：`dd` 在 DOM 里排在 `dt` 之后，
- * 靠 `order` 换不过去（`display: contents` 之后文本节点又变成匿名 grid/flex item，
- * 匿名项排不了序）。所以只能让模板在 stack 下多渲染一个 `.dl-icon`。
+ * `size="stack"` 是本项目新增的第四种尺寸：一行一项、图标提到 dt 之前占第一列。
+ * ⚠️ 图标位置用条件分支而非 CSS：dd 在 DOM 里排在 dt 之后，display: contents 后
+ * 文本节点变成匿名 grid item、无法排序，所以只能让模板在 stack 下多渲染一个 .dl-icon。
  */
 import Icon from '../Icon.astro'
 
@@ -43,11 +33,9 @@ export interface DlItem {
 	/** 悬停 title */
 	tip?: string
 	/**
-	 * 值是相对时间表述（「3天前」）时的绝对时间锚点（ISO 串）。
-	 * 传入后 value 被包进 `<time datetime>`：语义正确、可被机器读，
-	 * 也让调用方的客户端脚本能按 `datetime` 重算文案——构建期冻结的
-	 * 相对表述部署后就不准了（BlogStats「上次更新」，2026-10-06）。
-	 * value 保持必填：它既是首屏初值也是无 JS 时的兜底。
+	 * 值是相对时间表述时的绝对锚点（ISO 串）：传入后 value 包进 `<time datetime>`，
+	 * 机器可读，且客户端脚本能按它重算文案（构建期冻结的相对表述部署后会失准）。
+	 * value 保持必填：既是首屏初值也是无 JS 兜底。
 	 */
 	datetime?: string
 }
@@ -63,11 +51,7 @@ const { items, size = 'medium', class: className } = Astro.props
 
 <dl class:list={['dl-group', size, className]}>
 	{items.map((item) => {
-		/*
-		 * 图标**内容**与它**落在哪一层**是两件事，故先抽出来再按尺寸决定位置：
-		 * stack 提到 dt 之前当第一列，其余三种留在 dd 内紧贴值（原样照搬）。
-		 * 抽成变量后 `item.icon!` 的非空断言也一并没了——`item.icon &&` 已经收窄。
-		 */
+		/* 图标内容与落点是两件事：先抽出内容，再按尺寸决定 stack 提到 dt 前、其余留在 dd 内 */
 		const icon = item.iconImg
 			? <img src={item.iconImg} alt="" loading="lazy" />
 			: item.icon && <Icon name={item.icon} />

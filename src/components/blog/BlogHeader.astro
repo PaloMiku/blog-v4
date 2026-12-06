@@ -2,24 +2,12 @@
 /**
  * BlogHeader 组件（站点外壳版，Astro），对应 `app/components/blog/BlogHeader.global.vue`。
  *
- * ## 只有这一份 BlogHeader
- * 仓库曾并存两份同名同职责的 `BlogHeader.astro`：根级 `src/components/BlogHeader.astro`
- * 按「内容组件」定位，只有 MDX 传来的 className、没有 `to` prop。注释曾称它
- * 「已登记在 `src/lib/content-components.ts`」——**那是错的，它从未被登记**，
- * 该孤儿已删除。现在 MDX 的 `::blog-header` 与侧栏的 `<BlogHeader to="/" />`
- * 都指向**本文件**：`src/lib/content-components.ts:49` import 它、`:78` 登记为
- * `BlogHeader`。本文件 props 是超集——多一个 `to`；不传时根元素仍是 `<span>`
- * （`UtilLink` 不传 `to` 的既有语义），所以两处调用都能用同一份。
+ * 只有这一份 BlogHeader：MDX 的 `::blog-header` 与侧栏的 `<BlogHeader to="/" />`
+ * 都指向本文件（`src/lib/content-components.ts` 里 import 并登记）。本文件 props 是
+ * 超集——多一个 `to`；不传时根元素仍是 `<span>`（UtilLink 既有语义），两处都能用。
  *
- * ## 迁移差异（与 Nuxt 版）
- * 1. `NuxtImg` → 裸 `<img>`（astro:assets 属 Phase 5）
- * 2. `getFixedDelay` 来自 `app/utils/anim.ts`，该文件顶部 import 了 `@vueuse/core`，
- *    跨项目引用会把 Vue 生态拖进 Astro 构建，故内联那一行算式。
- * 3. 原模板用 `<component :is="tag">` 动态标签；Astro 模板语法不支持字符串动态标签，
- *    这里只分支出实际会用到的两种（`h1` 与默认 `div`）。
- * 4. `@font-face` 里的字体文件已于 2026-10-01 从源项目 `public/fonts/` 原样复制到
- *    `astro-site/public/fonts/`（17,048 B，SHA256 `442EF7A1…`），与 Nuxt 基线一致。
- *    此前 Astro 构建产物里没有 `fonts/`，标题字体与 Atom 样式都静默回退到 Noto Sans SC。
+ * 迁移差异：NuxtImg → 裸 `<img>`；getFixedDelay 算式内联（避免把 Vue 生态拖进构建）；
+ * `<component :is="tag">` 只分支出实际用到的 h1 与默认 div（Astro 不支持字符串动态标签）。
  */
 import { appConfig } from '../../lib/app-config'
 import { SEASONS, SEASON_ICONS, SEASON_LABELS, SEASON_TIPS } from '../../lib/shared/season'

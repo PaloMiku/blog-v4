@@ -2,23 +2,12 @@
 /**
  * ThemeToggle 组件（Astro 版），对应 `app/components/blog/ThemeToggle.vue`。
  *
- * ## color-mode 契约（与 Phase 3 基础任务 / Base.astro 对接的点）
- * Nuxt 侧用 `@nuxtjs/color-mode`，本文件是消费方，故把契约写死在这里：
- * - 存储键 `nuxt-color-mode`（@nuxtjs/color-mode 默认 key），值为 `light` / `system` / `dark`
- * - 同时写 `<html data-theme="...">`（Astro 侧做法）
- *   与 `<html class="dark">`（`app/assets/css/color.css` 里是 `:root, .dark`，
- *   且已验收的 `Tab.astro` 里有 `.dark &`；两条都写以免全局 CSS 移植前后打架）
- * - 缺省 `system`：`matchMedia('(prefers-color-scheme: dark)')` 决定实际深浅
+ * color-mode 契约：存储键 `nuxt-color-mode`（light/system/dark），同时写
+ * `<html data-theme>` 与 `<html class="dark">`（Base.astro 的 color.css 与 Tab 都依赖，
+ * 两条都写以免打架），缺省 system 由 matchMedia 决定深浅。
+ * 切换派发 `theme-change` CustomEvent；键名/属性名以 Base.astro 为准。
  *
- * 切换时派发 `theme-change` CustomEvent，Base.astro 可以监听它做额外同步。
- * ⚠️ 若 Base.astro 侧最终采用不同的键名或属性名，**以 Base.astro 为准**，
- * 需回来改这里的 `STORAGE_KEY` 与 `applyTheme`。
- *
- * ## 其他差异
- * - `v-tip`（vue-tippy）属 Phase 4，故不渲染 tooltip 容器，
- *   改用原生 `title` 兜底（与 `content/Tip.astro` 的处理一致）。
- * - `active` 态在客户端解析：偏好存在 localStorage 里，构建期读不到。
- *   构建期一律不带 `active`，脚本初始化时补上。
+ * 差异：v-tip 改用原生 title；active 态构建期读不到 localStorage，一律由脚本初始化补上。
  */
 import Icon from '../Icon.astro'
 import { appConfig } from '../../lib/app-config'
@@ -87,7 +76,7 @@ const themes = Object.entries(appConfig.themes)
 	}
 
 	function syncButtons(preference) {
-		for (const btn of document.querySelectorAll('[data-theme-set]')) {
+		for (const btn of document.querySelectorAll<HTMLElement>('[data-theme-set]')) {
 			const on = btn.dataset.themeSet === preference
 			btn.classList.toggle('active', on)
 			btn.setAttribute('aria-pressed', on ? 'true' : 'false')
@@ -103,13 +92,16 @@ const themes = Object.entries(appConfig.themes)
 	function initAll() {
 		initThemeToggle()
 
-		// 事件只挂一份，遍历所有实例
+		// 事件只挂一份，遍历所有实例（不会因多次 init 重复绑定）
 		document.addEventListener('click', (e) => {
-			const btn = e.target.closest?.('[data-theme-set]')
+			const btn = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-theme-set]')
 			if (!btn)
 				return
 			const preference = btn.dataset.themeSet
+			if (!preference)
+				return
 			try {
+				// 存不下就只在本次会话生效
 				localStorage.setItem(STORAGE_KEY, preference)
 			}
 			catch {

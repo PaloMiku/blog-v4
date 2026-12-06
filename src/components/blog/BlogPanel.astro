@@ -5,26 +5,10 @@
  *
  * `hasAside` 决定是否渲染右侧栏按钮，同时被布局层用来决定三栏/两栏 grid。
  *
- * ## 遗留取舍：useAvoidTransform 未移植（**已实测确认是空操作**）
- * 原组件用 `useAvoidTransform(panelRef, layoutStore.avoidTargets)` 让面板
- * 主动避开注册过 `useAvoidTarget` 的元素（归档页的调参面板、分页组件）。
- * 注册方查 `app/` 全量引用只有 `pages/archive.vue` 和 `partial/Pagination.vue` 两处。
- *
- * ⚠️ 早先这里写的理由是「站点外壳自身从不注册 → transform 恒为 `''`」——
- * **依据是错的**：origin 是面板自己，注册的是**目标方**，两者不是一回事。
- * 正确理由是**几何上永不重叠**，已用 CDP 逐状态量过：
- *   1600×1000：面板里的两个开关都带 `hide-above-tablet` / `hide-above-mobile`，
- *              被隐藏成 0×0，`.panel-anchor` 退化成 (1569, 968) 的零宽点。
- *   390×844  ：面板 42.9×85.8，x ∈ [331.1, 374]；sticky 分页收拢时
- *              x ∈ [83, 307]（横向不重叠），展开时虽全宽 x ∈ [16, 374]
- *              但 y ∈ [384.3, 418.2]，远在面板 y ∈ [726.3, 812] 之上（纵向不重叠）。
- * 扫过 / /archive /about /link /games /2025/10/lemmy-fediverse-deploy
- * 七个页面 × 两个视口 × 四个滚动状态，`#blog-panel` 的 transform 全是 `none`。
- *
- * 所以本组件**省略**该 transform 在当前站点上与线上不可区分。
- * 但这是**几何巧合**（两个开关恰好都在右下、分页恰好在底部居中），不是不变式：
- * 若日后移动端出现第三栏、或分页改为贴右，改动会立刻让差异显形。
- * 真要接回来时，`avoidTargets` 要一并接回 `src/lib/layout-state.ts`。
+ * 遗留取舍：useAvoidTransform 未移植。Nuxt 侧让面板避开注册过的元素
+ * （归档调参面板、分页），但本站这些目标与面板几何上永不重叠，
+ * 省略它与线上不可区分——这是几何巧合而非不变式，若日后布局改动需重新评估。
+ * 真要接回时 avoidTargets 要一并接回 `src/lib/layout-state.ts`。
  */
 import Icon from '../Icon.astro'
 
@@ -80,7 +64,7 @@ const showAside = Boolean(hasAside)
 	import { bindLayoutGlobals, subscribeLayout } from '../../lib/layout-state'
 
 	function initPanel() {
-		const panel = document.querySelector('#blog-panel')
+		const panel = document.querySelector<HTMLElement>('#blog-panel')
 		if (!panel || panel.dataset.panelReady)
 			return
 		panel.dataset.panelReady = '1'
@@ -90,7 +74,7 @@ const showAside = Boolean(hasAside)
 		subscribeLayout((state) => {
 			panel.classList.toggle('has-active', state !== 'none')
 
-			for (const btn of panel.querySelectorAll('[data-layout-toggle]')) {
+			for (const btn of panel.querySelectorAll<HTMLElement>('[data-layout-toggle]')) {
 				const on = state === btn.dataset.layoutToggle
 				btn.classList.toggle('active', on)
 				btn.setAttribute('aria-expanded', on ? 'true' : 'false')

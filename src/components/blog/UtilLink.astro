@@ -23,11 +23,7 @@ interface Props {
 	/** 目标地址；不传则渲染为 `<span>` */
 	to?: string
 	class?: string
-	/**
-	 * 原生 `title`。显式声明而不是靠 `{...rest}` 兜住：`/preview` 的 h1 里就有一处
-	 * `<UtilLink to="/" title="返回首页">`（`app/pages/preview.vue:20-21`），
-	 * Nuxt 靠 attribute fallthrough 自动落到 `<a>` 上，Astro 侧必须自己接。
-	 */
+	/** 原生 title：Astro 无 attribute fallthrough，必须显式声明 */
 	title?: string
 	'aria-current'?: 'page' | 'true' | undefined
 	'aria-label'?: string
@@ -49,13 +45,8 @@ const target = to && !to.startsWith('#') && isExtLink(to) ? '_blank' : undefined
 const Tag = to === undefined ? 'span' : 'a'
 const relValue = rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined)
 
-/*
- * `NuxtLink` 的自动行为：指向**当前页**的链接带 `aria-current="page"`。
- * 线上首页 4 个 `href="/"` 的链接全都带，文章页一个都不带。
- * 显式传入的值优先——`BlogSidebar` 自己算的 `currentMark`
- * （精确命中 `page`、栏目命中 `true`）语义更细，不能被自动值覆盖。
- * 边界见 `lib/shared/link.ts` 的 `currentPageHref`。
- */
+/* NuxtLink 自动给指向当前页的链接加 aria-current="page"；显式传入的值优先
+   （BlogSidebar 的 currentMark 语义更细），边界见 lib/shared/link.ts 的 currentPageHref */
 const ariaCurrent = ariaCurrentProp ?? currentPageHref(to, Astro.url.pathname)
 ---
 

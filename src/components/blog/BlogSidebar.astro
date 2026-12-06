@@ -2,59 +2,18 @@
 /**
  * BlogSidebar 组件（Astro 版），对应 `app/components/blog/BlogSidebar.vue`。
  *
- * ## 交互取舍（本组件的核心决策）
+ * 交互取舍：Nuxt 的逻辑分两类——导航计算（navGroups/isActive/currentMark 等）只依赖
+ * appConfig.nav 与当前路径，静态站里路径是构建期常量，所以整块内联成构建期计算，
+ * 产物是纯静态 HTML，首屏零 JS 即可正确高亮与展开；剩下的纯交互（折叠、搜索按钮、
+ * 抽屉、快捷键）用一段原生脚本 + data- 属性自我初始化——做 Vue 岛要跨框架传 nav 数据，
+ * 给首屏加 runtime 负担，且抽屉状态已由 `src/lib/layout-state.ts` 单例承担。
  *
- * Nuxt 版 371 行里，只有两类逻辑：
+ * 遗留取舍：搜索框标签固定为「搜索」（构建期读不到弹层里的选中文本/输入词）；
+ * 折叠动画用全局 `src/styles/animation.css` 的 collapse 类，由脚本 setCollapsed 打类名。
  *
- * A. **纯计算**（`navGroups` / `isActive` / `matchesRoute` / `currentMark` /
- *    `collectUrls` / `sectionPaths` / `inSection`）——全部只依赖
- *    `appConfig.nav` 和「当前路径」。静态站里当前路径是**构建期常量**
- *    （`Astro.url.pathname`），所以这整块直接内联成构建期计算，
- *    连 `openMenuKeys` 都不需要：`watch(route.path, openActiveMenus, {immediate:true})`
- *    的效果等价于「构建期就把命中当前路由的分组展开」。
- *    → 产物是纯静态 HTML，首屏零 JS 即可正确高亮与展开。
- *
- * B. **纯交互**（折叠/展开、搜索按钮、抽屉开关、快捷键）——用一段原生脚本 +
- *    `data-` 属性自我初始化。理由：
- *    1. 这类逻辑全是「切 class / 切 hidden」，几十行 JS 足够；
- *    2. 做成 Vue 岛要跨框架传 nav 数据（MDX/布局层 → 岛），
- *       既脆弱又给首屏加 Vue runtime 负担，与全站「静态优先」方向相反；
- *    3. 抽屉状态本来就得跨组件共享，已由 `src/lib/layout-state.ts`
- *       这个零依赖单例承担（见该文件头注释）。
- *
- * ## 依赖处置
- * - `useLayoutStore` → `src/lib/layout-state.ts`
- * - `useSearchStore.label` → **简化**：见下方「遗留取舍」
- * - `ZIconNavList`（`app/components/partial/IconNavList.vue`）→ 内联在页脚
- *   （全站只有这里用；`v-tip` tooltip 属 Phase 4，改用原生 `title`）
- * - `UtilLink` → 本目录 `UtilLink.astro`
- *
- * ## 遗留取舍
- * 1. **搜索框标签固定为「搜索」**。Nuxt 侧 `searchStore.label` 是
- *    `防抖的选中文本 || 已输入的词 || '搜索'`，后两者都要等搜索弹层起来之后
- *    才拿得到。构建期没有弹层状态可读，故渲染常量 '搜索'。
- *    ⚠️ 这里**曾经**还记着一条「搜索按钮只切状态，不弹窗，按钮不会产生可见反馈」——
- *    那条注释**已经不成立**：`SearchModal.astro` 早已订阅 `subscribeLayout`，
- *    按钮与 Ctrl/⌘+K 都会真的弹出搜索弹层。它多半就是 `@press` 一直没接上的
- *    原因（照着注释读代码的人会以为弹窗不存在），故在此显式记下「注释要对着产物核」。
- * 2. **折叠动画已接回**。原版是 `<Transition name="collapse">`（`max-height` 过渡），
- *    类名定义在全局 `src/styles/animation.css`——那份规则**早已移植到位**
- *    （enter/leave 四组 + reduced-motion 兜底），缺的从来只是打类名的那段代码。
- *    见下方脚本的 `setCollapsed`。
- *
- * ## 作用域提醒
- * `#blog-sidebar` 由布局层的 `#blog-root` 网格定位；本组件只负责它自己的
- * 内部样式。`.hide-above-mobile` 等工具类来自全局 CSS，同样待移植。
- *
- * ## 悬浮卡片形态（2026-11-08）
- *
- * 侧栏现在是一块**浮起的面板**，不是一个贴边的整列：
- *   - `#blog-sidebar` 仍是布局层的网格列（sticky、占满视口高度），**职责不变**；
- *   - 新增 `.sidebar-card` 这一层承载卡片形态（间隙 / 圆角 / 描边 / 阴影）。
- *
- * 为什么要多一层：网格列的高度由 `Blog.astro` 的 `:global(#blog-sidebar){height:100dvh}`
- * 定死，而浮起面板要的是「视口高 − 上下间隙」。让卡片做 flex 子项、由 `flex:1`
- * 填满余量，就自动等于那个差值，不必另写一套高度公式，也不必改 sticky 的偏移。
+ * 作用域：`#blog-sidebar` 由布局层网格定位，本组件只负责内部样式。
+ * 悬浮卡片：网格列高度由布局层的 height:100dvh 定死，卡片做 flex 子项由 `flex:1`
+ * 填满余量，就自动等于「视口高 − 上下间隙」，不必另写高度公式或改 sticky 偏移。
  */
 import type { NavItem } from '../../lib/app-config'
 import BlogHeader from './BlogHeader.astro'
@@ -121,15 +80,8 @@ function isActive(item: NavItem): boolean {
 
 /** 精确命中当前页才用 page，仅属于某个栏目时用通用的 true */
 function currentMark(item: NavItem) {
-	/*
-	 * 必须走 `currentPageHref`（它内部归一化尾斜杠），不能直接写 `path === item.url`。
-	 *
-	 * `build.format: 'directory'` 让 `Astro.url.pathname` 带尾斜杠：
-	 * `/link` 页上它是 `'/link/'`，而 `item.url` 是 `'/link'`，于是
-	 * `path === item.url` 恒不成立，**精确命中会退化成栏目的 `'true'`**。
-	 * 实测线上 `/link` / `/archive` / `/games` 三页给的都是 `page`。
-	 * 首页之所以「看起来是对的」，只是因为 `item.url` 恰好也是 `/`。
-	 */
+	/* 必须走 currentPageHref（内部归一化尾斜杠）：build.format: 'directory' 让
+	   pathname 带尾斜杠，直接比较会让精确命中退化成栏目的 'true'。 */
 	if (currentPageHref(item.url, path))
 		return 'page'
 
@@ -241,9 +193,8 @@ const iconNav = appConfig.footer.iconNav
 										<li>
 											<UtilLink
 												to={link.url}
-												class="sidebar-nav-item"
-												class:list={{ active: link.active }}
-												aria-current={link.current}
+												class={`sidebar-nav-item${link.active ? ' active' : ''}`}
+												aria-current={link.current as 'page' | 'true' | undefined}
 											>
 												<span class="nav-icon"><Icon name={link.icon} /></span>
 												<span class="nav-text">{link.text}</span>
@@ -263,14 +214,8 @@ const iconNav = appConfig.footer.iconNav
 
 		<footer class="sidebar-footer">
 			<ThemeToggle />
-			{/* 设置入口已暂时移除（2026-11-25）：面板重写前不再渲染按钮。 */}
-			{/*
-				对应 `app/components/partial/IconNavList.vue`：
-				`<menu>` **没有 class**、`<UtilLink>`（渲染成 `<a>`）**直接是子元素、
-				中间没有 `<li>`**。第一版这里多套了一层 `<li>` 还加了 `icon-nav` 类，
-				结果整块高出 20.5px（线上 28.1 / Astro 48.6）——
-				与 §80 记的 `<a>` 里多一层 `span` 是同一个形状的错误。
-			*/}
+			{/* 对应 IconNavList.vue：<menu> 无 class、<a> 直接是子元素、中间无 <li>，
+			     多套一层会撑高整块 */}
 			<menu>
 				{iconNav.map(item => (
 					<UtilLink to={item.url} aria-label={item.text} title={item.text}>
@@ -341,26 +286,27 @@ const iconNav = appConfig.footer.iconNav
 		el.classList.add(to)
 
 		const run = { open, timer: 0 }
-		run.timer = setTimeout(() => clearCollapse(el, run), COLLAPSE_MS)
+		run.timer = Number(setTimeout(() => clearCollapse(el, run), COLLAPSE_MS))
 		collapseRuns.set(el, run)
 	}
 
 	function initSidebar() {
-		for (const sidebar of document.querySelectorAll('#blog-sidebar')) {
+		for (const sidebar of document.querySelectorAll<HTMLElement>('#blog-sidebar')) {
 			if (sidebar.dataset.sidebarReady)
 				continue
 			sidebar.dataset.sidebarReady = '1'
 
-			// 折叠/展开：初始状态由构建期决定，这里只接点击
+			// 折叠/展开：初始状态由构建期决定，这里只接点击事件
 			sidebar.addEventListener('click', (e) => {
-				const btn = e.target.closest?.('[data-subnav-toggle]')
+				const btn = (e.target as HTMLElement | null)?.closest?.('[data-subnav-toggle]')
 				if (!btn || !sidebar.contains(btn))
 					return
 				const open = btn.getAttribute('aria-expanded') === 'true'
 				btn.setAttribute('aria-expanded', open ? 'false' : 'true')
 				btn.classList.toggle('open', !open)
 
-				const list = document.getElementById(btn.getAttribute('aria-controls'))
+				const listId = btn.getAttribute('aria-controls')
+				const list = listId ? document.getElementById(listId) : null
 				if (list)
 					setCollapsed(list, !open)
 
@@ -382,14 +328,9 @@ const iconNav = appConfig.footer.iconNav
 			sidebar.querySelector('.search-btn [data-key-root]')?.addEventListener('press', () => toggleLayout('search'))
 		}
 
-		/*
-		 * `.show` / `aria-hidden` / `inert` **不在这里写**——统一由
-		 * `src/layouts/Blog.astro` 的 `applyColumnVisibility()` 负责。
-		 * 本组件原先有一份只切 `.show` 的 `subscribeLayout`，与
-		 * `BlogAside` 那份是**两套并行实现**，两套各写各的就会出现
-		 * 「一边收起一边展开」。
-		 * 本组件仍然 import `toggleLayout`（折叠动画与搜索键要用）。
-		 */
+		/* `.show` / aria-hidden / inert 统一由 Blog.astro 的 applyColumnVisibility 写，
+		   这里不另写一份，否则会出现「一边收起一边展开」。
+		   toggleLayout 仍要用（折叠动画与搜索键）。 */
 
 		// 搜索按钮（data-layout-toggle="search"）由 `bindLayoutGlobals()` 里的
 		// 全局事件委托统一处理，这里不重复绑定，避免 toggle 被触发两次；
@@ -827,18 +768,9 @@ const iconNav = appConfig.footer.iconNav
 }
 
 /*
- * 内联自 `app/components/partial/IconNavList.vue`。
- * 那边是组件内的 `<style scoped>`，根元素 `<menu>` 没类名，编译成
- * `menu[data-v-x]` / `menu[data-v-x] a[data-v-x]`。
- *
- * **三条规则必须全部写成扁平的顶层 `:global()`，不能嵌套。**
- * 第一版把它们塞进 `:global(.sidebar-footer menu) { … }` 里，
- * 编译出来是 `:global(.sidebar-footer menu) :global(.sidebar-footer menu a)`，
- * 也就是「menu 里面还要再有一个 menu」——**永不匹配，而且不报错**。
- * 第二版把 `.nav-icon` 那条单独拎出来却仍然留在嵌套块里，同样是死规则，
- * 实测 `a` 高 30.7 一动不动。`:global()` 只作用于紧邻的选择器、
- * 不向嵌套传播，嵌套块里的每一条都得自己重新全局化，
- * 而重新全局化之后嵌在父选择器里就变成了后代组合——两条路都走不通。
+ * 内联自 IconNavList.vue 的 scoped 样式。三条规则必须都写成扁平的顶层 `:global()`：
+ * `:global()` 只作用于紧邻选择器、不向嵌套传播，嵌进父块后会变成后代组合而永不匹配，
+ * 且不报错（只能靠页高发现）。
  */
 :global(.sidebar-footer menu) {
 	display: flex;
@@ -856,29 +788,18 @@ const iconNav = appConfig.footer.iconNav
 }
 
 /*
- * `display: block` 本身是必须的：线上是 `a .iconify{display:block}`，
- * 块盒不产生行盒；Astro 若留成 inline，行盒按 1.4em 撑到 17.92px，
- * 实测 `a` 高 30.7 vs 线上 28.1，多出的正好是 17.92 − 15.36 = 2.56。
- *
- * 注意**不能**加 `width/height: 1em`：这里线上是正确的 **1.2em**
- * （`IconNavList.vue` 没写 font-size，所以 `:where(.iconify)` 的默认值生效），
- * 盒高实测 15.36 = 12.8 × 1.2。导航项那边才需要 1em（见上面那条）。
+ * `display: block` 必须：inline 会额外生成行盒、撑高整块。
+ * 不能加 width/height: 1em——这里线上是正确的 1.2em（:where(.iconify) 默认值生效）；
+ * 导航项那边才需要 1em（见上面那条）。
  */
 :global(.sidebar-footer menu a .nav-icon) {
 	display: block;
 }
 
 /*
- * 上一条还不够：它只消掉了包装层**自身**的基线间隙，
- * 内层 `<svg class="iconify">` 仍是 `inline-block`，在块盒里又生成一个行盒，
- * 行盒高 = max(strut 17.92, svg 15.36) = 17.92，
- * 于是 `a` 高 30.7 vs 线上 28.1（实测两轮都没动）。
- *
- * 线上 `IconNavList.vue` 写的是 `a .iconify{display:block}`——
- * 被置成块的是**承载图标的那个元素**。线上 iconify 的图标内容本身也是块级的
- * （web component 内部），所以盒高就是 15.36px，没有行盒。
- * Astro 侧承载者是 `span.nav-icon`、内容是 `svg.iconify`，
- * 要还原就得让**内层 svg** 也变块。
+ * 上一条只消掉包装层自身的基线间隙，内层 svg.iconify 仍是 inline-block、
+ * 会再生成一个行盒撑高。线上承载图标的是单个元素（置 block 即可），
+ * Astro 侧是 span.nav-icon 包 svg.iconify 两层，所以内层 svg 也要变块。
  */
 :global(.sidebar-footer menu a .nav-icon .iconify) {
 	display: block;

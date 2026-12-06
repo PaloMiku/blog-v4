@@ -8,29 +8,15 @@
  * 因此本组件**必须**产出 `id="blog-aside"`，且无侧栏内容时**必须**带 `is-empty`。
  * id 与 class 名与 Nuxt 侧逐字一致，不要改名。
  *
- * ## 与 Nuxt 版的差异
- * 1. `useLayoutSlotProvider()` 那一套（等异步插槽、retain 旧插槽、`provide` 给子树）
- *    是 Nuxt 特有的「侧栏内容异步到达后不闪退」机制。静态站每个页面的 aside
- *    在构建期就已确定，故直接用 `hasAside` prop 表达，语义等价。
- * 2. Vue 的 `v-if="hasAside"`（无内容时**不渲染**）改成**始终渲染**、
- *    无内容时加 `is-empty` + `inert` + `hidden`。效果等价
- *    （`:has(> … :not(.is-empty))` 匹配失败 → 布局收成两栏），
- *    但让 `is-empty` 成为稳定可测的状态，而不是「元素不存在」。
- * 3. `<Transition name="aside">` 的进出场动画未移植：它依赖 Vue 的
- *    before-leave/asafter-enter 钩子与 View Transitions 协作，
- *    静态渲染下没有「侧栏退场」这个时刻。窄屏抽屉的 transform 动画保留。
+ * 与 Nuxt 的差异：useLayoutSlotProvider（等异步插槽）在静态站无需，直接用 hasAside prop；
+ * v-if 改为始终渲染 + is-empty/inert/hidden，让 is-empty 成为稳定可测状态；
+ * `<Transition name="aside">` 的退场动画未移植（静态渲染没有「侧栏退场」时刻），窄屏抽屉 transform 保留。
  *
- * ## 遗留取舍
- * `afterEnter` 里给 `:scope > .blog-widget` 打 `data-native-entered` 标记的逻辑
- * （配合 `app/plugins/article-transition.client.ts`）已保留，但改为初始化时打，
- * 因为不再有「进入」时刻。该插件本身尚未移植，标记目前没有消费方。
+ * 遗留取舍：data-native-entered 标记在初始化时打（没有「进入」时刻），
+ * 消费方是 `src/styles/animation.css`。
  *
- * ## meta-aside-* 的渲染出口
- * Nuxt 侧由 `app/pages/[...slug].vue` 读 `post.meta.aside`、
- * `useWidgets()` 把其中的 `meta-aside-*` 映射成 BlogWidget。
- * `[...slug].astro` 不在本次改动范围内，而本组件是 aside 内容的**唯一**渲染出口，
- * 因此在这里按当前路由反查条目并补出 meta 槽位。
- * 静态构建下 `Astro.url.pathname` 就是该页的页面 URL，与 `entry.id` 一一对应。
+ * meta-aside-* 出口：本组件是 aside 内容的唯一渲染出口，故按当前路由反查条目补出 meta 槽位。
+ * 静态构建下 `Astro.url.pathname` 与 `entry.id` 一一对应。
  */
 import type { MetaSlots } from '../../content.config'
 import { getAllContent } from '../../lib/content'
@@ -108,13 +94,13 @@ const filled = Boolean(hasAside) || metaNames.length > 0
 	import { bindLayoutGlobals, closeLayout } from '../../lib/layout-state'
 
 	function initAside() {
-		for (const aside of document.querySelectorAll('#blog-aside')) {
+		for (const aside of document.querySelectorAll<HTMLElement>('#blog-aside')) {
 			if (aside.dataset.asideReady)
 				continue
 			aside.dataset.asideReady = '1'
 
-			// 原 afterEnter：为 article-transition 插件标记「已原生进入」
-			for (const widget of aside.querySelectorAll(':scope > .blog-widget'))
+			// 原 afterEnter：为 article-transition 标记「已原生进入」，消费方见 animation.css
+			for (const widget of aside.querySelectorAll<HTMLElement>(':scope > .blog-widget'))
 				widget.dataset.nativeEntered = ''
 
 			/*
