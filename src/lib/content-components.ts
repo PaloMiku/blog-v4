@@ -14,7 +14,6 @@ import CardList from '../components/content/CardList.astro'
 import Chat from '../components/content/Chat.astro'
 import Copy from '../components/content/Copy.astro'
 import Folding from '../components/content/Folding.astro'
-import InfoCard from '../components/content/InfoCard.astro'
 import Key from '../components/content/Key.astro'
 import LinkBanner from '../components/content/LinkBanner.astro'
 import LinkCard from '../components/content/LinkCard.astro'
@@ -43,7 +42,6 @@ export const contentComponents = {
 	ProjectGroup,
 	Badge,
 	Blur,
-	InfoCard,
 	Chat,
 	Tip,
 	BlogHeader,
