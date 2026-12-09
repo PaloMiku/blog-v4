@@ -77,6 +77,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Lint 进 CI（P1 收尾）：与本地 `pnpm lint` 同一条命令，不重跑 typecheck。
+      # 放在构建之前——代码质量红了就不再浪费一次构建。
+      - name: Lint
+        run: pnpm lint
+
       # 构建日志 tee 到 accept.mjs 约定的那条路径，这样零告警构建检查
       # （check-build-warnings）在 CI 里也自动获得覆盖——它自己不再构建，只读日志。
       #

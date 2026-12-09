@@ -42,7 +42,7 @@
 ## 提交与发布
 
 - 提交获授权后使用 Conventional Commits，主题说明结果，正文只保留必要信息。小修默认走 `main`，仅在用户要求分支或 PR 时另建分支。需要验收的提交须先通过相应检查。
-- 推送 `main` 触发 `.github/workflows/build.yml`。CI 在部署前运行类型检查和发布档，再把 `dist/` 发布到 `PaloMiku/blog-public`。构建通过 `tee` 保存日志时维持 `pipefail`。修改工作流后用 `node scripts/check-ci-triggers.mjs` 校验 YAML、门禁接线和部署目标。
+- 推送 `main` 触发 `.github/workflows/build.yml`。CI 在部署前运行类型检查、Lint 和发布档，再把 `dist/` 发布到 `PaloMiku/blog-public`。构建通过 `tee` 保存日志时维持 `pipefail`。修改工作流后用 `node scripts/check-ci-triggers.mjs` 校验 YAML、门禁接线和部署目标。
 - 查询 GitHub Issues、Actions 或发布状态时显式指定 `-R PaloMiku/blog-v4`，避免命中上游仓库。检查线上行为时先确认 CI 发布结果，再用无查询参数的 URL。EdgeOne 的响应头规则由控制台配置，`edgeone.json` 用于记录对应规则。
 - Issue 分诊使用 `needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`，`wayfinder:*` 用于规划。领域术语统一写入根目录 `CONTEXT.md`，架构决定放 `docs/adr/`，按需创建。
 

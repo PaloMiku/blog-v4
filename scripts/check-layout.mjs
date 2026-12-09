@@ -71,11 +71,10 @@ console.log('--- 3. 三栏网格与响应式收起 ---')
 if (/:has\(/.test(cssAll))
 	ok(':has() 选择器存活')
 else miss(':has() 选择器没了（右侧栏永远不会收起）')
-for (const bp of ['1080px', '768px']) {
-	if (cssAll.includes(bp))
-		ok(`断点 ${bp}`)
-	else miss(`断点 ${bp}`)
-}
+// 断点存在性不断言：`1080px` / `768px` 是否在 CSS 里、JS 与 CSS 是否同源、
+// 有没有新断点漏网，全部由 check-breakpoints.mjs 断言（已知集合封闭 +
+// LAYOUT_BREAKPOINTS 同源）。两处同时断言同一件事，漂移时只会得到两份
+// 相同的红，这里的四行是被真包含的冗余，2026-12-07 并入那道门禁后删除。
 
 console.log('--- 4. 作用域陷阱：article 祖先不得被二次加作用域 ---')
 // Vue 产出 article .x[data-v-a]（作用域只落在 & 上）；
