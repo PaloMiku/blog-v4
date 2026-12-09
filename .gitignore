@@ -29,6 +29,7 @@ logs
 .qoder
 .superpowers/
 .workbuddy/
+.commandcode/
 
 # Misc
 .DS_Store
@@ -48,6 +49,10 @@ logs
 # Tencent Cloud EdgeOne
 .edgeone/*
 .tef_dist/*
+
+# Cloudflare Workers local state and secrets
+/lab/blog-functions/.wrangler/
+/lab/blog-functions/.dev.vars
 
 # Other files
 *.zip
