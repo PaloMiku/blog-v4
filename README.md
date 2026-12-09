@@ -26,7 +26,7 @@ pnpm dev
 
 ## 内容维护
 
-- 用 `pnpm new` 新建文章，文件生成在 [`src/content/posts/`](src/content/posts/)。文章和独立页面采用 MDX，frontmatter 字段见 [内容 schema](src/content.config.ts)。可用 `permalink` 指定文章 URL。
+- 用 `pnpm new` 新建文章，文件生成在 [`src/content/posts/`](src/content/posts/)。文章和独立页面用 MDX 渲染，正文沿用上游的 MDC 语法（`::block`、`#slot`、`:inline`），frontmatter 字段见 [内容 schema](src/content.config.ts)。可用 `permalink` 指定文章 URL。
 - [`src/content/previews/`](src/content/previews/) 存放预览内容与组件示例。这些页面也会生成到静态产物中，私密草稿请留在仓库之外。
 - 文章摘要和 SEO 描述存放在 [`src/data/summaries.json`](src/data/summaries.json)。`pnpm summary` 预览待处理条目。需要调用模型生成时，复制 [`.env.example`](.env.example) 为 `.env`，填入 OpenAI 兼容接口配置，再运行 `pnpm summary --write`。
 - 用 `pnpm check:feed example.com` 检查一个站点的订阅源。`pnpm check:feed/all` 批量检查友链，报告写入 `logs/`。

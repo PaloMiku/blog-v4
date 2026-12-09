@@ -10,10 +10,9 @@ import {
 } from '@shikijs/transformers'
 import icon from 'astro-icon'
 import { defineConfig } from 'astro/config'
-import { remarkComponentFence } from './src/plugins/component-fence'
 import { rehypeNuxtHeadingIds } from './src/plugins/heading-ids'
+import { mdcSyntax } from './src/plugins/mdc'
 import { rehypeProseChrome } from './src/plugins/prose'
-import { remarkTabPanels } from './src/plugins/tab-panels'
 
 // 管线结构约束（改管线前逐条复核）：markdown.processor 与 mdx() 各自持有一个
 // 显式构建的 unified 处理器，插件顺序即产物行为，以下几条全部仍然成立：
@@ -34,15 +33,13 @@ import { remarkTabPanels } from './src/plugins/tab-panels'
 //    `smartypants !== false`），它把 `"…"` 写成 `“…”`、`...` 写成 `…`。
 //    换的是标点**字形**不是盒子，页高与计算样式类门禁全部看不见；而正文的字面
 //    形态是内容合同。
-// 7. remarkComponentFence 排在最前：它把 ```` ```Component [X.astro] ```` 围栏
-//     展开成 <Tab> 的两个页签（现场效果 = 正文按 MDX 真实渲染、组件语法 = 正文原文）。
-//     排在最前是为了让下游 remark 插件看到的是
-//     展开后的树；下游还有 rehypeProseChrome 负责给派生围栏套上
-//     figure.z-codeblock 外壳、走与页面上任何人工围栏完全相同的那条路。
-//     详见 src/plugins/component-fence.ts 的文件头。
+// 7. MDC 语法不在这里：`::alert{…}` 的 `{}` 会被 MDX 当表达式，多属性时**解析阶段
+//    就报错**，remark 插件没有机会运行。转换放在 `src/plugins/mdc.ts` 的 Vite
+//    `load` 钩子里，早于 `@astrojs/mdx` 的 transform（见 astro.config 的 vite 段）。
+//    因此这里只剩两个 rehype 插件，remark 阶段为空。
 function createProcessor() {
 	return unified({
-		remarkPlugins: [remarkComponentFence, remarkTabPanels],
+		remarkPlugins: [],
 		rehypePlugins: [rehypeNuxtHeadingIds, rehypeProseChrome],
 		smartypants: false,
 	})
@@ -67,6 +64,11 @@ function transformerLineNumbers() {
 
 export default defineConfig({
 	site: 'https://blog.sotkg.com',
+	vite: {
+		// MDC → JSX 的源码级转换。必须早于 `@astrojs/mdx` 的 transform：
+		// 该插件只有 transform 没有 load，这里的 enforce: 'pre' + load 保证顺序。
+		plugins: [mdcSyntax()],
+	},
 	integrations: [
 		mdx({ processor: createProcessor() }),
 		sitemap({

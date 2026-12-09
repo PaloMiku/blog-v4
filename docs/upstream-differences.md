@@ -7,8 +7,8 @@
 | 项目 | Nuxt Clarity 3.8.1 | Clarity Astro |
 | --- | --- | --- |
 | 框架与构建 | Nuxt 4、Vue 和 Nitro，支持 `nuxt build` 与 `nuxt generate` | Astro 7 在构建时生成静态页面和端点，`pnpm build` 输出 `dist/`。交互由 Astro 组件中的原生浏览器脚本接管。 [上游清单](https://github.com/L33Z22L11/blog-v3/blob/3.8.1/package.json) · [本仓库配置](../astro.config.mjs) |
-| 内容与路由 | Nuxt Content 查询集合并渲染 Markdown/MDC，Vue 页面负责路由 | Astro Content Collections 加载 `src/content/` 下的 MDX，`getStaticPaths()` 生成内容页。保留 `permalink` 与 `hidePostPrefix` 行为，并兼容既有标题锚点。 [上游内容配置](https://github.com/L33Z22L11/blog-v3/blob/3.8.1/content.config.ts) · [内容配置](../src/content.config.ts) · [标题 ID](../src/plugins/heading-ids.ts) |
-| 组件与示例 | Vue/MDC 组件，通过 `demo` 围栏展示效果和源码 | 内容组件使用 MDX JSX，通过组件表注入。`Component [组件.astro]` 围栏从同一段 MDX 生成现场效果与组件语法两个面板。`<Tab>` 支持 `#tab1`、`#tab2` 等面板标记和显式具名 slot。 [上游演示插件](https://github.com/L33Z22L11/blog-v3/blob/3.8.1/remark-plugins/remark-demo.ts) · [组件表](../src/lib/content-components.ts) · [演示围栏](../src/plugins/component-fence.ts) · [面板语法](../src/plugins/tab-panels.ts) |
+| 内容与路由 | Nuxt Content 查询集合并渲染 Markdown/MDC，Vue 页面负责路由 | Astro Content Collections 加载 `src/content/` 下的 MDX，`getStaticPaths()` 生成内容页。正文沿用上游的 MDC 语法，由 `src/plugins/mdc.ts` 在 Vite `load` 阶段转换成 JSX。保留 `permalink` 与 `hidePostPrefix` 行为，并兼容既有标题锚点。 [上游内容配置](https://github.com/L33Z22L11/blog-v3/blob/3.8.1/content.config.ts) · [内容配置](../src/content.config.ts) · [MDC 转换](../src/plugins/mdc.ts) · [标题 ID](../src/plugins/heading-ids.ts) |
+| 组件与示例 | Vue/MDC 组件，通过 `demo` 围栏展示效果和源码 | 内容组件是 Astro 组件，通过组件表注入。`demo` 围栏把同一段 MDC 展开成「现场效果 / 组件语法」两个面板，语法栏逐字保留围栏正文。`::tab` 支持 `#tab1`、`#tab2` 等面板标记。 [上游演示插件](https://github.com/L33Z22L11/blog-v3/blob/3.8.1/remark-plugins/remark-demo.ts) · [组件表](../src/lib/content-components.ts) · [MDC 转换](../src/plugins/mdc.ts) |
 | 特殊内容语法 | 数学公式由 KaTeX 处理，`mermaid` 和 `music-abc` 围栏渲染为组件 | 现有构建链不包含这三种渲染方式。迁移相关内容时，需先改成普通代码块、图片等可用格式，或自行接入相应渲染。 [上游渲染配置](https://github.com/L33Z22L11/blog-v3/blob/3.8.1/nuxt.config.ts) · [Astro 渲染配置](../astro.config.mjs) |
 
 ## 阅读、搜索与发布
@@ -24,6 +24,6 @@
 
 ## 从 Nuxt Clarity 迁移
 
-1. 将文章移入 `src/content/`，把 MDC 指令和 Vue 插槽改写为 MDX JSX。按组件表核对可用组件，演示写法可参考 [MDX 示例](../src/content/previews/example.mdx)。
+1. 将文章移入 `src/content/`，正文可直接沿用上游的 MDC 语法（`.md` 内容改扩展名为 `.mdx`）。按组件表核对可用组件，演示写法可参考 [MDC 示例](../src/content/previews/example.mdx)。
 2. 将已有 `description` 按用途迁入摘要数据。若需要保留现有链接，核对 `permalink`、`hidePostPrefix`、标题锚点和原文路径。 [条目 ID 规则](../src/lib/shared/content-id.ts) · [原文端点](../src/pages/raw/%5B...slug%5D.ts)
 3. 按 README 的自部署说明配置站点和第三方服务。构建后检查文章、搜索跳转、订阅源和评论，再部署 `dist/`。 [自部署](../README.md#自部署)

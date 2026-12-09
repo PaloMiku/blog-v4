@@ -53,6 +53,12 @@ const SELF_CLOSING_RE = /<[A-Z][^>]*\/>/gi
 const MDX_EXPR_RE = /\{[^{}]*\}/g
 /** 行内代码定界符，保留内容 */
 const INLINE_CODE_RE = /`([^`]*)`/g
+/** MDC 行内组件：保留内容、丢掉属性 */
+const INLINE_MDC_RE = /:[a-z][a-z0-9-]*\[([^\]]*)\](\{[^}]*\})?/gi
+/** MDC 无内容行内组件：整段丢掉 */
+const EMPTY_MDC_RE = /:[a-z][a-z0-9-]*\{[^}]*\}/gi
+/** MDC 行内属性（链接、图片、代码后面那截） */
+const MDC_ATTR_RE = /\{[.#][^{}]*\}|\{[a-z-]+=[^{}]*\}/gi
 /** 强调标记 */
 const EMPHASIS_RE = /[*_~]{1,3}/g
 
@@ -61,8 +67,13 @@ function toPlainText(line: string): string {
 	return line
 		.replace(MATH_BLOCK_RE, ' ')
 		.replace(MATH_INLINE_RE, ' ')
+		// MDC 行内组件：`:tip[词条]{…}` 只保留词条，`:copy{…}` 整段丢掉
+		.replace(INLINE_MDC_RE, '$1')
+		.replace(EMPTY_MDC_RE, ' ')
 		.replace(IMAGE_RE, '$1')
 		.replace(LINK_RE, '$1')
+		// 链接/图片/行内代码后面的 MDC 属性串不算正文
+		.replace(MDC_ATTR_RE, ' ')
 		.replace(SELF_CLOSING_RE, ' ')
 		.replace(TAG_RE, ' ')
 		.replace(MDX_EXPR_RE, ' ')
@@ -163,6 +174,10 @@ function splitSections(body: string, path: string, docTitle: string): SearchSect
 			startSection(depth, text, anchor)
 			continue
 		}
+
+		// MDC 的块指令、闭合与面板标记都是结构不是正文
+		if (/^\s*:{2,}/.test(line) || /^#[\w-]+$/.test(line.trim()))
+			continue
 
 		const text = toPlainText(line)
 		if (!text)

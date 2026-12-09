@@ -136,8 +136,8 @@ const MAINTENANCE_GATES = [
 	'check-prose-layer',
 	'check-breakpoints',
 	'check-contrast',
-	'check-component-fence',
-	'check-tab-panels',
+	'check-demo-fence',
+	'check-tab-slots',
 	'audit-dead-scope',
 ]
 

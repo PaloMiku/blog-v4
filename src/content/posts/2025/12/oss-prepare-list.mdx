@@ -14,7 +14,8 @@ recommend: 1
 
 对于 OSS 存储其实在个人以往的《自建一个 Fediverse 实例，我们需要准备什么？》文章中对此已经略有提及，也要感谢猫猫博客站长 Firefly 的博文整理资料参考。
 
-<LinkBanner banner="https://engagemedia.org/wp-content/uploads/2020/07/Fediverse-3D_logojpg.jpg" title="自建一个 Fediverse 实例，我们需要准备什么？" link="/2025/06/self-fediverse-prepare" />
+::link-banner{banner="https://engagemedia.org/wp-content/uploads/2020/07/Fediverse-3D_logojpg.jpg" title="自建一个 Fediverse 实例，我们需要准备什么？" link="/2025/06/self-fediverse-prepare"}
+::
 
 不过比起当时的整理来说，目前已经有了些许形势变化，所以还是可以再来回过头看看各家存储的新变化的。
 
@@ -241,9 +242,9 @@ recommend: 1
 | 类型                                                      | 额度                                                                                                                         |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 存储额度                                                    | 10GB（所有存储桶的总额）                                                                                                             |
-| <Tip tip="即 A 类操作，常见于上传和列出存储列表等操作">Class A Operations</Tip> | 每月前一千万次请求免费                                                                                                                |
-| <Tip tip="即 B 类操作，常见于下载文件等操作">Class B Operations</Tip>      | 每月前一亿次请求免费                                                                                                                 |
-| <Tip tip="也就是下载文件时产生的下载流量">出口流量</Tip>                       | <Tip tip="从 R2 直接出站，包括通过Workers API、S3 API 以及 r2.dev 域名，都不会产生数据出站（Egress）费用，是免费的。但如果你将其他按用量计费的服务连接到R2存储桶，可能会被这些服务收费。">免费</Tip> |
+| :tip[Class A Operations]{tip="即 A 类操作，常见于上传和列出存储列表等操作"} | 每月前一千万次请求免费                                                                                                                |
+| :tip[Class B Operations]{tip="即 B 类操作，常见于下载文件等操作"}      | 每月前一亿次请求免费                                                                                                                 |
+| :tip[出口流量]{tip="也就是下载文件时产生的下载流量"}                       | :tip[免费]{tip="从 R2 直接出站，包括通过Workers API、S3 API 以及 r2.dev 域名，都不会产生数据出站（Egress）费用，是免费的。但如果你将其他按用量计费的服务连接到R2存储桶，可能会被这些服务收费。"} |
 
 实话说 R2 的请求额度还算慷慨，所以我们可以假设每月免费请求数没超额的情况下使用 R2 存储 100GB 数据的成本是 `0.015 × 90`（10GB 免费），为 `1.35` 美元每月。
 

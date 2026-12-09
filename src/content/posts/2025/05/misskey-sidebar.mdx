@@ -7,23 +7,19 @@ image: https://blog-files.101045700.xyz/Fediverse/2025/Circlari-Set.webp
 ---
 ## 前言
 
-Misskey是一个十分强大的 Fediverse 程序，今天我们来讲解一下里面特有的一个 <Tip tip="提起来我博客也有 Sidebar Tools（雾）">侧边栏小工具功能</Tip>，它还是十分的强大且易用的。
+Misskey是一个十分强大的 Fediverse 程序，今天我们来讲解一下里面特有的一个 :tip[侧边栏小工具功能]{tip="提起来我博客也有 Sidebar Tools（雾）"}，它还是十分的强大且易用的。
 
-<Alert type="warning">
-
-<Fragment slot="title">
-
+::alert{type="warning"}
+#title
 注意！
 
-</Fragment>
-
+#default
 本文基于 Sharkey 2025.4.2-rc-stelpolva 进行组件和功能示例讲解，可能不适用于所有 Misskey/Sharkey 版本。
-
-</Alert>
+::
 
 ## 组件
 
-默认情况下，小工具位于 PC/Pad 模式 <Tip tip="Deck模式下需要手动调出“小工具”页面">右侧侧边栏</Tip>部分。
+默认情况下，小工具位于 PC/Pad 模式 :tip[右侧侧边栏]{tip="Deck模式下需要手动调出“小工具”页面"}部分。
 
 ### 个人资料（profile）
 #### 简介
@@ -150,11 +146,11 @@ Misskey是一个十分强大的 Fediverse 程序，今天我们来讲解一下�
 ##### sAnimation
 控制秒针动画效果，有 None（无，不显示秒针），Elastic（一弹一弹的），Ease out（平滑，石英钟？），默认为Elastic（一弹一弹的）。
 ##### twentyFour
-开关控件，控制模拟时钟展示 <Tip tip="真有 24 小时制的表嘛？是我孤陋寡闻了。">12/24 小时制</Tip>效果，默认为关闭（12 小时制）
+开关控件，控制模拟时钟展示 :tip[12/24 小时制]{tip="真有 24 小时制的表嘛？是我孤陋寡闻了。"}效果，默认为关闭（12 小时制）
 ##### label
 控制模拟时钟是否展示数字时钟和用户设备时区，有 None（不展示），Time（仅展示数字时钟），TZ（仅展示时区），Time + TZ（数字时钟和时区都展示），默认为 None（不展示）
 ##### timezone
-控制时钟时区，列表选择个人时区，默认为 auto（ <Tip tip="应该是跟随用户浏览器设备时区吧">自动检测时区</Tip>）
+控制时钟时区，列表选择个人时区，默认为 auto（ :tip[自动检测时区]{tip="应该是跟随用户浏览器设备时区吧"}）
 
 ### 活动（activity）
 #### 介绍
@@ -193,11 +189,11 @@ Misskey是一个十分强大的 Fediverse 程序，今天我们来讲解一下�
 ##### showLabel
 开关控件，控制是否展示用户设备时区，默认为开（展示）
 ##### timezone
-控制时钟时区，列表选择个人时区，默认为 auto（ <Tip tip="应该是跟随用户浏览器设备时区吧">自动检测时区</Tip>）
+控制时钟时区，列表选择个人时区，默认为 auto（ :tip[自动检测时区]{tip="应该是跟随用户浏览器设备时区吧"}）
 
 ### UNIX时钟
 #### 介绍
-<Tip tip="感觉实用性几乎接近0">以 Unix 时间戳格式展示 UTC 时间</Tip>
+:tip[以 Unix 时间戳格式展示 UTC 时间]{tip="感觉实用性几乎接近0"}
 #### 示例
 ![unixClock](https://blog-files.101045700.xyz/Fediverse/Sidebar/unixClock.webp)
 #### 设置
@@ -210,7 +206,7 @@ Misskey是一个十分强大的 Fediverse 程序，今天我们来讲解一下�
 ##### showLabel
 开关控件，控制是否展示用户设备时区，默认为开（展示）
 ##### timezone
-控制时钟时区，列表选择个人时区，默认为 auto（ <Tip tip="应该是跟随用户浏览器设备时区吧">自动检测时区</Tip>）
+控制时钟时区，列表选择个人时区，默认为 auto（ :tip[自动检测时区]{tip="应该是跟随用户浏览器设备时区吧"}）
 
 ### 投稿窗口（postForm）
 #### 介绍
@@ -321,9 +317,9 @@ Mk:dialog("hello" "world")
 ##### showHeader
 通用开关控件，控制组件是否在小工具栏展示组件标题，默认为关闭（不展示）。
 
-### 今天是他们的生日（ <Tip tip="设置里写的英文函数区就是中文（雾）">今天是他们的生日</Tip> ）
+### 今天是他们的生日（ :tip[今天是他们的生日]{tip="设置里写的英文函数区就是中文（雾）"} ）
 #### 介绍
-<Tip tip="对于小实例和个人实例实用性基本接近 0">展示本地实例今天是哪个用户的生日</Tip>
+:tip[展示本地实例今天是哪个用户的生日]{tip="对于小实例和个人实例实用性基本接近 0"}
 #### 设置
 ##### showHeader
 通用开关控件，控制组件是否在小工具栏展示组件标题，默认为开启（展示）。

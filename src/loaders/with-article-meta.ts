@@ -6,6 +6,7 @@ import { createProcessor } from '@mdx-js/mdx'
 import readingTimeOf from 'reading-time'
 import remarkGFM from 'remark-gfm'
 import { deriveModelIcon, deriveModelLabel, readSummaries } from '../lib/shared/summaries'
+import { convertMdc } from '../plugins/mdc'
 
 /**
  * 取文本口径对齐 remark-reading-time：只取 mdast 中 text / code 节点的 value，
@@ -180,8 +181,9 @@ function applySummaries(
 
 		// `.md` / `.mdx` 统一走 mdast：Nuxt 侧数的是 mdast 文本节点，
 		// 渲染后的 HTML（含标签实体）反而无法对齐。
+		// 正文是 MDC：先转换成 JSX（多属性指令会让 MDX 解析失败），再数 text/code。
 		const { text } = entry.body
-			? analyzeBody(entry.body)
+			? analyzeBody(convertMdc(entry.body))
 			: { text: '' }
 
 		const data: Record<string, unknown> = { ...withSummary, isPost }

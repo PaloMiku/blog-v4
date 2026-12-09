@@ -57,9 +57,10 @@ export const collections = {
 			// 内容源。2026-10-03 Astro 接管仓库根时，`content-mdx/` 改名为 `content/`，
 			// 目录里装的就是原来那批 `.mdx`（63 个，glob loader 的输入，一个都没少）。
 			//
-			// 接管前这里是「codemod 产物」，原文 `content/*.md` 另存一份当事实源。现在原文树
-			// 已删除，`.mdx` **就是**一手内容源，`mdc-to-mdx` codemod 随之退役
-			// （转换报告存档在 git: a4603b0^:docs/mdc-to-mdx-report.md）。
+			// 正文语法仍是上游的 MDC（`::block` / `#slot` / `:inline`），扩展名保持 `.mdx`：
+			// Astro 按扩展名选 MDX 渲染器，`.md` 走不了组件。转换在 `src/plugins/mdc.ts`
+			// 的 Vite `load` 阶段完成，早于 `@astrojs/mdx`，所以 `entry.body` 仍是 MDC 原文，
+			// `/raw/<id>.md` 输出的就是可对照上游的语法。
 			pattern: '**/*.mdx',
 			base: new URL('./content/', import.meta.url),
 			generateId,

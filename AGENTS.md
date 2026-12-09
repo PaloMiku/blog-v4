@@ -9,7 +9,7 @@
 - 交互式小改按影响范围验证，默认省略完整门禁。用户明确要求验收，或多文件目标型工作需要终态验收时，运行 `pnpm accept`。汇报实际执行的检查和结果，区分构建、门禁和人工检查。
 - `pnpm accept` 运行构建和发布档；`pnpm accept:maintenance` 追加维护检查。发布档仅依赖本地源码和产物，无需浏览器、联网或外部基线。搜索流程、AI 摘要展开与收起等交互用本地预览人工验收。
 - `scripts/accept.mjs` 是门禁名单、分档和跳过策略的唯一来源。用 `node scripts/accept.mjs --print-policies` 确认接线，用 `--only <门禁名>` 定位单项，维护档门禁同时指定 `--profile maintenance`。`--skip-build` 复用 `dist/` 和匹配的构建日志。`--no-build-warnings` 表示明确放弃构建告警检查，须如实汇报。
-- 新增门禁时同步接入对应档位，并在同一次改动中验证真实缺陷会使它失败、还原后会通过。专项红绿自检 `scripts/check-summaries-red.mjs` 和 `scripts/tab-panels-red.mjs` 单独运行。合并门禁前先核对判据等价或存在真包含关系。
+- 新增门禁时同步接入对应档位，并在同一次改动中验证真实缺陷会使它失败、还原后会通过。专项红绿自检 `scripts/check-summaries-red.mjs` 和 `scripts/mdc-syntax-red.mjs` 单独运行。合并门禁前先核对判据等价或存在真包含关系。
 - 新门禁默认禁止跳过。豁免要写明 `why`，允许的跳过也要在汇总中单列。修改 CI 判定后用 `ACCEPT_FORCE_CI=1` 本机复核。按名称过滤和校验统一复用 `gateName()`，筛选结果为空应报错。门禁失败时保留原始输出，重复问题按根因聚合。
 - 判据尽量复用写入端的 ID、时间或解析规则。扫描产物时按标签、属性和选择器识别目标，排除注释和脚本文本等无关落点。检查正文和元数据时比较实际输出，视觉尺寸只能证明布局行为。对拍前确认部署版本和输入一致，排除时间戳等构建噪声，对随机行为用多次采样判断。
 - Node 脚本尽量复用 `scripts/lib/paths.mjs`，以脚本位置解析仓库路径。统一从 `dist/` 读取产物。本机 `dist` 可能是指向 `.output/public` 的符号链接，统计用 `find -L dist` 或 `du -shL dist`。
@@ -24,8 +24,8 @@
 ## 内容与摘要
 
 - 正文以 `src/content/**/*.mdx` 为准。保留 `permalink`、`hidePostPrefix` 和现有标题 ID 的公开 URL 行为。使用 `build.format: 'directory'` 时，比较路由前先归一化尾斜杠。
-- 保持 `astro.config.mjs` 的 MDX 插件顺序。先展开 `Component` 围栏，再展开 `<Tab>` 面板，并保留在 rehype 层生成的标题 ID。MDX 的 `deferredRender` 路径不能依赖 `entry.rendered`。新增 MDX JSX 属性要带 `type: 'mdxJsxAttribute'`。保持 `smartypants: false`，保留正文标点原样。
-- 组件示例通过 `Component` 围栏生成，语法栏逐字保留围栏正文。`<Tab>` 可使用连续的 `#tabN`，编号从 1 开始，数量与 `tabs` 一致，具名 slot 写法仍可用。`metaSlots` 支持纯文本和已注册的 PascalCase 组件，属性使用双引号字面量或布尔简写。未注册的组件、原生 HTML 标签和不支持的标签语法应使构建失败。
+- 正文语法是 **MDC**（`::block{attrs}`、`#slot`、`:inline`、`{.class}`、` ```demo `），文件扩展名仍是 `.mdx`：Astro 按扩展名选 MDX 渲染器，`.md` 走不了组件。转换在 `src/plugins/mdc.ts` 的 Vite `load` 钩子里完成，早于 `@astrojs/mdx` 的 transform；`{}` 会被 MDX 当表达式，多属性在解析阶段就报错，所以**不能**改成 remark 插件。保持 `smartypants: false`，保留正文标点原样。
+- 组件示例通过 ` ```demo ` 围栏生成，语法栏逐字保留围栏正文。`::tab{tabs='[…]'}` 的面板用 `#tabN`，编号从 1 连续递增，数量与 `tabs` 一致（转换器与 `check-tab-slots` 双重校验）。`metaSlots` 仍走 `src/lib/meta-slot.ts`，支持纯文本和已注册的 PascalCase 组件，属性使用双引号字面量或布尔简写。未注册的组件应使构建失败。
 - 批量编辑 frontmatter 时按 YAML 边界处理块标量，忽略正文代码块中的同名键。跑 `check-dates` 核对源码与产物时间；只改 frontmatter 时，用 `pnpm summary` 确认摘要增量判定保持一致。日期以 `blogConfig.timeZone` 为准，用 `Intl` 计算对应时刻的偏移，涉及时间判据时用 `TZ=UTC` 复核。
 - `src/data/summaries.json` 是摘要的唯一来源，键须与正式文章的条目 ID 一一对应。`summary` 用于长摘要，`seo` 必须非空并符合 `SEO_DESCRIPTION_MAX`。两者都写在摘要数据里。
 - `pnpm summary` 默认预览，加 `--write` 才调用模型并写盘。`sourceHash` 只跟踪正文，默认保留人工润色；`--only` 优先于 `--force`，两者同时使用时只重算指定条目。生成或解析失败时完整保留旧记录，包括旧哈希，确保下次可重试。

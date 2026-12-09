@@ -21,63 +21,56 @@ metaSlots:
 
 本站用 [Astro](https://astro.build) 构建，文章用 MDX 写。组件可以直接放进正文，比如下面这张卡片。
 
-````Component [LinkCard.astro]
-<LinkCard title="MDX 语法（必读）" icon="https://astro.build/favicon.svg" link="https://docs.astro.build/zh-cn/guides/integrations-guide/mdx/" class="gradient-card active" />
+```demo
+::link-card{title="MDX 语法（必读）" icon="https://astro.build/favicon.svg" link="https://docs.astro.build/zh-cn/guides/integrations-guide/mdx/" class="gradient-card active"}
+::
 
-~~也许要翻到 [本页源码](https://github.com/PaloMiku/blog-v4/blob/main/src/content/previews/example.mdx) 才能领会到这种语法的特性~~，现在可以在页面里看写法了，<span className="example-info" id="just-like-this" style="color: #00bb66">就像**这样**——</span>点开「组件语法」看看？
-````
+~~也许要翻到 [本页源码](https://github.com/PaloMiku/blog-v4/blob/main/src/content/previews/example.mdx) 才能领会到这种语法的特性~~，现在可以在页面里看写法了，<span class="example-info" id="just-like-this" style="color: #00bb66">就像**这样**——</span>点开「组件语法」看看？
+```
 
 我编写了一些可以在 Markdown 文件中调用的组件，以下是一些示例。
 
 ## 通过 CSS 类名控制样式
 
-通过 `className` 可以给行内图片和文字加上主题样式。`title-like` 在 frontmatter 设为 `type: story` 时生效。主题也会高亮当前 URL 锚点对应的标题。
+通过 `class` 或 MDC 的 `{.class}` 可以给行内图片和文字加上主题样式。`title-like` 在 frontmatter 设为 `type: story` 时生效。主题也会高亮当前 URL 锚点对应的标题。
 
-<Tab tabs={["效果","写法"]}>
-
-<div slot="tab1">
-
+::tab{tabs='["效果","写法"]'}
+#tab1
 - 各级标题
-  - 在 Front matter 中设置 <code lang="yaml">type: story</code> 可以换用不同样式。
+  - 在 Front matter 中设置 `type: story`{lang="yaml"} 可以换用不同样式。
   - 跟随 URL Hash（网址锚点）的高亮。
 - > 引用。
 - 无序和有序列表。
 - **粗体**、~~删除线~~。
 - 分割线。
 ---
-- 带有 `icon` 类名的图片，如 <img src="https://picsum.photos/100/100" alt="图片" className="icon" />。
+- 带有 `icon` 类名的图片，如 ![图片](https://picsum.photos/100/100){class="icon"}。
 
-- <span className="title-like">只在 <code lang="yaml">type: story</code> 时🀄</span>
+- <span class="title-like">只在 `type: story`{lang="yaml"} 时🀄</span>
 
-- <span className="text-story">故事感。</span>
+- <span class="text-story">故事感。</span>
 
-- <span className="text-repeat">阴 影 回 声</span>
+- <span class="text-repeat">阴 影 回 声</span>
 
-- 滚动，然后悄悄<span className="text-zoom">变大变高</span>，惊艳所有人。
+- 滚动，然后悄悄<span class="text-zoom">变大变高</span>，惊艳所有人。
 
-</div>
-
-<div slot="tab2">
-
-```mdx wrap expand
+#tab2
+```md wrap expand
 - 各级标题
-  - 在 Front matter 中设置 <code lang="yaml">type: story</code> 可以换用不同样式。
+  - 在 Front matter 中设置 `type: story`{lang="yaml"} 可以换用不同样式。
   - 跟随 URL Hash（网址锚点）的高亮。
 - > 引用。
 - 无序和有序列表。
 - **粗体**、~~删除线~~。
 - 分割线。
 ---
-- 带有 `icon` 类名的图片，如 <img src="https://picsum.photos/100/100" alt="图片" className="icon" />。
-- <span className="title-like">只在 <code lang="yaml">type: story</code> 时🀄</span>
-- <span className="text-story">故事感。</span>
-- <span className="text-repeat">阴 影 回 声</span>
-- 滚动，然后悄悄<span className="text-zoom">变大变高</span>，惊艳所有人。
+- 带有 `icon` 类名的图片，如 ![图片](https://picsum.photos/100/100){.icon}。
+- <span class="title-like">只在 `type: story`{lang="yaml"} 时🀄</span>
+- <span class="text-story">故事感。</span>
+- <span class="text-repeat">阴 影 回 声</span>
+- 滚动，然后悄悄<span class="text-zoom">变大变高</span>，惊艳所有人。
 ```
-
-</div>
-
-</Tab>
+::
 
 ## Markdown 语法组件
 
@@ -85,10 +78,10 @@ metaSlots:
 
 [这是内部链接](#链接-prosea)。站外链接会在新标签页打开，悬停时显示域名，有些域名还会自动带上图标，比如 [微软文档](https://learn.microsoft.com/zh-cn/)、[GitHub](https://github.com/)、[Bilibili](https://www.bilibili.com/)、[QQ 官网](https://im.qq.com/) 和[微信公众号](https://mp.weixin.qq.com/)。
 
-要指定图标，可为 `<a>` 设置 Iconify 图标名，例如 <a href="#链接-prosea" icon="tabler:color-swatch">调色板</a>。
+要指定图标，可为链接设置 Iconify 图标名，例如 [调色板](#链接-prosea){icon="tabler:color-swatch"}。
 
-```mdx
-<a href="#链接-prosea" icon="tabler:color-swatch">调色板</a>
+```md
+[调色板](#链接-prosea){icon="tabler:color-swatch"}
 ```
 
 #### 为更多站点匹配图标
@@ -97,12 +90,12 @@ metaSlots:
 
 ### 代码 `ProseCode`
 
-用反引号写 `普通行内代码`，也可以[把 `行内代码` 放进链接](#代码-prosecode)。要给行内代码加语言，用 `<code lang="js">`，例如 <code lang="js">const a = 1</code>。加上 `copy` 就能直接复制。
+用反引号写 `普通行内代码`，也可以[把 `行内代码` 放进链接](#代码-prosecode)。要给行内代码加语言，用 `` `代码`{lang="js"} ``，例如 `const a = 1`{lang="js"}。加上 `copy` 就能直接复制。
 
-<code lang="sh" copy={true}>pnpm dev</code>
+`pnpm dev`{lang="sh" copy}
 
-```mdx
-<code lang="sh" copy={true}>pnpm dev</code>
+```md
+`pnpm dev`{lang="sh" copy}
 ```
 
 ### 代码块 `ProsePre`
@@ -199,139 +192,113 @@ const title = '已发布' // [!code ++]
 
 ## 自定义组件
 
-这些组件可以直接写进 `.mdx`，完整名单见 `src/lib/content-components.ts`。自己写演示时，可以把示例放进 `Component [组件名.astro]` 围栏，页面会显示「现场效果」和「组件语法」两个页签。
+这些组件可以直接写进正文，完整名单见 `src/lib/content-components.ts`。自己写演示时，可以把示例放进 `demo` 围栏，页面会显示「现场效果」和「组件语法」两个页签。
 
 ### Alert
 
 提示框支持 `tip`、`info`、`question`、`warning` 和 `error`。用 `title` 设置纯文本标题，或者用 `title` 插槽加入 Markdown。`flat` 使用扁平样式。
 
-```Component [Alert.astro]
-<Alert>
-
+```demo
+::alert
 你好
+::
 
-</Alert>
-
-<Alert type="question">
-
+::alert{type="question"}
 默认插槽的 [超链接](#alert) **粗体** `Inline code`
+::
 
-</Alert>
-
-<Alert type="info" title="自定义标题">
-
+::alert{type="info" title="自定义标题"}
 默认插槽的 [超链接](#alert) **粗体** `Inline code`
+::
 
-</Alert>
-
-<Alert type="warning" card={true}>
-
-<Fragment slot="title">
-
+::alert{type="warning" card}
+#title
 卡片风格 标题插槽的 [超链接](#alert) **粗体** `Inline code`
 
-</Fragment>
-
+#default
 默认插槽的 [超链接](#alert) **粗体** `Inline code`
+::
 
-</Alert>
-
-<Alert type="error" flat={true}>
-
-<Fragment slot="title">
-
+::alert{type="error" flat}
+#title
 扁平风格 标题插槽的 [超链接](#alert) **粗体** `Inline code`
 
-</Fragment>
-
+#default
 默认插槽的 [超链接](#alert) **粗体** `Inline code`
+::
 
-</Alert>
-
-<Alert icon="tabler:files" color="var(--c-accent)" title="仅标题，并且自定义图标和颜色" />
+::alert{icon="tabler:files" color="var(--c-accent)" title="仅标题，并且自定义图标和颜色"}
+::
 ```
 
 ### Badge
 
 用作行内标签。`link` 添加链接，`img` 指定图片，`round` 和 `square` 可调整形状。已匹配的外部域名可以自动显示图标，GitHub 用户链接可以显示头像。
 
-```Component [Badge.astro]
-<Badge link="#badge">普通带链接</Badge> <Badge round={true}>纯文本指定圆形</Badge> <Badge square={true}>纯文本指定方形</Badge> <Badge img="https://picsum.photos/100/100">带个图</Badge>
+```demo
+:badge[普通带链接]{link="#badge"} :badge[纯文本指定圆形]{round} :badge[纯文本指定方形]{square} :badge[带个图]{img="https://picsum.photos/100/100"}
 
-外部域名自动获取站点图标 <Badge link="https://www.zhilu.site">纸鹿</Badge>，
-<Badge link="https://gug.thisis.host/" square={true}>古怪杂记本</Badge>，
-GitHub链接能自动识别头像 <Badge link="https://github.com/KazariEX">KazariEX</Badge>，
-也可指定方形 <Badge square={true} link="https://github.com/isYangs/GioPic">isYangs/GioPic</Badge>。
+外部域名自动获取站点图标 :badge[纸鹿]{link="https://www.zhilu.site"}，
+:badge[古怪杂记本]{link="https://gug.thisis.host/" square}，
+GitHub链接能自动识别头像 :badge[KazariEX]{link="https://github.com/KazariEX"}，
+也可指定方形 :badge[isYangs/GioPic]{square link="https://github.com/isYangs/GioPic"}。
 
-<Alert>
+::alert
+#title
+在其他组件中使用 :badge{img="https://picsum.photos/100/100" text="带链接" link="#badge"}
 
-<Fragment slot="title">
-
-在其他组件中使用 <Badge img="https://picsum.photos/100/100" text="带链接" link="#badge" />
-
-</Fragment>
-
-<Badge img="https://picsum.photos/100/100" text="指定圆形" round={true} /> 背景色 [可以 <Badge img="https://picsum.photos/100/100" text="动态变化" square={true} /> 使用](#badge)
-
-</Alert>
+#default
+:badge{img="https://picsum.photos/100/100" text="指定圆形" round} 背景色 [可以 :badge{img="https://picsum.photos/100/100" text="动态变化" square} 使用](#badge)
+::
 ```
 
 ### Blur
 
 剧透近在眼前。要看吗？
 
-```Component [Blur.astro]
-<Blur>你知道得太多了。</Blur>
+```demo
+:blur[你知道得太多了。]
 
-<Blur>
-
-<Quote>也未必。</Quote>
-
-</Blur>
+::blur
+:quote[也未必。]
+::
 ```
 
 ### Quote
 
 可用 `icon` 指定图标，或者用同名插槽放上颜文字。`tech` 和 `story` 文章的引文采用不同样式。
 
-```Component [Quote.astro]
-<Quote>有时候，有些话，有点意思。</Quote>
+```demo
+:quote[有时候，有些话，有点意思。]
 
-<Quote icon="tabler:files">
-
+::quote{icon="tabler:files"}
 令图标有所指，引用亦有中心。
+::
 
-</Quote>
-
-<Quote>
-
-<Fragment slot="icon">
-
+::quote
+#icon
 ヾ(•ω•`)o
 
-</Fragment>
-
+#default
 图标插槽也可以放颜文字。
-
-</Quote>
+::
 ```
 
 ### Tip
 
 用 `tip` 为行内词条添加提示，用 `copy` 让读者点击复制词条。
 
-```Component [Tip.astro]
-<Tip tip="提示的内容是提示">我是一条小提示</Tip> · <Tip copy={true}>pnpm dev</Tip>
+```demo
+:tip[我是一条小提示]{tip="提示的内容是提示"} · :tip[pnpm dev]{copy}
 ```
 
 ## 内容组织与交互
 
 ### Tab
 
-正文中可在 `<Tab>` 内用独占一行的 `#tabN` 划分面板。编号从 1 开始连续递增，数量须与 `tabs` 一致。每个面板可以包含列表、表格和代码块。
+正文中可在 `::tab` 内用独占一行的 `#tabN` 划分面板。编号从 1 开始连续递增，数量须与 `tabs` 一致。每个面板可以包含列表、表格和代码块。
 
-<Tab tabs={["先看这里", "藏得有点深"]}>
-
+::tab{tabs='["先看这里", "藏得有点深"]'}
 #tab1
 第一个面板可以放 **Markdown**，比如下面的列表。
 
@@ -340,184 +307,132 @@ GitHub链接能自动识别头像 <Badge link="https://github.com/KazariEX">Kaza
 
 #tab2
 你找到我了吗？
+::
 
-</Tab>
+在 `demo` 围栏里，或需要在面板中嵌套标签页时，同样用 `#tabN` 为面板命名。`active` 从 1 开始计数，`center` 使标签居中，`border` 显示边框，`combobox` 将标签栏换成下拉选择器。
 
-在 `Component` 围栏里，或需要在面板中嵌套标签页时，用 `slot="tabN"` 为面板命名。`active` 从 1 开始计数，`center` 使标签居中，`border` 显示边框，`combobox` 将标签栏换成下拉选择器。
-
-````Component [Tab.astro]
-<Tab tabs={["一个简单的", "Tab"]}>
-
-<div slot="tab1">
-
+````demo
+::tab{tabs='["一个简单的", "Tab"]'}
+#tab1
 ```md
 # 一个简单的 Tab
 ```
 
-</div>
-
-<div slot="tab2">
-
+#tab2
 ```md
 # Tab
 ```
+::
 
-</div>
-
-</Tab>
-
-<Tab tabs={["当当当","高级交互！","就是藏得有点深"]} center={true} active={2}>
-
-<div slot="tab1">
-
+::tab{tabs='["当当当","高级交互！","就是藏得有点深"]' center active=2}
+#tab1
 这个组件设置了居中（自动调整而不是占满宽度）和默认显示第二个选项卡。
 
-</div>
-
-<div slot="tab2">
-
+#tab2
 ```md
 是这样。
 ```
 
-</div>
-
-<div slot="tab3">
-
+#tab3
 你找到我了吗？
+::
 
-</div>
-
-</Tab>
-
-<Tab tabs={["HTML","CSS","JavaScript"]} border={true}>
-
-<div slot="tab1">
-
+::tab{tabs='["HTML","CSS","JavaScript"]' border}
+#tab1
 HTML 是网页的基础标记语言，定义了网页的结构。
 
-</div>
-
-<div slot="tab2">
-
+#tab2
 CSS 用于定义网页的样式和布局，使网页美观。
 
-</div>
-
-<div slot="tab3">
-
+#tab3
 JavaScript 是一种编程语言，为网页增加交互功能。
+::
 
-</div>
-
-</Tab>
-
-<Tab tabs={["React","Vue","Angular"]} combobox={true} border={true}>
-
-<div slot="tab1">
-
+::tab{tabs='["React","Vue","Angular"]' combobox border}
+#tab1
 React 是一个由 Facebook 开发的 JavaScript 库，用于构建用户界面。
 
-</div>
-
-<div slot="tab2">
-
+#tab2
 Vue 是一个渐进式 JavaScript 框架，易于上手且功能强大。
 
-</div>
-
-<div slot="tab3">
-
+#tab3
 Angular 是一个由 Google 开发的完整前端框架，适合大型应用。
-
-</div>
-
-</Tab>
+::
 ````
 
 ### Folding
 
 折叠区可嵌套。`open` 控制是否初始展开，标题可用 `title` 属性或同名插槽设置。
 
-````Component [Folding.astro]
-  <Folding>
+````demo
+  ::folding
+#title
+可以通过标题插槽传值 [超链接](#folding) **粗体** `Inline code`
 
-  <Fragment slot="title">
+#default
+默认插槽的 [超链接](#folding) **粗体** `Inline code`
 
-  可以通过标题插槽传值 [超链接](#folding) **粗体** `Inline code`
+    ::folding{open title="折叠还可以嵌套"}
+默认展开的折叠。
 
-  </Fragment>
+      ::alert{type="error"}
+#title
+在嵌套使用的组件内部使用具名插槽（`#title`）
 
-  默认插槽的 [超链接](#folding) **粗体** `Inline code`
+#default
+必须缩进，否则会报错。
+::
+::
+::
 
-    <Folding open={true} title="折叠还可以嵌套">
-
-    默认展开的折叠。
-
-      <Alert type="error">
-
-      <Fragment slot="title">
-
-      在嵌套使用的组件内部使用 MDX 的具名插槽（`<Fragment slot="title">`）
-
-      </Fragment>
-
-      必须缩进，否则会报错。
-
-      </Alert>
-
-    </Folding>
-
-  </Folding>
-
-<Folding open={true}>
-
+::folding{open}
 ```md
 - 默认展开的折叠。
 ```
-
-</Folding>
+::
 ````
 
 ### CardList
 
 为 Markdown 列表应用卡片样式，列表项可嵌套。
 
-```Component [CardList.astro]
-<CardList>
-
+```demo
+::card-list
 - 无序列表项1
 - 无序列表项2
   - 无序列表项2-1
     - 无序列表项2-1-1
   - 无序列表项2-2
-
-</CardList>
+::
 ```
 
 ### Chat
 
 `items` 中的 `caption` 和 `body` 分别是消息标题和正文。`control: "."` 表示自己，`control: ":"` 表示系统消息，省略时表示对方。
 
-```Component [Chat.astro]
-<Chat items={[
-  { caption: "2024-11-09 23:39:30", control: ":" },
-  { control: ".", body: "也许" },
-  { control: ".", body: "我们可以聊聊天" },
-  { caption: "纸鹿", control: ".", body: "我还可以有名字" },
-  { caption: "纸鹿撤回了一条消息", control: ":" },
-  { caption: "用户1", body: "有趣\n我学到了。" }
-]} />
+```demo
+::chat{:items='[
+{ caption: "2024-11-09 23:39:30", control: ":" },
+{ control: ".", body: "也许" },
+{ control: ".", body: "我们可以聊聊天" },
+{ caption: "纸鹿", control: ".", body: "我还可以有名字" },
+{ caption: "纸鹿撤回了一条消息", control: ":" },
+{ caption: "用户1", body: "有趣\n我学到了。" }
+]'}
+::
 ```
 
 ### Copy
 
 展示可编辑、可复制的单行文本。编辑后可恢复初始内容。`prompt` 接收自定义提示符，传 `true` 时隐藏提示符。
 
-```Component [Copy.astro]
-<Copy code="pnpm dev" />
-<Copy prompt={true} code="https://docs.astro.build/" />
-<Copy prompt="❯" code="pnpm --filter clarity dev --host localhost --port 4321 # 可以先改端口再复制，手一滑也可以恢复" />
+```demo
+::copy{code="pnpm dev"}
+::
+::copy{prompt code="https://docs.astro.build/"}
+::
+::copy{prompt="❯" code="pnpm --filter clarity dev --host localhost --port 4321 # 可以先改端口再复制，手一滑也可以恢复"}
+::
 ```
 
 #### 自动推断语言
@@ -528,20 +443,20 @@ Angular 是一个由 Google 开发的完整前端框架，适合大型应用。
 
 用 `code` 指定按键，值对应 `KeyboardEvent.key`。可用 `ctrl`、`shift`、`alt` 或 `cmd` 等修饰键组成组合键。点击或按下匹配的按键会派发 `press` 事件，可用原生 `addEventListener` 监听。
 
-```Component [Key.astro]
+```demo
 - 纯 Code
 
-  <Key code="Escape" /> <Key code="F2" /> <Key code="Control" /> <Key code="A" /> <Key code=" " /> <Key code="Tab" /> <Key code="Enter" />
+  :key{code="Escape"} :key{code="F2"} :key{code="Control"} :key{code="A"} :key{code=" "} :key{code="Tab"} :key{code="Enter"}
 
 - 指定修饰符、图标、文本（macOS 自动使用图标）
 
-  <Key code="Control" icon={true} /> <Key alt={true} icon={true} /> <Key shift={true} icon={true} /> <Key code=" " text="空格" /> <Key code="Tab" icon={true} /> <Key code="Enter" icon={true} />
+  :key{code="Control" icon} :key{alt icon} :key{shift icon} :key{code=" " text="空格"} :key{code="Tab" icon} :key{code="Enter" icon}
 
 - 组合键
 
-  <Key code="A" ctrl={true} shift={true} /> <Key alt={true} shift={true} /> <Key code="Escape" ctrl={true} alt={true} icon={true} />
+  :key{code="A" ctrl shift} :key{alt shift} :key{code="Escape" ctrl alt icon}
 
-~~热血组合技 <Key code="ArrowUp" /> <Key code="ArrowUp" /> <Key code="ArrowDown" /> <Key code="ArrowDown" /> <Key code="ArrowLeft" /> <Key code="ArrowRight" /> <Key code="ArrowLeft" /> <Key code="ArrowRight" /> <Key code="B" /> <Key code="A" />~~
+~~热血组合技 :key{code="ArrowUp"} :key{code="ArrowUp"} :key{code="ArrowDown"} :key{code="ArrowDown"} :key{code="ArrowLeft"} :key{code="ArrowRight"} :key{code="ArrowLeft"} :key{code="ArrowRight"} :key{code="B"} :key{code="A"}~~
 ```
 
 ## 链接卡片与媒体
@@ -550,34 +465,38 @@ Angular 是一个由 Google 开发的完整前端框架，适合大型应用。
 
 用标题、图标和简短说明介绍一个链接。省略 `description` 时会显示域名。
 
-```Component [LinkCard.astro]
-<LinkCard title="Astro 的 MDX 指南" icon="https://astro.build/favicon.svg" link="https://docs.astro.build/zh-cn/guides/integrations-guide/mdx/" />
+```demo
+::link-card{title="Astro 的 MDX 指南" icon="https://astro.build/favicon.svg" link="https://docs.astro.build/zh-cn/guides/integrations-guide/mdx/"}
+::
 ```
 
 ### LinkBanner
 
 带横幅图的链接卡片。用 `banner` 指定图片，`description` 添加说明。
 
-```Component [LinkBanner.astro]
-<LinkBanner banner="https://picsum.photos/480/240" title="Astro 文档" description="查看入门指南" link="https://docs.astro.build/" />
+```demo
+::link-banner{banner="https://picsum.photos/480/240" title="Astro 文档" description="查看入门指南" link="https://docs.astro.build/"}
+::
 ```
 
 ### ProjectGroup
 
 用 `items` 展示一组项目，可指定 Iconify 图标名或图片 URL。
 
-```Component [ProjectGroup.astro]
-<ProjectGroup title="开发工具" items={[
-  { title: "VS Code", description: "代码编辑器", icon: "devicon:vscode", link: "https://code.visualstudio.com/" },
-  { title: "PyCharm", description: "Python IDE", icon: "devicon:pycharm", link: "https://www.jetbrains.com/pycharm/" },
-  { title: "WebStorm", description: "Web 开发 IDE", icon: "devicon:webstorm", link: "https://www.jetbrains.com/webstorm/" }
-]} />
+```demo
+::project-group{title="开发工具" :items='[
+{ title: "VS Code", description: "代码编辑器", icon: "devicon:vscode", link: "https://code.visualstudio.com/" },
+{ title: "PyCharm", description: "Python IDE", icon: "devicon:pycharm", link: "https://www.jetbrains.com/pycharm/" },
+{ title: "WebStorm", description: "Web 开发 IDE", icon: "devicon:webstorm", link: "https://www.jetbrains.com/webstorm/" }
+]'}
+::
 
-<ProjectGroup title="前端开发" items={[
-  { title: "Vue", description: "渐进式 JavaScript 框架", icon: "devicon:vuejs", link: "https://vuejs.org/" },
-  { title: "Nuxt", description: "Vue 全栈框架", icon: "devicon:nuxtjs", link: "https://nuxt.com/" },
-  { title: "React", description: "用户界面库", icon: "devicon:react", link: "https://react.dev/" }
-]} />
+::project-group{title="前端开发" :items='[
+{ title: "Vue", description: "渐进式 JavaScript 框架", icon: "devicon:vuejs", link: "https://vuejs.org/" },
+{ title: "Nuxt", description: "Vue 全栈框架", icon: "devicon:nuxtjs", link: "https://nuxt.com/" },
+{ title: "React", description: "用户界面库", icon: "devicon:react", link: "https://react.dev/" }
+]'}
+::
 ```
 
 ### FeedCard 和 FeedGroup
@@ -588,27 +507,33 @@ Angular 是一个由 Google 开发的完整前端框架，适合大型应用。
 
 图片支持说明文字和点击放大。可用 `width`、`height` 指定尺寸，或用 `zoom={false}` 关闭灯箱。
 
-```Component [Pic.astro]
-<Pic src="https://picsum.photos/480/240" width={480} height={240} caption="示例图片，点击放大" />
+```demo
+::pic{src="https://picsum.photos/480/240" width=480 height=240 caption="示例图片，点击放大"}
+::
 ```
 
 ### VideoEmbed
 
 用 `type` 选择来源。`raw` 的 `id` 填视频 URL，可用 `poster` 指定封面。`bilibili`、`douyin` 和 `douyin-wide` 的 `id` 填平台上的视频标识。
 
-```Component [VideoEmbed.astro]
-<VideoEmbed type="raw" id="https://sf-atsx-tob.larksuite.com/obj/static-atsx-online-sg-ee-tob-mycis/02c7da694d343896877c09de9db4fc42/8ede49e0a92f53cdafbbf49339194986d9d900fb2abe242b9a8b4e338bf18b05.mp4" poster="https://sf-atsx-tob.larksuite.com/obj/static-atsx-online-sg-ee-tob-mycis/02c7da694d343896877c09de9db4fc42/e23074879c61a4d61e905ccef5771a36a2d19689c1204c2b32caa53711ac83ad.png" />
-<VideoEmbed type="bilibili" id="BV1Yr421p7rW" />
-<VideoEmbed type="douyin-wide" id="7339041157571169546" />
-<VideoEmbed type="douyin" id="7222222794333998392" />
+```demo
+::video-embed{type="raw" id="https://sf-atsx-tob.larksuite.com/obj/static-atsx-online-sg-ee-tob-mycis/02c7da694d343896877c09de9db4fc42/8ede49e0a92f53cdafbbf49339194986d9d900fb2abe242b9a8b4e338bf18b05.mp4" poster="https://sf-atsx-tob.larksuite.com/obj/static-atsx-online-sg-ee-tob-mycis/02c7da694d343896877c09de9db4fc42/e23074879c61a4d61e905ccef5771a36a2d19689c1204c2b32caa53711ac83ad.png"}
+::
+::video-embed{type="bilibili" id="BV1Yr421p7rW"}
+::
+::video-embed{type="douyin-wide" id="7339041157571169546"}
+::
+::video-embed{type="douyin" id="7222222794333998392"}
+::
 ```
 
 ### Music
 
 显示单行音乐链接。点击后前往对应的平台页面。
 
-```Component [Music.astro]
-<Music url="https://music.163.com/#/song?id=1303019256" title="何度" artist="陈奕迅" />
+```demo
+::music{url="https://music.163.com/#/song?id=1303019256" title="何度" artist="陈奕迅"}
+::
 ```
 
 ## 页面配置
@@ -635,8 +560,9 @@ metaSlots:
 
 渲染由站点配置提供的博客页头。需要在内容页展示站点标识时，可直接使用该组件。
 
-```Component [BlogHeader.astro] source=components/blog/BlogHeader.astro
-<BlogHeader />
+```demo
+::blog-header
+::
 ```
 
 页头只需要站名里的几个字。如果手上有字体源文件，可以用 `fonttools` 导出只含这几个字的 WOFF2。把 `Header文本` 换成自己的站名。
