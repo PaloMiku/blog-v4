@@ -232,14 +232,6 @@ section {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.8rem 1.5rem;
-
-		@media (min-width: 769px) {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-
-			&.has-updated {
-				grid-template-columns: repeat(3, minmax(0, 1fr));
-			}
-		}
 	}
 
 	.meta-item {
@@ -274,6 +266,17 @@ section {
 
 	.copyright-link:hover {
 		opacity: 0.8;
+	}
+}
+
+@media (min-width: 769px) {
+	.card-meta .meta-column {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* 多一项「更新时间」时排成三列，避免两列网格留下空格子。 */
+	.card-meta .meta-column.has-updated {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
 
