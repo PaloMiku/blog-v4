@@ -12,6 +12,7 @@
  * `size="large"` 在原组件里没有对应 CSS（只有 .small/.medium），照搬该行为。
  *
  * `size="stack"` 是本项目新增的第四种尺寸：一行一项、图标提到 dt 之前占第一列。
+ * `size="grid"` 是第五种：两列格状卡片，图标与 stack 一样提到 dt 之前、再由 grid 区域排布。
  * ⚠️ 图标位置用条件分支而非 CSS：dd 在 DOM 里排在 dt 之后，display: contents 后
  * 文本节点变成匿名 grid item、无法排序，所以只能让模板在 stack 下多渲染一个 .dl-icon。
  */
@@ -42,7 +43,7 @@ export interface DlItem {
 
 interface Props {
 	items: DlItem[]
-	size?: 'small' | 'medium' | 'large' | 'stack'
+	size?: 'small' | 'medium' | 'large' | 'stack' | 'grid'
 	class?: string
 }
 
@@ -58,10 +59,10 @@ const { items, size = 'medium', class: className } = Astro.props
 
 		return (
 			<div>
-				{size === 'stack' && <span class="dl-icon">{icon}</span>}
+				{(size === 'stack' || size === 'grid') && <span class="dl-icon">{icon}</span>}
 				<dt>{item.label}</dt>
 				<dd title={item.tip}>
-					{size !== 'stack' && icon && <span class="dl-icon">{icon}</span>}
+					{size !== 'stack' && size !== 'grid' && icon && <span class="dl-icon">{icon}</span>}
 					{item.datetime ? <time datetime={item.datetime}>{item.value}</time> : item.value}
 				</dd>
 			</div>
@@ -198,6 +199,69 @@ const { items, size = 'medium', class: className } = Astro.props
 		> dd {
 			flex: none;
 			color: var(--c-text-2);
+		}
+	}
+}
+
+/*
+ * grid：两列格状卡片 —— 图标居左占两行，label 与 value 上下排布。
+ * 项数为奇数时末项独占一行（`&:last-child:nth-child(odd)` 跨两列），
+ * 避免右下角空一格；偶数项时该选择器自然不命中。
+ */
+.dl-group.grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.5em;
+	padding: 0.2em 0;
+
+	> div {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-areas:
+			"icon label"
+			"icon value";
+		align-items: center;
+		column-gap: 0.45em;
+		min-width: 0;
+		padding: 0.4em 0.6em;
+		border: 1px solid var(--ld-border-card);
+		border-radius: 0.6em;
+
+		&:last-child:nth-child(odd) {
+			grid-column: 1 / -1;
+		}
+
+		> .dl-icon {
+			grid-area: icon;
+			line-height: 1;
+
+			/*
+			 * 内层 iconify/img 必须 block：与 stack 同一类坑，
+			 * inline 的 svg 会按 baseline 贴行盒基线而偏下。
+			 */
+			> :global(.iconify),
+			> :global(img) {
+				display: block;
+			}
+		}
+
+		> dt {
+			grid-area: label;
+			font-size: 0.8em;
+			color: var(--c-text-2);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		> dd {
+			grid-area: value;
+			min-width: 0;
+			font-size: 0.9em;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			font-variant-numeric: tabular-nums;
 		}
 	}
 }

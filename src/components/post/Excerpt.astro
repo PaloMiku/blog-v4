@@ -160,20 +160,64 @@ const hasCreation = hasAi || hasVoice || creationChips.length > 0
 )}
 
 <script>
-	/* 打字机用 setTimeout 链，避免引入额外依赖。 */
+	/* 逐字平滑输出：先算出每个字的显示时刻，再在 rAF 里按真实时间补齐，避免逐词跳变。 */
+	const CHAR_DELAY = 20
+	const PUNCT_PAUSE = {
+		'，': 110,
+		'、': 60,
+		'；': 90,
+		'：': 70,
+		'。': 170,
+		'！': 170,
+		'？': 170,
+		',': 90,
+		';': 70,
+		':': 60,
+		'.': 130,
+		'!': 130,
+		'?': 130,
+		' ': 35,
+		'\n': 130,
+	}
+
+	function charDelay(ch) {
+		return CHAR_DELAY + (PUNCT_PAUSE[ch] || 0)
+	}
+
+	/*
+	 * 时间轴预计算：帧率波动只会改变画面刷新频率，不会累积成忽快忽慢，
+	 * 因此同一段摘要每次都按同样节奏推进。
+	 */
 	function typeExcerpt(root, textEl, caretEl, full) {
+		const chars = Array.from(full)
+		const times = []
+		let clock = 0
+		for (const ch of chars) {
+			clock += charDelay(ch)
+			times.push(clock)
+		}
+
 		textEl.textContent = ''
 		caretEl.textContent = root.dataset.excerptCaretChar ?? '_'
-		let i = 0
-		const step = () => {
-			if (i >= full.length) {
-				caretEl.textContent = ''
+		const start = performance.now()
+		let shown = 0
+		let painted = 0
+
+		const tick = (now) => {
+			const elapsed = now - start
+			while (shown < chars.length && times[shown] <= elapsed)
+				shown++
+			if (shown !== painted) {
+				painted = shown
+				textEl.textContent = chars.slice(0, shown).join('')
+			}
+			if (shown < chars.length) {
+				requestAnimationFrame(tick)
 				return
 			}
-			textEl.textContent += full[i++]
-			setTimeout(step, 50)
+			caretEl.textContent = ''
 		}
-		step()
+		requestAnimationFrame(tick)
 	}
 
 	function initExcerpt(root) {
@@ -190,7 +234,12 @@ const hasCreation = hasAi || hasVoice || creationChips.length > 0
 
 		const full = textEl.textContent ?? ''
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+		const animate = root.dataset.excerptAnimation === 'true' && !reducedMotion.matches
 		let expanded = false
+		/* 做动画时先清空等首次展开再打，避免折叠空转；否则视为已开始保留 SSR 全文。 */
+		let started = !animate
+		if (animate)
+			textEl.textContent = ''
 
 		function applyFold() {
 			box.hidden = !expanded
@@ -199,13 +248,13 @@ const hasCreation = hasAi || hasVoice || creationChips.length > 0
 
 		toggleBtn?.addEventListener('click', () => {
 			expanded = !expanded
+			if (expanded && !started) {
+				started = true
+				typeExcerpt(root, textEl, caretEl, full)
+			}
 			applyFold()
 		})
 		applyFold()
-
-		// 关闭动画、或用户要求减少动效时保持 SSR 输出的完整文本
-		if (root.dataset.excerptAnimation === 'true' && !reducedMotion.matches)
-			typeExcerpt(root, textEl, caretEl, full)
 	}
 
 	function initAllExcerpt() {
@@ -256,6 +305,20 @@ const hasCreation = hasAi || hasVoice || creationChips.length > 0
 
 .ai-excerpt-content[hidden] {
 	display: none;
+}
+
+/* 打字机光标：常亮 _ 改为闪烁，打完由脚本移除。 */
+.ai-excerpt [data-excerpt-caret] {
+	animation: excerpt-caret-blink 1.06s infinite;
+}
+
+@keyframes excerpt-caret-blink {
+	0%, 45% {
+		opacity: 1;
+	}
+	50%, 95% {
+		opacity: 0;
+	}
 }
 
 .ai-excerpt-toggle-outer {
@@ -362,8 +425,10 @@ const hasCreation = hasAi || hasVoice || creationChips.length > 0
 
 @media (prefers-reduced-motion: reduce) {
 	.ai-excerpt-toggle,
-	.ai-excerpt-toggle-chevron {
+	.ai-excerpt-toggle-chevron,
+	.ai-excerpt [data-excerpt-caret] {
 		transition: none;
+		animation: none;
 	}
 }
 </style>

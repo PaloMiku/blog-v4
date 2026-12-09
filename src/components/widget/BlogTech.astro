@@ -8,6 +8,8 @@ import BlogWidget from '../blog/BlogWidget.astro'
 import DlGroup, { type DlItem } from '../blog/DlGroup.astro'
 import { appConfig } from '../../lib/app-config'
 import { ciIcons, getDomain } from '../../lib/shared'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
 /*
  * 版本写死为字面量，让改动出现在 diff 里，而不是某次依赖更新悄然改变展示值。
@@ -62,15 +64,48 @@ const service: DlItem[] = [
 	{ label: '规范域名', value: getDomain(appConfig.url) },
 ]
 
-/* 构建信息用 stack 版式：一行一项、每项带图标。 */
+/* OS 短名：macOS / Windows / Linux 发行版首词（如 Debian、Fedora、Arch）；
+ * 读不到 /etc/os-release 时回落到 platform 裸值。 */
+function distroName(): string {
+	if (platform === 'darwin')
+		return 'macOS'
+	if (platform === 'win32')
+		return 'Windows'
+	if (platform !== 'linux')
+		return platform
+	try {
+		const text = readFileSync('/etc/os-release', 'utf8')
+		const name = text.match(/^NAME=(.*)$/m)?.[1]?.replace(/^"|"$/g, '').trim() ?? ''
+		return name.split(/\s/, 1)[0] || 'Linux'
+	}
+	catch {
+		return 'Linux'
+	}
+}
+
+const osName = distroName()
+
+/* 构建期的提交短哈希：取不到（如部署机无 .git）时隐藏该行。 */
+let gitShort = ''
+try {
+	gitShort = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+}
+catch {
+	gitShort = ''
+}
+
+/* 构建信息用 grid 版式：两列格状卡片、每项带图标。 */
 const techstack: DlItem[] = [
 	{ label: 'Blog', value: SITE_VERSION, icon: 'tabler:file-text' },
 	{ label: 'Astro', value: ASTRO_VERSION, icon: 'simple-icons:astro' },
 	{ label: 'MDX', value: MDX_VERSION, icon: 'catppuccin:markdown' },
 	{ label: 'Node', value: nodeVersion, icon: 'simple-icons:nodedotjs' },
 	{ label: pm, value: pmVersion, icon: 'simple-icons:pnpm' },
-	{ label: 'OS', value: platform, icon: osIcons[platform] ?? 'tabler:device-desktop' },
+	{ label: 'OS', value: osName, icon: osIcons[platform] ?? 'tabler:device-desktop' },
 	{ label: 'Arch', value: arch, icon: 'tabler:cpu-2' },
+	...(gitShort
+		? [{ label: 'Git', value: gitShort, icon: 'simple-icons:git' }]
+		: []),
 ]
 ---
 
@@ -79,7 +114,7 @@ const techstack: DlItem[] = [
 
 	<div class="z-expand">
 		<div class="expand-content" hidden data-expand-content>
-			<DlGroup size="stack" items={techstack} class="tech-stack" />
+			<DlGroup size="grid" items={techstack} class="tech-stack" />
 		</div>
 
 		<button class="toggle-btn in-place" type="button" aria-expanded="false" data-expand-toggle>

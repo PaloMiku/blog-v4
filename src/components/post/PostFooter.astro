@@ -52,6 +52,8 @@ const fullUrl = path
 
 const formattedDate = formatDate(date)
 const formattedUpdatedDate = formatDate(updated)
+/** 有「更新时间」时元信息多一项，桌面端用三列排成一行，避免留下空格子。 */
+const hasUpdated = Boolean(updated && updated !== date)
 ---
 
 <div class="post-footer">
@@ -72,40 +74,42 @@ const formattedUpdatedDate = formatDate(updated)
 				</div>
 			</div>
 
-			<div class="card-meta">
-				<div class="meta-column">
-					<div class="meta-item">
-						<span class="label">文章作者</span>
-						<span class="value">{blogConfig.author.name}</span>
-					</div>
-					{date && (
+			<div class="card-body">
+				<div class="card-meta">
+					<div class:list={['meta-column', { 'has-updated': hasUpdated }]}>
 						<div class="meta-item">
-							<span class="label">发布时间</span>
-							<span class="value">{formattedDate}</span>
+							<span class="label">文章作者</span>
+							<span class="value">{blogConfig.author.name}</span>
 						</div>
-					)}
-					{updated && updated !== date && (
-						<div class="meta-item">
-							<span class="label">更新时间</span>
-							<span class="value">{formattedUpdatedDate}</span>
+						{date && (
+							<div class="meta-item">
+								<span class="label">发布时间</span>
+								<span class="value">{formattedDate}</span>
+							</div>
+						)}
+						{hasUpdated && (
+							<div class="meta-item">
+								<span class="label">更新时间</span>
+								<span class="value">{formattedUpdatedDate}</span>
+							</div>
+						)}
+						<div class="meta-item meta-item-wide">
+							<span class="label">版权信息</span>
+							<a
+								href={blogConfig.copyright.url}
+								class="value copyright-link"
+								data-list-key="post-footer:copyright"
+							>
+								{blogConfig.copyright.name}
+							</a>
 						</div>
-					)}
-					<div class="meta-item">
-						<span class="label">版权信息</span>
-						<a
-							href={blogConfig.copyright.url}
-							class="value copyright-link"
-							data-list-key="post-footer:copyright"
-						>
-							{blogConfig.copyright.name}
-						</a>
 					</div>
 				</div>
-			</div>
-		</div>
 
-		<div class="card-signature-text">
-			PaloMiku
+				<div class="card-signature-text">
+					PaloMiku
+				</div>
+			</div>
 		</div>
 
 		{references && (
@@ -214,17 +218,38 @@ section {
 	color: var(--c-text-2);
 }
 
+.card-body {
+	display: flex;
+	align-items: flex-end;
+	gap: 1.5rem;
+}
+
 .card-meta {
+	flex: 1;
+	min-width: 0;
+
 	.meta-column {
-		display: flex;
-		flex-direction: column;
-		gap: 0.8rem;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.8rem 1.5rem;
+
+		@media (min-width: 769px) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+
+			&.has-updated {
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+			}
+		}
 	}
 
 	.meta-item {
 		display: flex;
 		flex-direction: column;
 		gap: 0.3rem;
+	}
+
+	.meta-item-wide {
+		grid-column: 1 / -1;
 	}
 
 	.label {
@@ -253,30 +278,27 @@ section {
 }
 
 .card-signature-text {
-	position: absolute;
-	opacity: 0.95;
-	right: 1.5rem;
-	bottom: 1.5rem;
+	flex: none;
 	padding: 0.25rem 0.4rem;
 	border-radius: 0.35rem;
 	background-color: transparent;
 	font-family: Ephesis, var(--font-creative), sans-serif;
 	font-size: 2rem;
 	font-weight: 700;
+	line-height: 1;
 	text-shadow: 0 0 4px rgb(255 255 255 / 25%);
 	color: var(--c-text);
-	z-index: 2;
 }
 
 @media (max-width: 768px) {
+	.card-body {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
 	.card-signature-text {
 		align-self: flex-end;
-		position: relative;
-		right: auto;
-		bottom: auto;
 		margin-top: 0.7rem;
-		background-color: transparent;
-		text-align: right;
 	}
 }
 
