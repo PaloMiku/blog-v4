@@ -63,6 +63,80 @@
 	box-shadow: var(--box-shadow-card-raised);
 }
 
+/*
+ * 卡片边缘弧光（beam）：悬浮时描边上出现一弧跟随指针的高光。
+ *
+ * 做法是一层 `::after`：整面铺 `radial-gradient`（圆心由 `--beam-x/y`
+ * 定位，`client.ts` 的 `bindCardBeam` 用事件委托统一写），再用 content-box
+ * 挖空的 mask 只留下 1px 的边框环。静息时 `opacity: 0`，悬浮时淡入。
+ *
+ * 颜色直接用 `--c-primary`：它跟随季节主题换色相（color.css），弧光于是
+ * 与全站主色同源，不另起一套色板。深色档主色是高明度档（70%），在近黑底上
+ * 足够亮；浅色档 26~56% 压在白卡边缘同样可辨。
+ *
+ * 挂载面只收三个共享基元：`.card`（文章卡片、LinkCard、正文卡片）、
+ * `.widget-card`（侧栏挂件）与 `.gradient-card`（友链、归档行）。
+ * 各自有描边的组件（Excerpt、PostHeader、sidebar-card 等）不在此列——
+ * 它们的边框是各自语义的一部分，硬套弧光要逐个调圆角与裁切，得不偿失。
+ *
+ * `position: relative` 是给 `.widget-card` 补的：`.card` 有 `contain: paint`
+ * 自带定位上下文，`.widget-card` 没有，`::after` 会飘到别的祖先上去。
+ * `contain: paint` 的裁切把光环收在 padding box 内侧，恰好压在真实描边上。
+ */
+.card,
+.widget-card,
+.gradient-card {
+	position: relative;
+}
+
+.card::after,
+.widget-card::after,
+.gradient-card::after {
+	content: "";
+	position: absolute;
+	opacity: 0;
+	inset: 0;
+	padding: 1px;
+	border-radius: inherit;
+	background:
+		radial-gradient(
+			9rem circle at var(--beam-x, 50%) var(--beam-y, 50%),
+			var(--c-primary),
+			transparent 70%
+		);
+	-webkit-mask: linear-gradient(#FFF 0 0) content-box, linear-gradient(#FFF 0 0);
+	mask: linear-gradient(#FFF 0 0) content-box, linear-gradient(#FFF 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	transition: opacity 0.3s;
+	pointer-events: none;
+}
+
+.card:hover::after,
+.widget-card:hover::after,
+.gradient-card:hover::after {
+	opacity: 1;
+}
+
+/*
+ * 归档页的行不挂弧光：三十多行 `.gradient-card` 挤在带 `mask-image` 的
+ * `.archive` 容器里（头顶还有文字描边的大年份标题与 scroll 驱动的遮罩），
+ * 指针划过时光环渐变每帧都在变，整棵带遮罩的子树跟着反复重合成，
+ * 肉眼可见地抖。行级悬浮本来就有反馈（标题提亮 + dim-hover 显现），
+ * 摘掉不断档。`client.ts` 的跟随选择器同样跳过这一棵，不做无用功。
+ */
+.archive .gradient-card::after {
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.card::after,
+	.widget-card::after,
+	.gradient-card::after {
+		transition: none;
+	}
+}
+
 .gradient-card {
 	position: relative;
 	border-radius: 0.5rem;
@@ -81,8 +155,8 @@
  * 视觉噪声远大于信息量，已整块移除。
  *
  * ⛔ **键盘焦点提示不受影响**：焦点环来自 UA 默认的 `outline`，
- * 本仓库没有任何全局 `outline: none`（唯一一处在 `styles/comment.css`
- * 的评论区输入框上），所以摘掉这圈装饰描边不会让键盘用户失去焦点位置。
+ * 本仓库没有任何全局 `outline: none`，所以摘掉这圈装饰描边不会让键盘
+ * 用户失去焦点位置。
  * 需要显式焦点环的地方（Tab 的 combobox、设置面板、侧栏搜索框）另有一条规则，
  * 与本条无关。
  */

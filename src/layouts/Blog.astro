@@ -81,6 +81,7 @@ const {
 	 * 键盘聚焦进去，只写后者则读屏仍会念出整栏目录。
 	 */
 	import { bindLayoutGlobals, drawerMediaQuery, getLayoutState, subscribeLayout } from '../lib/layout-state'
+	import { bindArticleTransition, bindCardBeam, bindViewStatePersist } from '../lib/client'
 
 	/** 断点取自 `layout-state.ts` 的 LAYOUT_BREAKPOINTS（唯一定义处），不在这里另写 */
 	const COLUMNS = [
@@ -147,6 +148,18 @@ const {
 	else
 		initColumns()
 	document.addEventListener('astro:page-load', initColumns)
+
+	// 卡片弧光的指针跟随：document 级委托 + dataset 幂等，全站只需绑一次。
+	bindCardBeam()
+	document.addEventListener('astro:page-load', bindCardBeam)
+
+	// 文章过渡触发器：同上，document 级委托、靠 dataset 幂等。
+	bindArticleTransition()
+	document.addEventListener('astro:page-load', bindArticleTransition)
+
+	// 换页前把主题/季节同步给新文档，否则整站闪一下主题。
+	bindViewStatePersist()
+	document.addEventListener('astro:page-load', bindViewStatePersist)
 
 	bindLayoutGlobals()
 </script>

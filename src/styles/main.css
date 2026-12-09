@@ -13,8 +13,14 @@
 	 * 悬浮卡片的两档。侧栏、aside widget 与正文 `.card` 共用同一条规则——
 	 * 这个「近处一层紧影 + 远处一层柔影」的双层结构才是「浮起来」的观感来源，
 	 * 单层 `--box-shadow-1` 只够做「贴了一片纸」。
+	 *
+	 * 静息档的远层刻意比 `--box-shadow-3` 收半档（1em → 0.7em 模糊）：
+	 * 卡片描边色已贴着 `check-contrast` 的 1.3:1 下限（浅 1.33 / 深 1.32，
+	 * 再淡半档就变红），描边动不得，静息的「边界感」只能从光晕层弱化。
+	 * 悬浮时的轮廓由 `--box-shadow-card-raised` 与卡片弧光（reusable.css）接管，
+	 * 所以静息收敛不会让卡片塌回页面里。
 	 */
-	--box-shadow-card: var(--box-shadow-1), var(--box-shadow-3);
+	--box-shadow-card: var(--box-shadow-1), 0 0.3em 0.7em var(--ld-shadow);
 	--box-shadow-card-raised: 0 0.2em 0.4em var(--ld-shadow), 0 0.8em 1.6em var(--ld-shadow);
 
 	overflow-wrap: break-word;

@@ -6,6 +6,7 @@
  * 封面回落作者头像，JSON-LD 由调用方追加。对应源项目逐页声明的 useSeoMeta。
  */
 import { pascalCase } from 'es-toolkit/string'
+import { ClientRouter } from 'astro:transitions'
 import blogConfig from '../config/blog'
 import { integrationScripts, twikoo } from '../config/integrations'
 import { themeHomepage, themeName, themeVersion } from '../config/site-meta'
@@ -170,6 +171,9 @@ const jsonLdText = JSON.stringify({ '@context': 'https://schema.org', '@graph': 
 		<!-- 此处为元数据的生成器标识，不建议修改 -->
 		<meta name="generator" content={`${pascalCase(themeName)} ${themeVersion}`} data-github-repo={themeHomepage}>
 		<meta name="mobile-web-app-capable" content="yes">
+		{/* 站内导航走 View Transitions：没有它每次点文章都是整页硬切，
+		    `animation.css` 的快照规则与 `client.ts` 的过渡触发器都不会生效。 */}
+		<ClientRouter />
 
 		<!--
 			页面级 SEO，对应源项目 unhead 的 `useSeoMeta`（各页声明）+ `app.head.link` 的 canonical。

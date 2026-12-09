@@ -115,7 +115,7 @@ const listStates = ['date', 'updated'] as const
 							</div>
 						</div>
 
-						<menu class="archive-list">
+						<menu class="archive-list" style="--float-distance: 8px">
 							{yearGroup.map((article, index) => (
 								<Archive
 									title={article.data.title}
@@ -129,7 +129,12 @@ const listStates = ['date', 'updated'] as const
 									to={toPath(article)}
 									useUpdated={sortOrder === 'updated'}
 									showCategory={column < 3}
-									delay={index * 0.03}
+									/*
+									 * 错峰封顶：第 10 行之后不再递增。年份组动辄二三十行，
+									 * 不封顶时波尾拖到 1 秒开外、整页起伏会被读成「抖」；
+									 * 折叠屏以下的行反正看不见播完与否无差别。
+									 */
+									delay={Math.min(index, 9) * 0.03}
 									data-list-key={toPath(article)}
 									data-archive-item=""
 								/>
