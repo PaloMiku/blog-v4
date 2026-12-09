@@ -12,6 +12,9 @@
 # 删 catalogs 之前先问一句：这个版本是不是只出现在这一个文件里。答案是「是」的时候，
 # `catalog:` 引用换来的是「改一处」，代价是读 package.json 的人看不到版本。
 
+packages:
+  - lab/*
+
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true
@@ -19,6 +22,7 @@ allowBuilds:
   rolldown: true
   sharp: true
   unrs-resolver: true
+  workerd: true
 
 catalogs:
   content:
@@ -45,6 +49,7 @@ catalogs:
     # TypeScript 7 暂不升级：typescript-eslint 8.x（@antfu/eslint-config 10 的依赖）
     # 明确不支持 TS 7.0，升级会让 lint 整体崩掉。等 TS 7.1 + ts-eslint 支持后再动。
     typescript: ^6.0.3
+    wrangler: ^4.171.0
     yaml: ^2.9.1
   ui:
     '@iconify-json/catppuccin': ^1.2.17

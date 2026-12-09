@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clarity-blog-functions",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "vars": {
+    "BLOG_ORIGINS": "https://blog.sotkg.com,http://localhost:4321",
+    "STEAM_USER_ID": "76561199716827163"
+  }
+}

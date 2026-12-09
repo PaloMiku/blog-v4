@@ -1,0 +1,494 @@
+---
+/**
+ * 侧栏迷你播放器。
+ *
+ * 音源走 Meting 兼容接口：`<endpoint>?server=&type=playlist&id=`。
+ * 歌单 ID 列表在 `src/data/music-playlists.json`，可填多个，播放器会合并去重。
+ * 页面加载时就拉取并在首屏显示随机一首，播放仍由用户点击触发；
+ * 接口不可用时保持静默，卡片显示「点击重试」而不是报错弹窗。
+ *
+ * 控件只有播放/暂停和下一首：没有进度条与音量。一首放完自动播下一首，
+ * 加载失败的曲目也会自动跳过，因此仍能听完整张歌单。
+ *
+ * `transition:persist` 是跨页续播的关键：ClientRouter 切页会替换整个
+ * `<body>`，没有它 `<audio>` 会连同旧 DOM 一起销毁。持久化节点保留
+ * `data-player-ready` 与事件监听，`astro:page-load` 里的初始化会直接跳过。
+ */
+import { musicPlayer } from '../../config/integrations'
+import Icon from '../Icon.astro'
+
+const { endpoint, server, playlists } = musicPlayer
+const playlistIds = playlists.map(id => id.trim()).filter(Boolean)
+/** 任一为空时不渲染：未配置歌单的站点不该多出一块空卡片 */
+const enabled = Boolean(endpoint.trim() && playlistIds.length)
+---
+
+{enabled && (
+	<section
+		id="mini-player"
+		class="mini-player"
+		transition:persist
+		aria-label="迷你播放器"
+		data-player-endpoint={endpoint}
+		data-player-server={server}
+		data-player-playlists={JSON.stringify(playlistIds)}
+	>
+		<span class="mini-player-cover" aria-hidden="true">
+			<Icon name="tabler:music" class="mini-player-cover-icon" />
+			<img data-player-cover alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+		</span>
+
+		<span class="mini-player-meta">
+			<span class="mini-player-title" data-player-title>音乐</span>
+			<span class="mini-player-artist" data-player-artist>点击播放</span>
+		</span>
+
+		<span class="mini-player-actions">
+			<button
+				type="button"
+				class="mini-player-action"
+				data-player-toggle
+				aria-label="播放"
+				title="播放"
+				aria-pressed="false"
+			>
+				<span class="mini-player-icon mini-player-icon-play"><Icon name="tabler:player-play-filled" /></span>
+				<span class="mini-player-icon mini-player-icon-pause"><Icon name="tabler:player-pause-filled" /></span>
+			</button>
+
+			<button
+				type="button"
+				class="mini-player-action"
+				data-player-next
+				aria-label="下一首"
+				title="下一首"
+			>
+				<Icon name="material-symbols:skip-next" />
+			</button>
+		</span>
+
+		<audio data-player-audio preload="none"></audio>
+	</section>
+)}
+
+<script>
+	interface Track {
+		title: string
+		artist: string
+		url: string
+		pic: string
+	}
+
+	function text(value: unknown) {
+		return typeof value === 'string' ? value.trim() : ''
+	}
+
+	/** Meting 实现有 `title/author` 与 `name/artist` 两种字段名，都接住 */
+	function normalizeTracks(payload: unknown): Track[] {
+		if (!Array.isArray(payload))
+			return []
+
+		return payload
+			.map((item): Track => {
+				const record = item && typeof item === 'object' ? item as Record<string, unknown> : {}
+				return {
+					title: text(record.title) || text(record.name),
+					artist: text(record.author) || text(record.artist),
+					url: text(record.url),
+					pic: text(record.pic),
+				}
+			})
+			.filter(track => track.url)
+	}
+
+	function parsePlaylistIds(value: string | undefined): string[] {
+		try {
+			const parsed: unknown = JSON.parse(value ?? '[]')
+			if (!Array.isArray(parsed))
+				return []
+			return parsed
+				.filter((id): id is string => typeof id === 'string' && id.trim() !== '')
+				.map(id => id.trim())
+		}
+		catch {
+			return []
+		}
+	}
+
+	function trackKey(track: Track) {
+		try {
+			return new URL(track.url).searchParams.get('id') || track.url
+		}
+		catch {
+			return track.url
+		}
+	}
+
+	function initMiniPlayer() {
+		const root = document.getElementById('mini-player')
+		if (!root || root.dataset.playerReady)
+			return
+		root.dataset.playerReady = '1'
+
+		const endpoint = root.dataset.playerEndpoint ?? ''
+		const server = root.dataset.playerServer ?? 'netease'
+		const playlistIds = parsePlaylistIds(root.dataset.playerPlaylists)
+		if (!endpoint || !playlistIds.length)
+			return
+
+		const audio = root.querySelector<HTMLAudioElement>('[data-player-audio]')
+		const toggle = root.querySelector<HTMLButtonElement>('[data-player-toggle]')
+		const next = root.querySelector<HTMLButtonElement>('[data-player-next]')
+		const titleEl = root.querySelector<HTMLElement>('[data-player-title]')
+		const artistEl = root.querySelector<HTMLElement>('[data-player-artist]')
+		const coverEl = root.querySelector<HTMLImageElement>('[data-player-cover]')
+		if (!audio || !toggle || !next || !titleEl || !artistEl || !coverEl)
+			return
+
+		let tracks: Track[] = []
+		let index = -1
+		let loading = false
+		/** 连续失败次数：整张歌单都放不出来时停下，避免无限重试 */
+		let failures = 0
+
+		function setStatus(title: string, artist: string) {
+			titleEl.textContent = title
+			artistEl.textContent = artist
+		}
+
+		function setPlaying(playing: boolean) {
+			root.toggleAttribute('data-playing', playing)
+			const label = playing ? '暂停' : '播放'
+			toggle.setAttribute('aria-label', label)
+			toggle.title = label
+			toggle.setAttribute('aria-pressed', playing ? 'true' : 'false')
+		}
+
+		function renderTrack(track: Track) {
+			setStatus(track.title || '未知曲目', track.artist || '未知歌手')
+			if (track.pic) {
+				coverEl.src = track.pic
+				root.setAttribute('data-has-cover', '')
+			}
+			else {
+				coverEl.removeAttribute('src')
+				root.removeAttribute('data-has-cover')
+			}
+		}
+
+		async function fetchPlaylist(id: string) {
+			const url = new URL(endpoint, location.href)
+			url.searchParams.set('server', server)
+			url.searchParams.set('type', 'playlist')
+			url.searchParams.set('id', id)
+
+			const response = await fetch(url, {
+				headers: { accept: 'application/json' },
+				// 旧 Safari 没有 AbortSignal.timeout，缺了它就让请求自然结束
+				signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : undefined,
+			})
+			if (!response.ok)
+				throw new Error(`歌单接口返回 ${response.status}`)
+
+			return normalizeTracks(await response.json())
+		}
+
+		async function loadTracks() {
+			// 单个歌单失败不拖垮其它歌单；全部失败才交给外层显示「暂不可用」
+			const results = await Promise.allSettled(playlistIds.map(fetchPlaylist))
+			const lists = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
+			if (!lists.length)
+				throw new Error('歌单为空')
+
+			const seen = new Set<string>()
+			return lists.flat().filter((track) => {
+				const key = trackKey(track)
+				if (seen.has(key))
+					return false
+				seen.add(key)
+				return true
+			})
+		}
+
+		/** 选中一首但不播放：页面加载后先把曲名、封面和音源准备好 */
+		function selectTrack(nextIndex: number) {
+			if (!tracks.length)
+				return
+
+			index = ((nextIndex % tracks.length) + tracks.length) % tracks.length
+			const track = tracks[index]
+			renderTrack(track)
+			audio.src = track.url
+		}
+
+		function playAt(nextIndex: number) {
+			selectTrack(nextIndex)
+			/*
+			 * 这里不能改状态。切歌时上一首的 `play()` Promise 可能晚于下一首才
+			 * reject（VIP/404 曲目很常见），回调里写 UI 会把新曲名覆盖成旧曲名。
+			 * 被浏览器拦截时按钮本来就停在暂停态；真实加载失败交给 error 事件跳歌。
+			 */
+			audio.play().catch(() => {})
+		}
+
+		function skipFailed() {
+			if (!tracks.length)
+				return
+
+			failures += 1
+			if (failures > tracks.length) {
+				failures = 0
+				audio.removeAttribute('src')
+				audio.load()
+				setPlaying(false)
+				setStatus('没有可播放的曲目', '点击重试')
+				return
+			}
+
+			playAt(index + 1)
+		}
+
+		/**
+		 * `autoplayAfter` 区分两种入口：页面加载时只预选曲目，
+		 * 用户点「重试」时则加载完直接播放。
+		 */
+		async function loadPlaylist(autoplayAfter = false) {
+			if (loading)
+				return
+
+			loading = true
+			toggle.disabled = true
+			next.disabled = true
+			setStatus('正在加载歌单', '请稍候')
+			try {
+				tracks = await loadTracks()
+				if (!tracks.length)
+					throw new Error('歌单为空')
+				failures = 0
+				// 每次进入站点从随机一首开始，避免永远只听第一首
+				const start = Math.floor(Math.random() * tracks.length)
+				if (autoplayAfter)
+					playAt(start)
+				else
+					selectTrack(start)
+			}
+			catch {
+				tracks = []
+				setPlaying(false)
+				setStatus('歌单暂不可用', '点击重试')
+			}
+			finally {
+				loading = false
+				toggle.disabled = false
+				next.disabled = false
+			}
+		}
+
+		async function togglePlay() {
+			if (loading)
+				return
+
+			if (!tracks.length) {
+				await loadPlaylist(true)
+				return
+			}
+
+			if (!audio.paused) {
+				audio.pause()
+				return
+			}
+
+			if (!audio.getAttribute('src')) {
+				failures = 0
+				playAt(index < 0 ? 0 : index)
+				return
+			}
+
+			/*
+			 * 播放失败不在这里写 UI：被浏览器拦截时按钮本来就停在暂停态，
+			 * 音源 404 由 error 事件跳过；写成「点击重试」会和正在播放的曲目打架。
+			 */
+			audio.play().catch(() => {})
+		}
+
+		toggle.addEventListener('click', () => {
+			void togglePlay()
+		})
+
+		next.addEventListener('click', () => {
+			if (loading)
+				return
+			if (!tracks.length) {
+				void loadPlaylist(true)
+				return
+			}
+			failures = 0
+			playAt(index + 1)
+		})
+
+		audio.addEventListener('playing', () => {
+			failures = 0
+			setPlaying(true)
+		})
+
+		audio.addEventListener('pause', () => {
+			setPlaying(false)
+		})
+
+		audio.addEventListener('ended', () => {
+			failures = 0
+			playAt(index + 1)
+		})
+
+		audio.addEventListener('error', () => {
+			if (audio.getAttribute('src'))
+				skipFailed()
+		})
+
+		// 页面加载时就拉取歌单，首屏直接显示曲名与封面；播放仍等用户点击
+		void loadPlaylist()
+	}
+
+	if (document.readyState === 'loading')
+		document.addEventListener('DOMContentLoaded', initMiniPlayer)
+	else
+		initMiniPlayer()
+	document.addEventListener('astro:page-load', initMiniPlayer)
+</script>
+
+<style>
+.mini-player {
+	display: flex;
+	align-items: center;
+	gap: 0.55em;
+	margin: 0 0.85rem 0.4rem;
+	padding: 0.4em 0.3em;
+	font-family: var(--font-basic);
+	font-size: 0.85em;
+	color: var(--c-text-2);
+}
+
+.mini-player-cover {
+	display: flex;
+	flex: 0 0 auto;
+	position: relative;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	width: 2.3em;
+	height: 2.3em;
+	border-radius: 0.5em;
+	background-color: var(--c-bg-3);
+	color: var(--c-text-2);
+}
+
+.mini-player-cover :global(.iconify) {
+	width: 1.15em;
+	height: 1.15em;
+}
+
+/* 有封面时替换占位图标；两个元素都靠选择器切换，不依赖行内 display */
+.mini-player-cover img {
+	display: none;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mini-player[data-has-cover] .mini-player-cover img {
+	display: block;
+}
+
+.mini-player[data-has-cover] .mini-player-cover-icon {
+	display: none;
+}
+
+.mini-player-meta {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: 0.08em;
+	/* flex 子项默认 min-width:auto，不给 0 省略号不生效 */
+	min-width: 0;
+	line-height: 1.3;
+}
+
+.mini-player-title,
+.mini-player-artist {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.mini-player-title {
+	font-size: 1em;
+	font-weight: 600;
+	color: var(--c-text);
+}
+
+.mini-player-artist {
+	font-size: 0.72rem;
+	opacity: 0.65;
+}
+
+.mini-player-actions {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 0.05em;
+}
+
+.mini-player-action {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 1.8em;
+	height: 1.8em;
+	padding: 0;
+	border: none;
+	border-radius: 0.45rem;
+	background-color: transparent;
+	color: var(--c-text-2);
+	cursor: pointer;
+	transition: background-color 0.2s, color 0.2s;
+
+	&:hover {
+		background-color: var(--c-bg-3);
+		color: var(--c-primary);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: 2px;
+	}
+
+	&:disabled {
+		cursor: progress;
+		opacity: 0.5;
+	}
+}
+
+.mini-player-action :global(.iconify) {
+	width: 1.15em;
+	height: 1.15em;
+}
+
+/* 只显示与当前状态对应的那一枚图标 */
+.mini-player-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.mini-player-icon-pause,
+.mini-player[data-playing] .mini-player-icon-play {
+	display: none;
+}
+
+.mini-player[data-playing] .mini-player-icon-pause {
+	display: flex;
+}
+</style>

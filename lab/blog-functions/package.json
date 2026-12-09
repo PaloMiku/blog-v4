@@ -1,0 +1,15 @@
+{
+  "name": "@clarity/blog-functions",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "check": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "catalog:quality",
+    "wrangler": "catalog:quality"
+  }
+}

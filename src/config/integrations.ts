@@ -3,6 +3,8 @@
  * `scripts` 中的属性会原样透传为 head 里 `<script>` 的属性。
  */
 
+import musicPlaylists from '../data/music-playlists.json'
+
 /** 注入 `<head>` 的第三方脚本，src 之外的属性原样透传 */
 export const integrationScripts = [
 	// 自己部署的 Umami 统计服务
@@ -27,4 +29,34 @@ export const twikoo = {
 	envId: 'https://twikoo.sotkg.com/.netlify/functions/twikoo',
 	// preconnect 用 origin 即可，不必写到函数路径。
 	preload: 'https://twikoo.sotkg.com/',
+}
+
+/**
+ * 侧栏迷你播放器。
+ *
+ * `endpoint` 是 Meting 兼容接口，浏览器会拼上
+ * `?server=<server>&type=playlist&id=<id>`。歌单 ID 列表在
+ * `src/data/music-playlists.json`，可填多个，播放器会合并去重；
+ * 数组为空时组件不渲染。接口需允许跨域。
+ * 返回字段兼容 `title/author` 与 `name/artist` 两种常见写法。
+ */
+export const musicPlayer = {
+	endpoint: 'https://api.i-meto.com/meting/api',
+	/** Meting 的 server 参数：netease / tencent / kugou 等 */
+	server: 'netease',
+	/** 歌单 ID 列表，编辑 src/data/music-playlists.json */
+	playlists: musicPlaylists,
+}
+
+/**
+ * Steam 状态组件。
+ *
+ * `endpoint` 指向 Workers 的 `/api/steam/status` 完整地址；留空时组件不渲染。
+ * 浏览器直接请求 Worker，Worker 的 `BLOG_ORIGINS` 需包含本站 origin。
+ */
+export const steamStatus = {
+	endpoint: import.meta.env.PUBLIC_STEAM_STATUS_ENDPOINT?.trim() ?? '',
+	// 初始链接与头像，需与 Worker 的 STEAM_USER_ID 对应；接口返回后会覆盖。
+	profile: 'https://steamcommunity.com/profiles/76561199716827163/',
+	avatar: 'https://avatars.akamai.steamstatic.com/65bb0b3b51bf57feb4e2ad4d7a25c52e3e5aa7ab_medium.jpg',
 }

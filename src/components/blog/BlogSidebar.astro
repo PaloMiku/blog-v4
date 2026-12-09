@@ -20,6 +20,7 @@ import BlogHeader from './BlogHeader.astro'
 import Icon from '../Icon.astro'
 import Key from '../content/Key.astro'
 import Mask from './Mask.astro'
+import MiniPlayer from './MiniPlayer.astro'
 import ThemeToggle from './ThemeToggle.astro'
 import UtilLink from './UtilLink.astro'
 import { appConfig } from '../../lib/app-config'
@@ -211,6 +212,8 @@ const iconNav = appConfig.footer.iconNav
 				</>
 			))}
 		</nav>
+
+		<MiniPlayer />
 
 		<footer class="sidebar-footer">
 			<ThemeToggle />
