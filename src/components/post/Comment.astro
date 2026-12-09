@@ -35,9 +35,7 @@ import { twikoo } from '../../config/integrations'
 	</div>
 
 	<div id="twikoo">
-		{/* 骨架占位：class 是 comment.css 的样式契约入口。 */}
-		<div class="comment-placeholder" data-comment-placeholder>
-			<div class="comment-placeholder-bar"></div>
+		<div data-comment-placeholder>
 			<p>评论加载中…</p>
 		</div>
 	</div>
@@ -240,7 +238,8 @@ import { twikoo } from '../../config/integrations'
 
 <style>
 /*
- * 外观集中在 src/styles/comment.css；本块只放本组件布局和一个全局管理面板定位。
+ * Twikoo 的外观（含管理面板定位）全部用官方样式，本块只放本组件自身的
+ * 布局与外链确认浮层；标签是唯一例外，见 src/styles/comment.css。
  */
 .z-comment {
 	/* 外链确认浮层绝对定位的参照 */
@@ -288,9 +287,4 @@ import { twikoo } from '../../config/integrations'
 	}
 }
 
-/* 管理面板是覆盖全屏的浮层，需覆盖站内其他浮层；它拿不到本组件 scope。 */
-:global(#twikoo .tk-admin-container) {
-	position: fixed;
-	z-index: calc(var(--z-index-popover) + 1);
-}
 </style>

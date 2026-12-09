@@ -12,7 +12,12 @@ export const integrationScripts = [
 	// Twikoo 评论系统
 	//
 	// 更换版本或 CDN 后确认 URL 返回 JavaScript；404/HTML 错误页会表现为评论不出来。
-	{ src: 'https://s4.zstatic.net/ajax/libs/twikoo/2.0.12/twikoo.min.js', defer: true },
+	//
+	// `data-astro-rerun` 不能摘：twikoo 的基础样式是它执行时才往 head 里注入的
+	// `<style data-twikoo>`，ClientRouter 切页会丢掉旧 head 里运行时注入的节点，
+	// 而相同脚本默认只执行一次——不重跑就没有基础样式，头像会撑满全屏、
+	// 输入框堆成一坨（无刷新进文章必现，刷新即好）。
+	{ 'src': 'https://s4.zstatic.net/ajax/libs/twikoo/2.0.12/twikoo.min.js', 'defer': true, 'data-astro-rerun': true },
 ] as const
 
 /** 自己部署的 Twikoo 服务 */
