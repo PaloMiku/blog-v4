@@ -576,6 +576,13 @@ code.shiki {
 	line-height: 1.4;
 	word-break: break-all;
 
+	/* 换行态下让外壳收窄到表格本身，右上角按钮才贴在表格右边缘而不是容器右边 */
+	&:has(> table:not(.scroll)) {
+		width: fit-content;
+		max-width: 100%;
+		margin-inline: auto;
+	}
+
 	table.scroll {
 		contain: layout;
 		display: block;
@@ -638,12 +645,16 @@ code.shiki {
 	transition: opacity 0.15s;
 	animation: none;
 	z-index: 2;
+}
 
-	.md-table:hover > .md-table-toggle-box,
-	.md-table:focus-within > .md-table-toggle-box {
-		opacity: 1;
-		transition: opacity 0.2s 0.5s;
-	}
+/*
+ * 悬停 / 聚焦时淡入。这两条必须留在 `.md-table` 这一层：写进上面的块里会被
+ * CSS 嵌套前置成 `.md-table-toggle-box .md-table:…`，永远不命中，按钮停在 opacity: 0。
+ */
+.md-table:hover > .md-table-toggle-box,
+.md-table:focus-within > .md-table-toggle-box {
+	opacity: 1;
+	transition: opacity 0.2s 0.5s;
 }
 
 .md-table-toggle {
