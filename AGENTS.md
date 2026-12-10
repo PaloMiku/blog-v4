@@ -25,6 +25,7 @@
 
 - 正文以 `src/content/**/*.mdx` 为准。保留 `permalink`、`hidePostPrefix` 和现有标题 ID 的公开 URL 行为。使用 `build.format: 'directory'` 时，比较路由前先归一化尾斜杠。
 - 正文语法是 **MDC**（`::block{attrs}`、`#slot`、`:inline`、`{.class}`、` ```demo `），文件扩展名仍是 `.mdx`：Astro 按扩展名选 MDX 渲染器，`.md` 走不了组件。转换在 `src/plugins/mdc.ts` 的 Vite `load` 钩子里完成，早于 `@astrojs/mdx` 的 transform；`{}` 会被 MDX 当表达式，多属性在解析阶段就报错，所以**不能**改成 remark 插件。保持 `smartypants: false`，保留正文标点原样。
+- ` ```openui ` 围栏在构建期编译成 `<OpenUI spec={…} />`：解析与校验在 `src/openui/compile.ts`，渲染组件在 `src/components/openui/`，组件签名表在 `src/openui/schema.ts`（新增组件须同时登记 `Node.astro` 的渲染表）。解析失败原样回退为普通代码块，日志带文件与行号；围栏内文本不进阅读时长。
 - 组件示例通过 ` ```demo ` 围栏生成，语法栏逐字保留围栏正文。`::tab{tabs='[…]'}` 的面板用 `#tabN`，编号从 1 连续递增，数量与 `tabs` 一致（转换器与 `check-tab-slots` 双重校验）。`metaSlots` 仍走 `src/lib/meta-slot.ts`，支持纯文本和已注册的 PascalCase 组件，属性使用双引号字面量或布尔简写。未注册的组件应使构建失败。
 - 批量编辑 frontmatter 时按 YAML 边界处理块标量，忽略正文代码块中的同名键。跑 `check-dates` 核对源码与产物时间；只改 frontmatter 时，用 `pnpm summary` 确认摘要增量判定保持一致。日期以 `blogConfig.timeZone` 为准，用 `Intl` 计算对应时刻的偏移，涉及时间判据时用 `TZ=UTC` 复核。
 - `src/data/summaries.json` 是摘要的唯一来源，键须与正式文章的条目 ID 一一对应。`summary` 用于长摘要，`seo` 必须非空并符合 `SEO_DESCRIPTION_MAX`。两者都写在摘要数据里。

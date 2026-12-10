@@ -1,0 +1,32 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readRecords, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const items = readRecords(p.items).map((item) => {
+	const status = readString(item.status, 'todo')
+	return {
+		text: readString(item.text),
+		status: ['done', 'doing', 'todo'].includes(status) ? status : 'todo',
+	}
+})
+const glyph = { done: '✓', doing: '◐', todo: '○' }
+---
+
+<div class="oui-checklist">
+	{title && <div class="oui-panel-title">{title}</div>}
+	<ul class="oui-checklist__list">
+		{items.map(item => (
+			<li class={`oui-checklist__item oui-check-${item.status}`}>
+				<span class="oui-checklist__box" aria-hidden="true">{glyph[item.status]}</span>
+				<span>{item.text}</span>
+			</li>
+		))}
+	</ul>
+</div>

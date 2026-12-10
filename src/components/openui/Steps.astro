@@ -1,0 +1,28 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readStrings } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const items = readStrings(p.items)
+const current = p.current === undefined ? -1 : readNumber(p.current, -1)
+---
+
+<ol class="oui-steps">
+	{items.map((item, index) => (
+		<li
+			class:list={[
+				'oui-steps__item',
+				current >= 0 && index < current && 'is-done',
+				current >= 0 && index === current && 'is-current',
+			]}
+		>
+			<span class="oui-steps__marker" aria-hidden="true">{index + 1}</span>
+			<span class="oui-steps__text">{item}</span>
+		</li>
+	))}
+</ol>

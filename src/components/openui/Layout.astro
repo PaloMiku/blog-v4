@@ -1,0 +1,54 @@
+---
+/**
+ * 布局容器：Stack / Row / Col / Box / Grid。
+ *
+ * 五个组件共用一套 DOM，差异只在 display / direction / 网格轨道上。
+ * 全部尺寸走 CSS 变量，变量值来自构建期已经钳过范围的数字。
+ */
+import type { UiNode } from '../../openui/types'
+import { readBoolean, readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const kind = node.name.toLowerCase()
+const gap = readNumber(p.gap, 12)
+const padding = readNumber(p.padding, 0)
+const columns = readNumber(p.columns, 2)
+const minWidth = readNumber(p.minWidth, 160)
+
+const classes = ['oui-layout', `oui-layout--${kind}`]
+const align = readString(p.align)
+const justify = readString(p.justify)
+if (align)
+	classes.push(`oui-align-${align}`)
+if (justify)
+	classes.push(`oui-justify-${justify}`)
+if (kind === 'box') {
+	classes.push(`oui-box--${readString(p.background, 'surface')}`)
+	if (readBoolean(p.border))
+		classes.push('oui-box--bordered')
+	if (readBoolean(p.elevated))
+		classes.push('oui-box--elevated')
+	classes.push(`oui-radius-${readString(p.radius, 'md')}`)
+}
+
+const style = [
+	`--oui-gap:${gap}px`,
+	`--oui-pad:${padding}px`,
+	`--oui-cols:${Math.max(1, Math.round(columns))}`,
+	`--oui-min:${Math.max(40, Math.round(minWidth))}px`,
+].join(';')
+---
+
+<div
+	class:list={classes}
+	style={style}
+	data-direction={kind === 'stack' ? readString(p.direction, 'column') : undefined}
+	data-wrap={readBoolean(p.wrap) ? '1' : undefined}
+>
+	<slot />
+</div>

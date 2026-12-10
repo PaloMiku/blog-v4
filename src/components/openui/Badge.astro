@@ -1,0 +1,23 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readStrings, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const variant = readString(p.variant, 'default')
+const items = node.name === 'BadgeGroup' ? readStrings(p.items) : [readString(p.text)]
+---
+
+{
+	node.name === 'BadgeGroup'
+		? (
+			<span class="oui-badge-group">
+				{items.map(item => <span class={`oui-badge oui-tone-${variant}`}>{item}</span>)}
+			</span>
+		)
+		: <span class={`oui-badge oui-tone-${variant}`}>{items[0]}</span>
+}

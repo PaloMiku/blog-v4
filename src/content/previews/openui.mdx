@@ -1,0 +1,124 @@
+---
+title: OpenUI 交互界面示例
+date: 2026-12-10 12:00:00
+---
+
+这篇文章演示 ` ```openui ` 代码块：用几行声明式程序，在文章正文里原位渲染卡片、指标、表格、图表、时间线与可交互页签。
+
+它和普通 Markdown 并存——前后段落仍然由 Markdown 排版，界面块只接管自己那一小段。
+
+## 指标与趋势
+
+```openui
+root = Stack([head, kpis, chart, takeaway], "column", 16)
+head = Section("每周概览", "数据为演示用的合成样本")
+kpis = Grid([kpiA, kpiB, kpiC], 3, 12, 150)
+kpiA = StatCard("访问量", "24,860", "+8.4%", "up", "👀", "本周累计", "brand")
+kpiB = StatCard("停留时长", "4m 12s", "-2.1%", "down", "⏱️", "中位数", "warning")
+kpiC = StatCard("转化率", "3.8%", "+0.6%", "up", "🎯", "注册 / 访问", "success")
+chart = Chart("近 7 天访问趋势", "area", [{name: "本周", values: [2100, 2400, 2250, 2900, 3100, 2800, 3400]}, {name: "上周", values: [1900, 2050, 2150, 2400, 2500, 2600, 2750]}], [], ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], 240)
+takeaway = Callout("结论", "周末流量抬升，周一的回落属于正常波动。", "info")
+```
+
+图表在浅色与深色主题下都取自站点色板：主序列用主题色，其余序列由主题色与语义色混合派生，不写死任何色值。把指针移到图上会看到按数据点对齐的提示，这份悬停逻辑只在第一次移入时下载。
+
+## 表格
+
+```openui
+root = Stack([tableHead, table, tableHint], "column", 12)
+tableHead = CardHeader("发布节奏", "按季度统计", "📦")
+table = Table(null, ["季度", "文章", "字数", "状态"], [{季度: "2026 Q1", 文章: 4, 字数: 12800, 状态: "已完成"}, {季度: "2026 Q2", 文章: 3, 字数: 9600, 状态: "已完成"}, {季度: "2026 Q3", 文章: 5, 字数: 15200, 状态: "进行中"}, {季度: "2026 Q4", 文章: 1, 字数: 3400, 状态: "待开始"}], false, true, true, [{key: "文章", format: "number", align: "right"}, {key: "字数", format: "number", align: "right"}], 2, {季度: "合计", 文章: 13, 字数: 41000})
+tableHint = TextContent("点击表头排序。窄屏下表格在自身容器内横向滚动，不会撑破正文。", "sm", true)
+```
+
+## 流程与清单
+
+```openui
+root = Grid([processCard, checkCard], 2, 12, 260)
+processCard = Card([CardHeader("发布流程"), steps])
+steps = Steps(["写作", "校验", "构建", "发布"], 2)
+checkCard = Card([CardHeader("上线检查"), checklist])
+checklist = Checklist([{text: "类型检查与 Lint", status: "done"}, {text: "零构建告警", status: "done"}, {text: "浅色 / 深色对比度", status: "doing"}, {text: "移动端横向溢出", status: "todo"}])
+```
+
+同一套容器还可以放时间线：
+
+```openui
+root = Card([CardHeader("变更记录", null, "🕒"), timeline, divider, progress])
+timeline = Timeline([{title: "解析器上线", description: "支持位置参数、具名参数与字面量数组。", time: "11-28", variant: "success"}, {title: "图表组件", description: "面积图、柱状图、饼图与迷你趋势。", time: "12-02", variant: "brand"}, {title: "交互脚本", description: "页签、折叠面板与表格排序。", time: "12-08", variant: "default"}])
+divider = Divider("构建速度")
+progress = ProgressBar("单页预算", 62, 100, "brand")
+```
+
+## 占比与迷你趋势
+
+```openui
+root = Grid([pieCard, sparkCard], 2, 12, 240)
+pieCard = Card([PieChart("流量来源", [{label: "自然搜索", value: 5200}, {label: "直接访问", value: 3100}, {label: "外链", value: 1800}, {label: "社交", value: 900}], true, 132)])
+sparkCard = Card([CardHeader("留存曲线", "近 12 周", "📈"), sparkline, badgeGroup, TextContent("周留存稳定在 40% 上下。", "sm", true)])
+sparkline = Sparkline([38, 41, 39, 44, 46, 43, 45, 47, 44, 46, 48, 46], 180, 96)
+badgeGroup = BadgeGroup(["周留存", "移动端", "样本 1.2 万"], "brand")
+```
+
+## 交互
+
+页签在构建期就把所有面板渲染进 HTML，交互只切换可见性，因此没有「点开才加载内容」的闪烁：
+
+```openui
+root = Tabs([{label: "数据面", content: tabA}, {label: "组件面", content: tabB}, {label: "加载策略", content: tabC}], 0)
+tabA = Stack([KeyValue([{label: "解析时机", value: "Vite load 钩子"}, {label: "输出", value: "静态 HTML"}, {label: "客户端解析器", value: "无"}], 2), TextContent("数据在构建期编译成 JSON，运行时只负责渲染。", "sm", true)], "column", 10)
+tabB = BulletList(["布局：Stack / Row / Col / Box / Grid", "容器：Card / Section / Callout / Quote", "数据：StatCard / Table / Timeline / Steps", "图表：Chart / PieChart / Sparkline", "控件：Tabs / Accordion / SegmentedControl"])
+tabC = Stack([TextContent("基础交互脚本随组件打包，只出现在使用 OpenUI 的页面；图表悬停逻辑是独立的动态 chunk，第一次指进来才下载。", "md"), SegmentedControl(["静态 HTML", "页面脚本", "动态 chunk"], 0)], "column", 10)
+```
+
+折叠面板适合放补充说明：
+
+```openui
+root = Accordion([{title: "为什么在构建期解析？", content: accA}, {title: "解析失败会怎样？", content: accB}, {title: "主题从哪里来？", content: accC}])
+accA = TextContent("Astro 是静态构建：把解析、校验与求值放在 Vite 的 load 阶段，页面产物就是普通 HTML，首屏不需要 hydration。")
+accB = TextContent("整块回退成普通代码块：围栏原文交给 Shiki，读者看到的是源码而不是半截界面；构建日志里会给出文件和行列号。")
+accC = TextContent("全部颜色来自站点令牌（--c-* / --ld-*），深色主题跟随 .dark，组件里没有按主题分支的代码。")
+```
+
+## 写法
+
+围栏里是一段程序：每条语句是 `名字 = 组件调用(...)`，`root` 是入口，其余变量通过引用被挂到别的组件下面。参数可以按顺序写，也可以写成 `name: value`。
+
+````text
+```openui
+root = Stack([title, kpi], "column", 12)
+title = Heading("小标题", 2)
+kpi = StatCard("指标", "42", "+1", "up")
+```
+````
+
+常用组件（完整签名见 `src/openui/schema.ts`）：
+
+| 组件 | 用途 |
+| --- | --- |
+| `Stack` / `Row` / `Col` / `Box` / `Grid` | 布局容器，`gap` 以像素计 |
+| `Card` / `Section` / `Callout` / `Quote` | 内容分组与提示 |
+| `StatCard` | 指标卡，支持涨跌与强调色 |
+| `Table` | 表格，可排序、可加汇总行 |
+| `Timeline` / `Steps` / `Checklist` | 过程类数据 |
+| `ProgressBar` / `ComparisonBar` | 进度与横向对比 |
+| `Chart` / `PieChart` / `Sparkline` | 图表，`type` 支持 `bar` / `line` / `area` |
+| `Tabs` / `Accordion` / `SegmentedControl` | 交互控件 |
+| `Badge` / `BadgeGroup` / `Link` / `Icon` | 行内元素 |
+| `KeyValue` / `BulletList` / `CodeBlock` | 文本与键值 |
+
+## 失败回退
+
+下面这块故意写错了组件名。构建日志会指出文件与行号，页面则原样显示代码块——不会出现半截界面，也不会让整篇文章构建失败。
+
+```openui
+root = Stack([a])
+a = NotAComponent("这行不会渲染成界面")
+```
+
+## 边界
+
+- 所有文本都由 Astro 转义后输出，spec 里没有 `innerHTML` 通道。
+- 链接只接受 `http(s)`、`mailto`、站内路径与锚点，其他协议降级为纯文本。
+- 单个程序有节点数与嵌套深度预算，超限同样回退成代码块。
+- 客户端脚本按页面加载：没有 OpenUI 块的文章不会带上这份代码。

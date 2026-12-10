@@ -1,0 +1,23 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readBoolean, readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const accent = readString(p.accent, 'none')
+const padding = readNumber(p.padding, 16)
+const classes = ['oui-card']
+if (readBoolean(p.elevated))
+	classes.push('oui-card--elevated')
+if (accent !== 'none')
+	classes.push(`oui-tone-${accent}`)
+---
+
+<div class:list={classes} style={`--oui-pad:${padding}px`}>
+	{accent !== 'none' && <span class="oui-accent-rule" aria-hidden="true"></span>}
+	<slot />
+</div>

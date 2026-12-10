@@ -1,0 +1,42 @@
+---
+/**
+ * 提示块：直接复用站点的 `Icon` 出口，版式对齐 `Alert` 的卡片档
+ * （图标 + 同色标题一行，正文在下，卡片底 + tone 径向渐变，无描边）。
+ *
+ * 不包 `Alert` 本体：它收的是 `type/card/flat` 与站点级默认风格，
+ * 而且要的是插槽；这里的数据来自 spec 树。
+ */
+import type { UiNode } from '../../openui/types'
+import Icon from '../Icon.astro'
+import { readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const text = readString(p.text)
+const variant = readString(p.variant, 'default')
+
+/** 与 `Alert` 的 typeMap 同一套图标；`brand` 借「信息」的语义 */
+const icons: Record<string, string> = {
+	default: 'tabler:note',
+	brand: 'tabler:info-circle',
+	success: 'tabler:circle-check',
+	warning: 'tabler:alert-triangle',
+	error: 'tabler:circle-x',
+}
+const icon = icons[variant] ?? icons.default
+---
+
+<aside class={`oui-callout oui-tone-${variant}`} role="note">
+	<div class="oui-callout__head">
+		<Icon name={icon} class="oui-callout__icon" />
+		{title
+			? <span class="oui-callout__title">{title}</span>
+			: <span class="oui-callout__text">{text}</span>}
+	</div>
+	{title && text && <p class="oui-callout__text">{text}</p>}
+</aside>

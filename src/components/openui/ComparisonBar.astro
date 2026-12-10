@@ -1,0 +1,41 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readRecords, readString, readBoolean } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const items = readRecords(p.items).map((item) => {
+	const variant = readString(item.variant, 'brand')
+	return {
+		label: readString(item.label),
+		value: readNumber(item.value),
+		variant: ['brand', 'success', 'warning', 'error'].includes(variant) ? variant : 'brand',
+	}
+})
+const showValue = readBoolean(p.showValue)
+const unit = readString(p.unit)
+const max = Math.max(0.0001, ...items.map(item => Math.abs(item.value)))
+---
+
+<div class="oui-compare">
+	{title && <div class="oui-panel-title">{title}</div>}
+	{items.map((item) => {
+		const percent = (Math.abs(item.value) / max) * 100
+		return (
+			<div class="oui-compare__row">
+				<div class="oui-compare__head">
+					<span class="oui-compare__label">{item.label}</span>
+					{showValue && <span class="oui-compare__value">{item.value.toLocaleString('zh-CN')}{unit}</span>}
+				</div>
+				<div class="oui-compare__track">
+					<div class={`oui-compare__fill oui-fill-${item.variant}`} style={`width:${percent}%`}></div>
+				</div>
+			</div>
+		)
+	})}
+</div>

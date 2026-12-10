@@ -1,0 +1,34 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readRecords, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const items = readRecords(node.props.items).map((item) => {
+	const variant = readString(item.variant, 'default')
+	return {
+		title: readString(item.title),
+		description: readString(item.description),
+		time: readString(item.time),
+		variant: ['default', 'brand', 'success', 'warning', 'error'].includes(variant) ? variant : 'default',
+	}
+})
+---
+
+<ol class="oui-timeline">
+	{items.map((item) => (
+		<li class={`oui-timeline__item oui-tone-dot-${item.variant}`}>
+			<span class="oui-timeline__dot" aria-hidden="true"></span>
+			<div class="oui-timeline__body">
+				<div class="oui-timeline__head">
+					<span class="oui-timeline__title">{item.title}</span>
+					{item.time && <span class="oui-timeline__time">{item.time}</span>}
+				</div>
+				{item.description && <p class="oui-timeline__desc">{item.description}</p>}
+			</div>
+		</li>
+	))}
+</ol>

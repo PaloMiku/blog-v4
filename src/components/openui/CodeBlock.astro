@@ -1,0 +1,33 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readBoolean, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const code = readString(p.code)
+const title = readString(p.title)
+const language = readString(p.language)
+const numbered = readBoolean(p.showLineNumbers)
+const lines = code.replace(/\n$/, '').split('\n')
+---
+
+<figure class="oui-code">
+	{(title || language) && (
+		<figcaption class="oui-code__caption">
+			<span>{title}</span>
+			{language && <span class="oui-code__lang">{language}</span>}
+		</figcaption>
+	)}
+	<pre class="oui-code__pre"><code>{numbered
+		? lines.map((line, index) => (
+			<span class="oui-code__line">
+				<span class="oui-code__no" aria-hidden="true">{index + 1}</span>
+				<span class="oui-code__text">{line}</span>
+			</span>
+		))
+		: code}</code></pre>
+</figure>

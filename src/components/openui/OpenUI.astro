@@ -1,0 +1,28 @@
+---
+/**
+ * ` ```openui ` 围栏的渲染入口。
+ *
+ * 解析与校验发生在构建期（`src/plugins/mdc.ts`），这里拿到的 `spec` 已经是
+ * 纯数据树；组件只负责输出 HTML。交互脚本由本组件 import，因此只有用到
+ * OpenUI 的页面才会打包它。
+ */
+import type { UiSpec } from '../../openui/types'
+import '../../styles/openui.css'
+import Node from './Node.astro'
+
+interface Props {
+	spec: UiSpec
+}
+
+const { spec } = Astro.props
+---
+
+<div class="openui" data-oui-root>
+	<Node node={spec.root} />
+</div>
+
+<script>
+	import { initOpenUI } from '../../openui/client'
+
+	initOpenUI()
+</script>

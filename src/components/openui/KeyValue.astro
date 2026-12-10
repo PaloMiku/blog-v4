@@ -1,0 +1,28 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readRecords, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const items = readRecords(p.items)
+const columns = Math.max(1, Math.min(4, Math.round(readNumber(p.columns, 2))))
+---
+
+<dl class="oui-kv" style={`--oui-kv-cols:${columns}`}>
+	{
+		items.map((item) => {
+			const label = readString(item.label)
+			const value = readString(item.value)
+			return (
+				<div class="oui-kv__item">
+					<dt class="oui-kv__label">{label}</dt>
+					<dd class="oui-kv__value">{value}</dd>
+				</div>
+			)
+		})
+	}
+</dl>

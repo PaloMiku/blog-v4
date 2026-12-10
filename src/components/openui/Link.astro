@@ -1,0 +1,30 @@
+---
+import type { UiNode } from '../../openui/types'
+import { isExternal, readBoolean, readString, safeHref } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const text = readString(p.text)
+const href = safeHref(readString(p.href))
+const external = href !== null && (readBoolean(p.external) || isExternal(href))
+---
+
+{
+	href
+		? (
+			<a
+				class="oui-link"
+				href={href}
+				target={external ? '_blank' : undefined}
+				rel={external ? 'noopener noreferrer' : undefined}
+			>
+				{text}
+				{external && <span class="oui-link__mark" aria-hidden="true">↗</span>}
+			</a>
+		)
+		: <span class="oui-link oui-link--plain">{text}</span>
+}

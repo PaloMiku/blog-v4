@@ -1,0 +1,22 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const label = readString(Astro.props.node.props.label)
+---
+
+{
+	label
+		? (
+			<div class="oui-divider" role="separator">
+				<span class="oui-divider__line"></span>
+				<span class="oui-divider__label">{label}</span>
+				<span class="oui-divider__line"></span>
+			</div>
+		)
+		: <hr class="oui-divider oui-divider--plain" />
+}

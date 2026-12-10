@@ -1,0 +1,20 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const name = readString(p.name)
+const size = readNumber(p.size, 16)
+const color = readString(p.color)
+---
+
+<span
+	class:list={['oui-icon', color && `oui-color-${color}`]}
+	style={`font-size:${size}px`}
+	aria-hidden="true"
+>{name}</span>

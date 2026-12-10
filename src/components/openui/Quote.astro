@@ -1,0 +1,17 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const text = readString(node.props.text)
+const source = readString(node.props.source)
+---
+
+<blockquote class="oui-quote">
+	<p class="oui-quote__text">{text}</p>
+	{source && <footer class="oui-quote__source">— {source}</footer>}
+</blockquote>

@@ -1,0 +1,113 @@
+---
+import type { UiNode } from '../../openui/types'
+import { buildChart } from '../../openui/chart'
+import { readBoolean, readNumber, readString } from '../../openui/props'
+import { nextRenderId } from '../../openui/render-id'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const type = readString(p.type, 'bar')
+const model = buildChart({
+	type: (type === 'line' || type === 'area' ? type : 'bar'),
+	title,
+	series: Array.isArray(p.series) ? p.series : [],
+	data: Array.isArray(p.data) ? p.data : [],
+	labels: Array.isArray(p.labels) ? p.labels : [],
+	height: readNumber(p.height, 220),
+	yFormat: (readString(p.yFormat, 'compact') as 'number' | 'compact' | 'percent'),
+	showGrid: readBoolean(p.showGrid),
+	stacked: readBoolean(p.stacked),
+})
+const showLegend = readBoolean(p.showLegend) && model.series.some(s => s.name)
+// 面积渐变的 id：每个图表实例一份，避免同页多图时 id 重复
+const uid = nextRenderId()
+const areaFill = (series: number) => `fill:url(#${uid}-area-${series})`
+---
+
+<figure
+	class:list={['oui-chart', `oui-chart--${model.type}`]}
+	data-oui={model.hasData ? 'chart' : undefined}
+	data-oui-chart={model.hasData ? model.tooltip : undefined}
+>
+	{title && <figcaption class="oui-panel-title">{title}</figcaption>}
+	{model.hasData
+		? (
+			<div class="oui-chart__body" style={`--oui-chart-h:${model.height}px`}>
+				<div class="oui-chart__yaxis" aria-hidden="true">
+					{model.yTicks.map(tick => <span class="oui-chart__ytick" style={`top:${tick.top}%`}>{tick.label}</span>)}
+				</div>
+				<div class="oui-chart__plot">
+					<svg
+						class="oui-chart__svg"
+						viewBox="0 0 100 100"
+						preserveAspectRatio="none"
+						role="img"
+						aria-label={model.aria}
+					>
+						<title>{title || '数据图表'}</title>
+						<defs>
+							{model.areas.map(area => (
+								<linearGradient
+									id={`${uid}-area-${area.series}`}
+									class={`oui-series-${area.series}`}
+									x1="0"
+									y1="0"
+									x2="0"
+									y2="1"
+								>
+									<stop offset="0" style="stop-color:var(--oui-series);stop-opacity:0.25"></stop>
+									<stop offset="1" style="stop-color:var(--oui-series);stop-opacity:0"></stop>
+								</linearGradient>
+							))}
+						</defs>
+						{model.yTicks.map(tick => (
+							<line class="oui-chart__grid" x1="0" x2="100" y1={tick.top} y2={tick.top}></line>
+						))}
+						<line class="oui-chart__zero" x1="0" x2="100" y1={model.zero} y2={model.zero}></line>
+						{model.areas.map(area => <path class={`oui-chart__area oui-series-${area.series}`} style={areaFill(area.series)} d={area.path}></path>)}
+						{model.bars.map(bar => (
+							<rect
+								class={`oui-chart__bar oui-series-${bar.series}`}
+								x={bar.left}
+								y={bar.top}
+								width={bar.width}
+								height={bar.height}
+								rx="0.8"
+							></rect>
+						))}
+						{model.lines.map(line => <path class={`oui-chart__line oui-series-${line.series}`} d={line.path}></path>)}
+					</svg>
+					{model.dots.map(dot => (
+						<i
+							class={`oui-chart__dot oui-series-${dot.series}`}
+							style={`left:${dot.left}%;top:${dot.top}%`}
+							data-oui-point={`${dot.index}`}
+						></i>
+					))}
+					<div class="oui-chart__cursor" hidden></div>
+					<div class="oui-chart__tooltip" role="status" hidden></div>
+				</div>
+				<div class="oui-chart__xaxis" aria-hidden="true">
+					{model.xTicks.map(tick => (
+						<span class="oui-chart__xtick" style={`left:${tick.left}%`} data-edge={tick.edge}>{tick.label}</span>
+					))}
+				</div>
+			</div>
+		)
+		: <p class="oui-empty">暂无可绘制的数据</p>}
+	{showLegend && (
+		<ul class="oui-chart__legend">
+			{model.series.map((series, index) => (
+				<li class="oui-chart__legend-item">
+					<span class={`oui-swatch oui-series-${index}`} aria-hidden="true"></span>
+					{series.name}
+				</li>
+			))}
+		</ul>
+	)}
+</figure>

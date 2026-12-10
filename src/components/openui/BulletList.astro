@@ -1,0 +1,18 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readBoolean, readStrings } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const items = readStrings(p.items)
+const ordered = readBoolean(p.ordered)
+const Tag = ordered ? 'ol' : 'ul'
+---
+
+<Tag class:list={['oui-list', ordered && 'oui-list--ordered']}>
+	{items.map(item => <li class="oui-list__item">{item}</li>)}
+</Tag>

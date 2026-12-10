@@ -1,0 +1,40 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const label = readString(p.label)
+const value = readString(p.value)
+const delta = readString(p.delta)
+const trend = readString(p.trend)
+const icon = readString(p.icon)
+const note = readString(p.note)
+const accent = readString(p.accent, 'none')
+const classes = ['oui-stat']
+if (accent !== 'none')
+	classes.push(`oui-tone-${accent}`)
+---
+
+<div class:list={classes}>
+	<div class="oui-stat__head">
+		{icon && <span class="oui-icon-tile oui-icon-tile--sm" aria-hidden="true">{icon}</span>}
+		<span class="oui-stat__label">{label}</span>
+	</div>
+	<div class="oui-stat__value-row">
+		<span class="oui-stat__value">{value}</span>
+		{delta && (
+			<span class:list={['oui-stat__delta', trend && `oui-trend-${trend}`]}>
+				{trend === 'up' && <span aria-hidden="true">↑</span>}
+				{trend === 'down' && <span aria-hidden="true">↓</span>}
+				{trend === 'flat' && <span aria-hidden="true">→</span>}
+				{delta}
+			</span>
+		)}
+	</div>
+	{note && <div class="oui-stat__note">{note}</div>}
+</div>

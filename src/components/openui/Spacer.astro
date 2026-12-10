@@ -1,0 +1,12 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const size = readNumber(Astro.props.node.props.size, 16)
+---
+
+<div class="oui-spacer" style={`height:${size}px`} aria-hidden="true"></div>

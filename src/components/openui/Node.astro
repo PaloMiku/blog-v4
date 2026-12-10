@@ -1,0 +1,167 @@
+---
+/**
+ * spec 树的分发器。
+ *
+ * 组件实现分成两类：
+ * - **普通节点**：查表拿到 Astro 组件，统一把 `node` 传进去，子节点走默认插槽；
+ * - **Tabs / Accordion**：每一项都有自己的子树，具名插槽无法动态生成，
+ *   所以在这一个文件里直接展开（它们的内容仍然通过递归的 Node 渲染）。
+ *
+ * 构建期守卫：schema 里登记了但没有渲染实现的组件会在这里直接抛错，
+ * 避免出现「校验通过、页面空白」。
+ */
+import type { UiChild } from '../../openui/types'
+import { COMPONENTS as SCHEMA } from '../../openui/schema'
+import { readNode, readNumber, readRecords, readString } from '../../openui/props'
+import Badge from './Badge.astro'
+import Children from './Children.astro'
+import BulletList from './BulletList.astro'
+import Callout from './Callout.astro'
+import Card from './Card.astro'
+import CardHeader from './CardHeader.astro'
+import Chart from './Chart.astro'
+import Checklist from './Checklist.astro'
+import CodeBlock from './CodeBlock.astro'
+import ComparisonBar from './ComparisonBar.astro'
+import Divider from './Divider.astro'
+import Icon from './Icon.astro'
+import KeyValue from './KeyValue.astro'
+import Layout from './Layout.astro'
+import Link from './Link.astro'
+import PieChart from './PieChart.astro'
+import ProgressBar from './ProgressBar.astro'
+import Quote from './Quote.astro'
+import Section from './Section.astro'
+import SegmentedControl from './SegmentedControl.astro'
+import Spacer from './Spacer.astro'
+import Sparkline from './Sparkline.astro'
+import StatCard from './StatCard.astro'
+import Steps from './Steps.astro'
+import Table from './Table.astro'
+import Text from './Text.astro'
+import Timeline from './Timeline.astro'
+
+interface Props {
+	node: UiChild
+}
+
+const { node } = Astro.props
+
+const RENDERERS = {
+	Stack: Layout,
+	Row: Layout,
+	Col: Layout,
+	Box: Layout,
+	Grid: Layout,
+	Divider,
+	Spacer,
+	Card,
+	CardHeader,
+	Section,
+	Callout,
+	Quote,
+	Text,
+	TextContent: Text,
+	Heading: Text,
+	Badge,
+	BadgeGroup: Badge,
+	BulletList,
+	KeyValue,
+	CodeBlock,
+	Link,
+	Icon,
+	StatCard,
+	Table,
+	ProgressBar,
+	ComparisonBar,
+	Timeline,
+	Steps,
+	Checklist,
+	Chart,
+	PieChart,
+	Sparkline,
+	SegmentedControl,
+	Tabs: null,
+	Accordion: null,
+}
+
+for (const spec of SCHEMA) {
+	if (!(spec.name in RENDERERS))
+		throw new Error(`[openui] 组件 ${spec.name} 没有渲染实现`)
+}
+
+const isControl = node !== null && typeof node !== 'string' && (node.name === 'Tabs' || node.name === 'Accordion')
+const Component = !isControl && typeof node !== 'string' ? RENDERERS[node.name as keyof typeof RENDERERS] : null
+const children = !isControl && typeof node !== 'string' ? node.children : []
+
+const tabItems = isControl && typeof node !== 'string' && node.name === 'Tabs'
+	? readRecords(node.props.items).map(item => ({
+		label: readString(item.label),
+		content: readNode(item.content) ?? readString(item.content),
+	}))
+	: []
+const tabActive = tabItems.length ? Math.min(tabItems.length - 1, Math.max(0, readNumber(node && typeof node !== 'string' ? node.props.active : 0, 0))) : 0
+
+const accItems = isControl && typeof node !== 'string' && node.name === 'Accordion'
+	? readRecords(node.props.items).map(item => ({
+		title: readString(item.title),
+		content: readNode(item.content) ?? readString(item.content),
+	}))
+	: []
+---
+
+{
+	typeof node === 'string'
+		? node
+		: node.name === 'Tabs'
+			? (
+				<div class="oui-tabs" data-oui="tabs">
+					<div class="oui-tabs__list" role="tablist">
+						{tabItems.map((item, index) => (
+							<button
+								type="button"
+								role="tab"
+								class:list={['oui-tabs__tab', index === tabActive && 'is-active']}
+								aria-selected={index === tabActive ? 'true' : 'false'}
+								tabindex={index === tabActive ? 0 : -1}
+								data-oui-tab={index}
+							>{item.label}</button>
+						))}
+					</div>
+					{tabItems.map((item, index) => (
+						<div
+							class="oui-tabs__panel"
+							role="tabpanel"
+							data-oui-panel={index}
+							hidden={index !== tabActive}
+						>
+							{typeof item.content === 'string' ? item.content : <Children nodes={[item.content]} />}
+						</div>
+					))}
+				</div>
+			)
+			: node.name === 'Accordion'
+				? (
+					<div class="oui-accordion" data-oui="accordion">
+						{accItems.map((item, index) => (
+							<div class="oui-accordion__item">
+								<button
+									type="button"
+									class="oui-accordion__trigger"
+									aria-expanded={index === 0 ? 'true' : 'false'}
+									data-oui-acc-trigger={index}
+								>
+									<span>{item.title}</span>
+									<span class="oui-accordion__chevron" aria-hidden="true">›</span>
+								</button>
+								<div class="oui-accordion__panel" data-oui-acc-panel={index} hidden={index !== 0}>
+									{typeof item.content === 'string' ? item.content : <Children nodes={[item.content]} />}
+								</div>
+							</div>
+						))}
+					</div>
+				)
+				: <Component node={node}>
+					<Children nodes={children} />
+				</Component>
+}

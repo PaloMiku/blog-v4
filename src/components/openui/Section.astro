@@ -1,0 +1,23 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const subtitle = readString(p.subtitle)
+---
+
+<section class="oui-section">
+	<div class="oui-section__head">
+		<span class="oui-section__marker" aria-hidden="true"></span>
+		<div class="oui-section__title">{title}</div>
+		<span class="oui-section__rule" aria-hidden="true"></span>
+	</div>
+	{subtitle && <p class="oui-section__subtitle">{subtitle}</p>}
+	<div class="oui-section__body"><slot /></div>
+</section>

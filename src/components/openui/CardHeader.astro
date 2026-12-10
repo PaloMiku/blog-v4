@@ -1,0 +1,22 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const subtitle = readString(p.subtitle)
+const icon = readString(p.icon)
+---
+
+<div class="oui-card-header">
+	{icon && <span class="oui-icon-tile" aria-hidden="true">{icon}</span>}
+	<div class="oui-card-header__body">
+		<div class="oui-card-header__title">{title}</div>
+		{subtitle && <div class="oui-card-header__subtitle">{subtitle}</div>}
+	</div>
+</div>

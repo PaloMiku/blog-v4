@@ -1,0 +1,29 @@
+---
+import type { UiNode } from '../../openui/types'
+import { sparklinePath } from '../../openui/chart'
+import { readNumber } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const values = (Array.isArray(p.values) ? p.values : []).map(Number).filter(Number.isFinite)
+const width = readNumber(p.width, 120)
+const height = readNumber(p.height, 32)
+const path = sparklinePath(values, width, height)
+---
+
+<svg
+	class="oui-sparkline"
+	viewBox={`0 0 ${width} ${height}`}
+	width={width}
+	height={height}
+	style={`--oui-spark-h:${height}px`}
+	preserveAspectRatio="none"
+	role="img"
+	aria-label={`趋势：${values.join('、')}`}
+>
+	<path class="oui-sparkline__line" d={path}></path>
+</svg>

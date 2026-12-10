@@ -1,0 +1,24 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readStrings } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const items = readStrings(p.items)
+const active = Math.min(items.length - 1, Math.max(0, readNumber(p.active, 0)))
+---
+
+<div class="oui-segmented" data-oui="segmented" role="group">
+	{items.map((item, index) => (
+		<button
+			type="button"
+			class:list={['oui-segmented__item', index === active && 'is-active']}
+			aria-pressed={index === active ? 'true' : 'false'}
+			data-oui-segment={index}
+		>{item}</button>
+	))}
+</div>

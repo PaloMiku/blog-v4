@@ -1,0 +1,1685 @@
+/**
+ * Intelligence UI 的渲染样式。
+ *
+ * ## 这套样式跟谁对齐
+ *
+ * 不是一套独立的 UI 组件库皮肤，而是把正文里已有的几块基元放大：
+ *
+ *   - 卡片面：`.card`（`--ld-bg-card` 底 + `--ld-border-card` 描边 +
+ *     `--box-shadow-card` 影，圆角 `0.5em`）。
+ *   - 表格：`.md-table`（合并边框、单元格 1px `--c-border-strong`、
+ *     表头 `--c-bg-2` 居中加粗、行悬停换成 `--c-bg-2`）。
+ *   - 代码块：`.z-codeblock`（`--c-bg-2` 底、`0.5em` 圆角、`0.85em` 字号）。
+ *   - 折叠面板：`Folding`（`--c-border-strong` 外框 + `--c-bg-2` 底）。
+ *   - 胶囊：创作声明与季节胶囊（`999px` 圆角、1px 同色描边、`0.1rem 0.5rem`
+ *     内边距、`0.7rem` 字号、文字取同色相深/浅档）。
+ *   - 页签：`Tab`（圆角药丸按钮、悬停 `--c-bg-soft`、选中 `--ld-bg-card` +
+ *     近影 + 2px 主色下划线）。
+ *   - 链接：正文里的 `.z-link`（主色文字 + 底部 0.1em 主色软底下划线，
+ *     悬停时整块铺满）。
+ *
+ * 因此这里没有第二套圆角/阴影/字号刻度：`0.5em` 是卡片与代码块的圆角，
+ * `0.25rem` 是小色块（行内代码、图标底），`999px` 只给胶囊。
+ *
+ * ## 强调色的用法
+ *
+ * 站点把主色当「线与图标」用，**选中态**才靠色相表达，且用低饱和四件套
+ * （`--c-primary-tint` / `-hover` / `-border` / `-text`，见 `color.css`）。
+ * 这里照搬：tone 的底色取 tint / 语义软底，文字取同色相深档，
+ * 不写实心主色底 + 白字（那在夜间是一块发光的蓝板）。
+ *
+ * 语义色（成功/警告/错误）没有 tint 令牌，边框由软底文字档 `color-mix`
+ * 派生成 30% 的描边——与胶囊「1px 同色描边」同一个做法。
+ *
+ * ## 变量
+ *
+ * 组件只认 `--oui-*` 这一层别名，换主题令牌时不必逐个组件改。
+ * 图表几何用百分比 + `preserveAspectRatio="none"`，文字放在 HTML 层，
+ * 移动端不会跟着 viewBox 一起缩小字号。
+ */
+
+.openui {
+	/* 圆角刻度：与 `.card` / `.z-codeblock` / 行内代码对齐 */
+	--oui-radius: 0.5em;
+	--oui-radius-sm: 0.25rem;
+	--oui-pill: 999px;
+
+	/* 面与线 */
+	--oui-surface: var(--ld-bg-card);
+	--oui-surface-soft: var(--c-bg-1);
+	--oui-surface-sunken: var(--c-bg-2);
+	--oui-border: var(--ld-border-card);
+	--oui-hairline: var(--c-border);
+	--oui-line: var(--c-border-strong);
+	--oui-bg: var(--ld-bg-card);
+
+	/* 墨色：正文沿用 `--c-text-1`（与 `main.css` 的 root 同源） */
+	--oui-ink: var(--c-text);
+	--oui-ink-2: var(--c-text-1);
+	--oui-ink-3: var(--c-text-2);
+	--oui-ink-4: var(--c-text-3);
+
+	--oui-shadow: var(--box-shadow-card);
+	--oui-shadow-raised: var(--box-shadow-card-raised);
+
+	min-width: 0;
+	font-size: 1em;
+	line-height: 1.75;
+	color: var(--oui-ink-2);
+}
+
+.openui a {
+	color: var(--c-primary);
+}
+
+.openui :where(button) {
+	border: none;
+	background: none;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+.openui :where(p, ul, ol, dl, dd, figure, blockquote) {
+	margin: 0;
+}
+
+/* ---------- 语义色：底色 / 描边 / 文字 / 强调线 ---------- */
+
+/*
+ * `brand` 直接复用选中态四件套：浅底 + 同色细边 + 深档文字。
+ * `default` 写在其后覆盖成中性档（`:where` 之外的两条类选择器同权重，靠源序）。
+ */
+.oui-tone-brand {
+	--oui-tone: var(--c-primary);
+	--oui-tone-ink: var(--c-primary-tint-text);
+	--oui-tone-bg: var(--c-primary-tint);
+	--oui-tone-border: var(--c-primary-tint-border);
+}
+
+.oui-tone-success {
+	--oui-tone: var(--c-success);
+	--oui-tone-ink: var(--c-success-soft-text);
+	--oui-tone-bg: var(--c-success-soft);
+	--oui-tone-border: color-mix(in srgb, var(--c-success-soft-text) 30%, transparent);
+}
+
+.oui-tone-warning {
+	--oui-tone: var(--c-warning);
+	--oui-tone-ink: var(--c-warning-soft-text);
+	--oui-tone-bg: var(--c-warning-soft);
+	--oui-tone-border: color-mix(in srgb, var(--c-warning-soft-text) 30%, transparent);
+}
+
+.oui-tone-error {
+	--oui-tone: var(--c-error);
+	--oui-tone-ink: var(--c-error-soft-text);
+	--oui-tone-bg: var(--c-error-soft);
+	--oui-tone-border: color-mix(in srgb, var(--c-error-soft-text) 30%, transparent);
+}
+
+.oui-tone-default {
+	--oui-tone: var(--oui-line);
+	--oui-tone-ink: var(--oui-ink-2);
+	--oui-tone-bg: var(--c-bg-2);
+	--oui-tone-border: var(--oui-hairline);
+}
+
+/*
+ * 数据系列：主色领先，青色（`--c-accent`，站点唯一的副色）随后，
+ * 语义色只用于确实代表状态的第三、四、五条；其余由主色与青色混合派生，
+ * 明暗两套主题下都从令牌取色，不写死色值。
+ */
+.oui-series-0 { --oui-series: var(--c-primary); }
+.oui-series-1 { --oui-series: var(--c-accent); }
+.oui-series-2 { --oui-series: color-mix(in srgb, var(--c-primary) 55%, var(--c-accent)); }
+.oui-series-3 { --oui-series: var(--c-success); }
+.oui-series-4 { --oui-series: var(--c-warning); }
+.oui-series-5 { --oui-series: var(--c-error); }
+.oui-series-6 { --oui-series: var(--c-border-strong); }
+
+/* ---------- 布局 ---------- */
+.oui-layout {
+	min-width: 0;
+}
+
+.oui-layout--stack,
+.oui-layout--col,
+.oui-layout--box {
+	display: flex;
+	flex-direction: column;
+	gap: var(--oui-gap);
+}
+
+.oui-layout--stack[data-direction="row"] {
+	flex-direction: row;
+}
+
+.oui-layout--row {
+	display: flex;
+	flex-direction: row;
+	gap: var(--oui-gap);
+}
+
+.oui-layout--stack[data-direction="row"]:empty,
+.oui-layout--row:empty,
+.oui-layout--col:empty {
+	display: none;
+}
+
+.oui-layout[data-wrap="1"] {
+	flex-wrap: wrap;
+}
+
+.oui-layout--box {
+	padding: var(--oui-pad);
+}
+
+.oui-layout--grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(max(var(--oui-min), calc((100% - (var(--oui-cols) - 1) * var(--oui-gap)) / var(--oui-cols))), 100%), 1fr));
+	gap: var(--oui-gap);
+}
+
+.oui-align-start { align-items: flex-start; }
+.oui-align-center { align-items: center; }
+.oui-align-end { align-items: flex-end; }
+.oui-align-stretch { align-items: stretch; }
+.oui-justify-start { justify-content: flex-start; }
+.oui-justify-center { justify-content: center; }
+.oui-justify-end { justify-content: flex-end; }
+.oui-justify-between { justify-content: space-between; }
+.oui-justify-around { justify-content: space-around; }
+
+.oui-box--none { background: transparent; }
+.oui-box--surface { background: var(--oui-surface); }
+.oui-box--tint { background: var(--oui-surface-soft); }
+.oui-box--sunken { background: var(--oui-surface-sunken); }
+.oui-box--bordered { border: 1px solid var(--oui-border); }
+.oui-box--elevated { box-shadow: var(--oui-shadow); }
+
+.oui-radius-sm { border-radius: var(--oui-radius-sm); }
+.oui-radius-md { border-radius: var(--oui-radius); }
+.oui-radius-lg { border-radius: 0.75em; }
+.oui-radius-xl { border-radius: 1em; }
+
+.oui-spacer {
+	flex: 0 0 auto;
+}
+
+/* ---------- 卡片与分组 ---------- */
+
+/*
+ * 与 `.card` 同一档：卡片底 + 卡片描边 + `0.5em` 圆角。
+ * 静息不投影——正文里一屏可能连着好几张卡，每张都带影会糊成一片；
+ * `--elevated` 才抬到 `--box-shadow-card`，与侧栏卡片的「浮起」同义。
+ */
+.oui-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75em;
+	position: relative;
+	overflow: hidden;
+	min-width: 0;
+	padding: var(--oui-pad);
+	border: 1px solid var(--oui-border);
+	border-radius: var(--oui-radius);
+	background: var(--ld-bg-card);
+}
+
+.oui-card--elevated {
+	box-shadow: var(--oui-shadow);
+}
+
+/*
+ * 强调条：顶部 2px、向右渐隐的一小段主色。
+ * 它替代的是原先「整条实心色带」——正文里每张卡都顶着一条饱和色带，
+ * 一屏下来像一排仪表盘指示灯；改成渐隐后只留一个「这卡有强调色」的暗示。
+ */
+.oui-accent-rule {
+	position: absolute;
+	opacity: 0.8;
+	inset: 0 0 auto;
+	height: 2px;
+	border-radius: var(--oui-radius) var(--oui-radius) 0 0;
+	background: linear-gradient(90deg, var(--oui-tone), transparent 65%);
+}
+
+.oui-panel-title {
+	margin: 0 0 0.4em;
+	font-size: 0.85em;
+	font-weight: 550;
+	line-height: 1.5;
+	color: var(--oui-ink-3);
+}
+
+.oui-card-header {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6em;
+	min-width: 0;
+
+	& .oui-card-header__body {
+		min-width: 0;
+	}
+}
+
+.oui-card-header__title {
+	font-size: 1em;
+	font-weight: 550;
+	line-height: 1.5;
+	color: var(--oui-ink);
+}
+
+.oui-card-header__subtitle {
+	margin-top: 0.15em;
+	font-size: 0.82em;
+	line-height: 1.6;
+	color: var(--oui-ink-3);
+}
+
+/* 图标底：行内代码那一档圆角，底色用 `--c-bg-2`（与站内 icon 章节一致） */
+.oui-icon-tile {
+	display: inline-grid;
+	flex: 0 0 auto;
+	place-items: center;
+	width: 1.75em;
+	height: 1.75em;
+	border-radius: var(--oui-radius-sm);
+	background: var(--c-bg-2);
+	font-size: 0.95em;
+	line-height: 1;
+}
+
+.oui-icon-tile--sm {
+	width: 1.4em;
+	height: 1.4em;
+	font-size: 0.85em;
+}
+
+.oui-section {
+	min-width: 0;
+}
+
+.oui-section__head {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	min-width: 0;
+}
+
+/* 与 `article.md-tech` 的标题标记同一形状：3px 主色短竖条 */
+.oui-section__marker {
+	flex: 0 0 auto;
+	width: 3px;
+	height: 1em;
+	border-radius: 2px;
+	background: var(--c-primary);
+}
+
+.oui-section__title {
+	font-size: 1.02em;
+	font-weight: 550;
+	line-height: 1.5;
+	color: var(--oui-ink);
+}
+
+.oui-section__rule {
+	flex: 1;
+	height: 1px;
+	background: var(--oui-hairline);
+}
+
+.oui-section__subtitle {
+	margin-top: 0.4em;
+	padding-left: 0.7em;
+	font-size: 0.85em;
+	color: var(--oui-ink-3);
+}
+
+.oui-section__body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75em;
+	margin-top: 0.75em;
+}
+
+/* ---------- 提示块与引用 ---------- */
+
+/*
+ * `Callout` 版式对齐 `Alert` 的卡片档：卡片底 + 从左上角溢出的 tone 径向渐变，
+ * 没有描边；标题行是「图标 + 同色粗体」，正文在下一行。
+ *
+ * 原先用的是 tint 实底 + 1px 描边（放大版胶囊），在夜间会变成一整块亮蓝面板，
+ * 与站点 `Alert` 的淡淡一层完全不是同一档强度。
+ */
+.oui-callout {
+	padding: 0.4em 0.8em 0.5em;
+	border-radius: var(--oui-radius);
+	background-color: var(--ld-bg-card);
+	background-image: radial-gradient(circle at 4em -25em, var(--oui-tone), transparent 30em);
+	font-size: 0.92em;
+}
+
+.oui-callout__head {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.45em;
+	min-width: 0;
+	margin: 0.1em 0 0.3em;
+}
+
+/* 有标题时这一行只有图标和标题，居中对齐；无标题时图标与正文按顶边对齐 */
+.oui-callout__head:has(.oui-callout__title) {
+	align-items: center;
+}
+
+.oui-callout__icon {
+	flex: 0 0 auto;
+	color: var(--oui-tone-ink);
+}
+
+.oui-callout__title {
+	font-weight: 700;
+	line-height: 1.5;
+	color: var(--oui-tone-ink);
+}
+
+.oui-callout__text {
+	font-size: 0.98em;
+	line-height: 1.75;
+	color: var(--oui-ink-2);
+}
+
+.oui-callout__head .oui-callout__text {
+	margin: 0;
+}
+
+/* 与 `article blockquote` 同一形状：左侧 4px 粗线 + 4px 圆角 + `--c-bg-2` 底 */
+.oui-quote {
+	padding: 0.2em 0.8em;
+	border-inline-start: 4px solid var(--oui-line);
+	border-radius: 4px;
+	background: var(--c-bg-2);
+	font-size: 0.9em;
+}
+
+.oui-quote__text {
+	line-height: 1.75;
+}
+
+.oui-quote__source {
+	margin-top: 0.4em;
+	font-size: 0.85em;
+	color: var(--oui-ink-4);
+}
+
+/* ---------- 文本 ---------- */
+.oui-text {
+	color: var(--oui-ink-2);
+}
+
+.oui-text--sm { font-size: 0.85em; }
+.oui-text--md { font-size: 0.95em; }
+.oui-text--lg { font-size: 1.05em; }
+.oui-text--xl { font-size: 1.2em; }
+
+.oui-text--muted {
+	color: var(--oui-ink-3);
+}
+
+.oui-weight-medium { font-weight: 500; }
+.oui-weight-semibold { font-weight: 550; }
+.oui-weight-bold { font-weight: 700; }
+
+/* 正文标题是 `font-weight: 550` + `--font-basic`（见 article.css），这里跟随 */
+.oui-heading {
+	font-family: var(--font-basic);
+	font-weight: 550;
+	line-height: 1.45;
+	color: var(--oui-ink);
+}
+
+.oui-heading--1 { font-size: 1.35em; }
+.oui-heading--2 { font-size: 1.15em; }
+.oui-heading--3 { font-size: 1em; }
+
+.oui-color-primary { color: var(--oui-ink); }
+.oui-color-secondary { color: var(--oui-ink-2); }
+.oui-color-tertiary { color: var(--oui-ink-3); }
+.oui-color-brand { color: var(--c-primary-soft-text); }
+.oui-color-success { color: var(--c-success-soft-text); }
+.oui-color-warning { color: var(--c-warning-soft-text); }
+.oui-color-error { color: var(--c-error-soft-text); }
+
+.oui-mono {
+	font-family: var(--font-monospace);
+	font-size: 0.92em;
+}
+
+.oui-icon {
+	display: inline-block;
+	line-height: 1;
+	vertical-align: -0.1em;
+}
+
+/* ---------- 胶囊徽章 ---------- */
+
+/* 形状、内边距、字号与 `creation-chip` / `season-chip` 同族 */
+.oui-badge-group {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.35em;
+}
+
+.oui-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.1em 0.5em;
+	border: 1px solid var(--oui-tone-border);
+	border-radius: var(--oui-pill);
+	background: var(--oui-tone-bg);
+	font-size: 0.75em;
+	font-weight: 500;
+	line-height: 1.7;
+	white-space: nowrap;
+	color: var(--oui-tone-ink);
+}
+
+.oui-tone-default.oui-badge {
+	background: var(--c-bg-2);
+	color: var(--oui-ink-2);
+}
+
+/* ---------- 链接 ---------- */
+
+/*
+ * 正文链接的「底部 0.1em 主色软底下划线」是 `.z-link` 的定义，
+ * 悬停时把软底铺满整块（`background-size` 从 100% 0.1em 到 100% 100%）。
+ * 组件链接照抄同一动作，读者不必区分「正文里的链接」和「卡片里的链接」。
+ */
+.oui-link {
+	overflow-wrap: anywhere;
+	margin: -0.1em -0.2em;
+	padding: 0.1em 0.2em;
+	border-radius: 0.3em;
+	background: linear-gradient(var(--c-primary-soft), var(--c-primary-soft)) no-repeat center bottom / 100% 0.1em;
+	color: var(--c-primary);
+	transition: background-size 0.2s;
+
+	&:hover {
+		background-size: 100% 100%;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: 2px;
+	}
+}
+
+.oui-link--plain {
+	background: none;
+	text-decoration: underline;
+	text-decoration-color: var(--oui-line);
+	text-underline-offset: 0.2em;
+	color: var(--oui-ink-2);
+
+	&:hover {
+		background: none;
+		text-decoration-color: currentcolor;
+		color: var(--c-primary);
+	}
+}
+
+.oui-link__mark {
+	margin-left: 0.15em;
+	font-size: 0.8em;
+}
+
+.oui-divider {
+	display: flex;
+	align-items: center;
+	gap: 0.65em;
+	width: 100%;
+}
+
+.oui-divider--plain {
+	height: 1px;
+	background: var(--oui-hairline);
+}
+
+.oui-divider__line {
+	flex: 1;
+	height: 1px;
+	background: var(--oui-hairline);
+}
+
+.oui-divider__label {
+	font-size: 0.78em;
+	color: var(--oui-ink-4);
+}
+
+/* ---------- 列表 / 键值 ---------- */
+
+/* 项目符号同正文列表：`--c-primary`（article.css 的 `li::marker`） */
+.oui-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
+	padding-inline-start: 1.4em;
+	font-size: 0.95em;
+	line-height: 1.7;
+	color: var(--oui-ink-2);
+}
+
+.oui-list:not(.oui-list--ordered) {
+	list-style: disc;
+}
+
+.oui-list--ordered {
+	list-style: decimal;
+}
+
+.oui-list__item::marker {
+	color: var(--c-primary);
+}
+
+.oui-kv {
+	display: grid;
+	grid-template-columns: repeat(var(--oui-kv-cols, 2), minmax(0, 1fr));
+	gap: 0.55em 1.2em;
+}
+
+.oui-kv__label {
+	font-size: 0.78em;
+	line-height: 1.5;
+	color: var(--oui-ink-4);
+}
+
+.oui-kv__value {
+	overflow-wrap: anywhere;
+	font-size: 0.95em;
+	line-height: 1.6;
+	color: var(--oui-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 代码 ---------- */
+
+/* 与 `.z-codeblock` 同档：`--c-bg-2` 底、`0.5em` 圆角、`0.85em` 字号 */
+.oui-code {
+	overflow: hidden;
+	margin: 0;
+	border-radius: var(--oui-radius);
+	background: var(--c-bg-2);
+	font-size: 0.85em;
+	line-height: 1.5;
+}
+
+/* 与 `.z-codeblock figcaption > .filename` 同色：`--c-border` 底 */
+.oui-code__caption {
+	display: flex;
+	justify-content: space-between;
+	gap: 1em;
+	padding: 0.3em 0.9em;
+	background: var(--c-border);
+	font-size: 0.9em;
+	color: var(--oui-ink-3);
+}
+
+.oui-code__lang {
+	font-family: var(--font-monospace);
+	color: var(--oui-ink-4);
+}
+
+.oui-code__pre {
+	overflow-x: auto;
+	margin: 0;
+	padding: 0.8em;
+	font-family: var(--font-monospace);
+	font-size: 1em;
+	line-height: 1.5;
+	color: var(--oui-ink-2);
+	tab-size: 2;
+}
+
+.oui-code__line {
+	display: block;
+	white-space: pre;
+}
+
+.oui-code__no {
+	display: inline-block;
+	width: 2em;
+	margin-right: 0.6em;
+	text-align: right;
+	color: var(--oui-ink-4);
+	user-select: none;
+}
+
+/* ---------- 指标 ---------- */
+.oui-stat {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
+	position: relative;
+	overflow: hidden;
+	min-width: 0;
+	padding: 0.75em 0.85em;
+	border: 1px solid var(--oui-border);
+	border-radius: var(--oui-radius);
+	background: var(--ld-bg-card);
+}
+
+/* 强调条与卡片同一条规则：渐隐的顶部短色带，不是整条实心带 */
+.oui-stat[class*="oui-tone-"]::before {
+	content: "";
+	position: absolute;
+	opacity: 0.8;
+	inset: 0 0 auto;
+	height: 2px;
+	background: linear-gradient(90deg, var(--oui-tone), transparent 65%);
+}
+
+.oui-stat__head {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	min-width: 0;
+}
+
+.oui-stat__label {
+	overflow: hidden;
+	font-size: 0.82em;
+	line-height: 1.5;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--oui-ink-3);
+}
+
+.oui-stat__value-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25em 0.5em;
+}
+
+.oui-stat__value {
+	font-size: 1.5em;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--oui-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-stat__delta {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15em;
+	font-size: 0.8em;
+	font-weight: 500;
+	color: var(--oui-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-trend-up { color: var(--c-success-soft-text); }
+.oui-trend-down { color: var(--c-error-soft-text); }
+.oui-trend-flat { color: var(--oui-ink-3); }
+
+.oui-stat__note {
+	font-size: 0.78em;
+	line-height: 1.5;
+	color: var(--oui-ink-4);
+}
+
+/* ---------- 表格 ---------- */
+
+/*
+ * 不加外框、不铺底色、不做圆角：正文表格 `.md-table` 就是一张合并边框的
+ * 格子表，单元格走 `--c-border-strong`，表头 `--c-bg-2` 居中加粗。
+ * 外层容器只负责横向滚动，因此窄屏也不会撑破正文。
+ */
+.oui-table-block {
+	min-width: 0;
+}
+
+.oui-table-scroll {
+	overflow-x: auto;
+}
+
+.oui-table {
+	width: 100%;
+	min-width: 320px;
+	border-collapse: collapse;
+	font-size: 0.9em;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-table th {
+	padding: 0.5em 0.7em;
+	border: 1px solid var(--oui-line);
+	background: var(--c-bg-2);
+	font-size: 1em;
+	font-weight: 550;
+	white-space: nowrap;
+	color: var(--oui-ink-2);
+}
+
+.oui-table td {
+	padding: 0.5em 0.7em;
+	border: 1px solid var(--oui-line);
+	vertical-align: top;
+	color: var(--oui-ink-2);
+}
+
+.oui-table tbody tr {
+	transition: background-color 0.2s;
+
+	&:hover {
+		background: var(--c-bg-2);
+	}
+}
+
+.oui-table--compact th,
+.oui-table--compact td {
+	padding: 0.35em 0.55em;
+}
+
+.oui-table--striped tbody tr:nth-child(even) {
+	background: var(--c-bg-1);
+}
+
+.oui-table tr.oui-table__row--highlight {
+	background: var(--c-primary-soft);
+}
+
+.oui-table__cell--num {
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-table__sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	font-size: inherit;
+	font-weight: inherit;
+	color: inherit;
+	transition: color 0.15s;
+
+	&:hover {
+		color: var(--c-primary);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: 1px;
+	}
+}
+
+.oui-table__mark {
+	opacity: 0.35;
+	font-size: 0.85em;
+}
+
+.oui-table th.is-sorted {
+	color: var(--c-primary);
+}
+
+.oui-table th.is-sorted .oui-table__mark {
+	opacity: 1;
+}
+
+.oui-table th[aria-sort="descending"] .oui-table__mark {
+	transform: rotate(180deg);
+}
+
+.oui-table tfoot td {
+	padding: 0.5em 0.7em;
+	background: var(--c-bg-2);
+	font-weight: 550;
+	color: var(--oui-ink);
+}
+
+.oui-status-success { color: var(--c-success-soft-text); }
+.oui-status-warning { color: var(--c-warning-soft-text); }
+.oui-status-error { color: var(--c-error-soft-text); }
+
+/* ---------- 进度 / 对比 ---------- */
+.oui-progress__head {
+	display: flex;
+	justify-content: space-between;
+	gap: 1em;
+	margin-bottom: 0.35em;
+	font-size: 0.82em;
+	color: var(--oui-ink-3);
+}
+
+.oui-progress__label {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.oui-progress__value {
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-progress__track {
+	overflow: hidden;
+	height: 0.4em;
+	border-radius: var(--oui-pill);
+	background: var(--c-bg-2);
+}
+
+.oui-progress__fill {
+	height: 100%;
+	border-radius: inherit;
+	background: var(--c-primary);
+	transition: width 0.4s ease;
+}
+
+.oui-fill-brand { background: var(--c-primary); }
+.oui-fill-success { background: var(--c-success); }
+.oui-fill-warning { background: var(--c-warning); }
+.oui-fill-error { background: var(--c-error); }
+
+.oui-compare {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6em;
+}
+
+.oui-compare__head {
+	display: flex;
+	justify-content: space-between;
+	gap: 1em;
+	margin-bottom: 0.25em;
+	font-size: 0.85em;
+}
+
+.oui-compare__label {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--oui-ink-2);
+}
+
+.oui-compare__value {
+	flex: 0 0 auto;
+	color: var(--oui-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-compare__track {
+	overflow: hidden;
+	height: 0.5em;
+	border-radius: var(--oui-pill);
+	background: var(--c-bg-2);
+}
+
+.oui-compare__fill {
+	height: 100%;
+	border-radius: inherit;
+	background: var(--c-primary);
+}
+
+/* ---------- 时间线 / 步骤 / 清单 ---------- */
+.oui-timeline {
+	display: flex;
+	flex-direction: column;
+	gap: 0.9em;
+	position: relative;
+	margin: 0;
+	padding-left: 1.15em;
+	list-style: none;
+
+	&::before {
+		content: "";
+		position: absolute;
+		top: 0.45em;
+		bottom: 0.45em;
+		left: 0.2em;
+		width: 1px;
+		background: var(--oui-hairline);
+	}
+}
+
+.oui-timeline__item {
+	position: relative;
+}
+
+/*
+ * 圆点用卡片底描一圈 3px 的「缺口」，把竖线断开——直接画在线上会像一串
+ * 穿在签子上的珠子；断开后每个节点是独立的，与 `.md-table` 的细线语言一致。
+ */
+.oui-timeline__dot {
+	position: absolute;
+	top: 0.45em;
+	left: -1.1em;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 3px var(--ld-bg-card);
+	background: var(--c-text-3);
+}
+
+.oui-tone-dot-brand .oui-timeline__dot { background: var(--c-primary); }
+.oui-tone-dot-success .oui-timeline__dot { background: var(--c-success); }
+.oui-tone-dot-warning .oui-timeline__dot { background: var(--c-warning); }
+.oui-tone-dot-error .oui-timeline__dot { background: var(--c-error); }
+
+.oui-timeline__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.3em 0.6em;
+}
+
+.oui-timeline__title {
+	font-size: 0.95em;
+	font-weight: 550;
+	color: var(--oui-ink);
+}
+
+.oui-timeline__time {
+	font-size: 0.8em;
+	color: var(--oui-ink-4);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-timeline__desc {
+	margin-top: 0.2em;
+	font-size: 0.92em;
+	line-height: 1.7;
+	color: var(--oui-ink-2);
+}
+
+.oui-steps {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.oui-steps__item {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6em;
+	position: relative;
+
+	&:not(:last-child)::before {
+		content: "";
+		position: absolute;
+		top: 1.8em;
+		bottom: -0.75em;
+		left: 0.75em;
+		width: 1px;
+		background: var(--oui-hairline);
+	}
+}
+
+.oui-steps__marker {
+	/*
+	 * 用 flex 居中 + `line-height: 1`：`grid` 的匿名文本项会继承
+	 * `.openui` 的 1.75 行高，行盒比圆更高，数字因此整体偏下。
+	 * 尺寸按自身字号算（1.75 × 0.85em ≈ 24px），数字才不会贴着圆边。
+	 */
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 1.75em;
+	height: 1.75em;
+	border: 1px solid var(--oui-hairline);
+	border-radius: 50%;
+	background: var(--c-bg-2);
+	font-size: 0.85em;
+	font-weight: 550;
+	line-height: 1;
+	color: var(--oui-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-steps__text {
+	padding-top: 0.15em;
+	font-size: 0.95em;
+	line-height: 1.6;
+	color: var(--oui-ink-2);
+}
+
+/*
+ * 已完成 / 进行中都用选中态四件套，不用实心主色圆点 + 白字：
+ * 一排步骤里出现两三个高饱和圆点，视线会被它们牵走。
+ */
+.oui-steps__item.is-done .oui-steps__marker {
+	border-color: var(--c-primary-tint-border);
+	background: var(--c-primary-tint);
+	color: var(--c-primary-tint-text);
+}
+
+.oui-steps__item.is-current .oui-steps__marker {
+	border-color: var(--c-primary);
+	box-shadow: 0 0 0 3px var(--c-primary-soft);
+	background: var(--c-primary-tint-hover);
+	color: var(--c-primary-tint-text);
+}
+
+.oui-steps__item.is-current .oui-steps__text {
+	font-weight: 550;
+	color: var(--oui-ink);
+}
+
+.oui-checklist {
+	min-width: 0;
+}
+
+.oui-checklist__list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.oui-checklist__item {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5em;
+	font-size: 0.92em;
+	line-height: 1.65;
+	color: var(--oui-ink-2);
+}
+
+.oui-checklist__box {
+	display: inline-grid;
+	flex: 0 0 auto;
+	place-items: center;
+	width: 1.4em;
+	height: 1.4em;
+	margin-top: 0.15em;
+	border-radius: var(--oui-radius-sm);
+	background: var(--c-bg-2);
+	font-size: 0.8em;
+	color: var(--oui-ink-4);
+}
+
+.oui-check-done .oui-checklist__box {
+	background: var(--c-success-soft);
+	color: var(--c-success-soft-text);
+}
+
+.oui-check-doing .oui-checklist__box {
+	background: var(--c-primary-tint);
+	color: var(--c-primary-tint-text);
+}
+
+.oui-check-done {
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+	color: var(--oui-ink-3);
+}
+
+/* ---------- 图表 ---------- */
+.oui-chart {
+	min-width: 0;
+	margin: 0;
+}
+
+.oui-chart__body {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr);
+	grid-template-rows: var(--oui-chart-h) auto;
+	align-items: stretch;
+	gap: 0 8px;
+}
+
+.oui-chart__yaxis {
+	grid-column: 1;
+	grid-row: 1;
+	position: relative;
+}
+
+.oui-chart__ytick {
+	position: absolute;
+	right: 0;
+	font-size: 0.7em;
+	line-height: 1;
+	white-space: nowrap;
+	color: var(--oui-ink-4);
+	transform: translateY(-50%);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-chart__plot {
+	grid-column: 2;
+	grid-row: 1;
+	position: relative;
+	height: var(--oui-chart-h);
+	min-width: 0;
+}
+
+.oui-chart__svg {
+	position: absolute;
+	overflow: visible;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+/* 网格线走发丝线，零线略深一档：与正文分隔线的两级明度一致 */
+.oui-chart__grid {
+	stroke: var(--c-border);
+	stroke-width: 1;
+	stroke-dasharray: 3 4;
+	vector-effect: non-scaling-stroke;
+}
+
+.oui-chart__zero {
+	stroke: var(--c-border-strong);
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+.oui-chart__bar {
+	fill: var(--oui-series);
+	opacity: 0.92;
+}
+
+.oui-chart__line {
+	fill: none;
+	stroke: var(--oui-series);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+/*
+ * 面积填充交给 `Chart.astro` 的内联渐变（顶部 25% → 底部透明）：
+ * 平铺一整块 16% 的色块在夜间会糊成一块板，而且两条序列叠在一起时分不出层次。
+ * 渐变必须写在内联 style 上——样式表里的 `fill` 会压过 `url(#…)` 属性。
+ */
+.oui-chart__area {
+	stroke: none;
+}
+
+.oui-chart__dot {
+	position: absolute;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1.5px var(--oui-bg);
+	background: var(--oui-series);
+	transform: translate(-50%, -50%);
+	transition: box-shadow 0.15s, scale 0.15s;
+	pointer-events: none;
+}
+
+.oui-chart__dot.is-active {
+	box-shadow: 0 0 0 2px var(--oui-bg), 0 0 0 4px color-mix(in srgb, var(--oui-series) 35%, transparent);
+	scale: 1.25;
+}
+
+.oui-chart__cursor {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: var(--c-border-strong);
+	transform: translateX(-0.5px);
+	pointer-events: none;
+}
+
+/* 浮层与 tippy 同档：卡片底 + 卡片描边 + 卡片影，圆角跟随卡片 */
+.oui-chart__tooltip {
+	position: absolute;
+	top: 4px;
+	min-width: 112px;
+	padding: 0.45em 0.65em;
+	border: 1px solid var(--oui-border);
+	border-radius: var(--oui-radius);
+	box-shadow: var(--oui-shadow);
+	background: var(--ld-bg-card);
+	font-size: 0.78em;
+	line-height: 1.5;
+	transform: translateX(14px);
+	pointer-events: none;
+	z-index: 2;
+}
+
+.oui-chart__tooltip.is-flipped {
+	transform: translateX(calc(-100% - 14px));
+}
+
+.oui-chart__tooltip-title {
+	margin-bottom: 0.25em;
+	font-weight: 550;
+	color: var(--oui-ink);
+}
+
+.oui-chart__tooltip-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15em;
+	padding: 0;
+	list-style: none;
+}
+
+.oui-chart__tooltip-list li {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+}
+
+.oui-chart__tooltip-name {
+	flex: 1;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--oui-ink-3);
+}
+
+.oui-chart__tooltip-value {
+	color: var(--oui-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-swatch {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	background: var(--oui-series);
+}
+
+.oui-chart__xaxis {
+	grid-column: 2;
+	grid-row: 2;
+	position: relative;
+	height: 20px;
+}
+
+.oui-chart__xtick {
+	position: absolute;
+	top: 5px;
+	font-size: 0.7em;
+	line-height: 1;
+	white-space: nowrap;
+	color: var(--oui-ink-4);
+	transform: translateX(-50%);
+}
+
+.oui-chart__xtick[data-edge="first"] {
+	transform: none;
+}
+
+.oui-chart__xtick[data-edge="last"] {
+	transform: translateX(-100%);
+}
+
+.oui-chart__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em 0.9em;
+	margin-top: 0.6em;
+	padding: 0;
+	font-size: 0.78em;
+	color: var(--oui-ink-3);
+	list-style: none;
+}
+
+.oui-chart__legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+}
+
+.oui-empty {
+	margin: 0;
+	font-size: 0.9em;
+	color: var(--oui-ink-3);
+}
+
+/* ---------- 饼图 / 迷你趋势 ---------- */
+.oui-pie {
+	min-width: 0;
+	margin: 0;
+}
+
+.oui-pie__body {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 1.2em;
+}
+
+.oui-pie__chart {
+	flex: 0 0 auto;
+	position: relative;
+	width: var(--oui-pie-size, 120px);
+	height: var(--oui-pie-size, 120px);
+}
+
+.oui-pie__chart svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.oui-pie__track {
+	fill: none;
+	stroke: var(--c-bg-2);
+	stroke-width: 14;
+}
+
+.oui-pie__ring {
+	fill: none;
+	stroke: var(--oui-series);
+	stroke-width: 14;
+	transition: stroke-width 0.15s;
+
+	&:hover {
+		stroke-width: 17;
+	}
+}
+
+/* 扇区间用卡片底色留缝：与时间线圆点切线的做法一致 */
+.oui-pie__slice {
+	fill: var(--oui-series);
+	stroke: var(--ld-bg-card);
+	stroke-width: 1;
+}
+
+.oui-pie__center {
+	display: grid;
+	place-content: center;
+	position: absolute;
+	inset: 0;
+	line-height: 1.2;
+	text-align: center;
+	pointer-events: none;
+}
+
+.oui-pie__total {
+	font-size: 1.05em;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--oui-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-pie__unit {
+	font-size: 0.72em;
+	color: var(--oui-ink-4);
+}
+
+.oui-pie__legend {
+	display: flex;
+	flex: 1 1 10rem;
+	flex-direction: column;
+	gap: 0.35em;
+	min-width: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.oui-pie__legend-item {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	font-size: 0.85em;
+	color: var(--oui-ink-2);
+}
+
+.oui-pie__label {
+	flex: 1;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.oui-pie__value,
+.oui-pie__percent {
+	flex: 0 0 auto;
+	color: var(--oui-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.oui-pie__percent {
+	min-width: 3.2em;
+	text-align: right;
+}
+
+/*
+ * 迷你趋势铺满容器宽度：固定 120~180px 的宽度放进卡片里会在右侧留一大块空白，
+ * 与旁边的指标卡/饼图完全不在一个尺度上。高度仍由 spec 的 `height` 决定
+ * （`Chart.astro` 同类做法：几何用 viewBox，尺寸交给容器）。
+ */
+.oui-sparkline {
+	display: block;
+	overflow: visible;
+	width: 100%;
+	height: var(--oui-spark-h, 32px);
+}
+
+.oui-sparkline__line {
+	fill: none;
+	stroke: var(--c-primary);
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+/* ---------- 交互控件 ---------- */
+
+/* 页签：药丸按钮 + 连续发丝线轨道 + 选中项 2px 主色下划线（同 `Tab.astro`） */
+.oui-tabs {
+	min-width: 0;
+}
+
+.oui-tabs__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	min-width: 0;
+	margin-bottom: 0.6em;
+	font-size: 0.9em;
+	line-height: 1.4;
+}
+
+.oui-tabs__tab {
+	position: relative;
+	margin-bottom: 0.5em;
+	padding: 0.3em 0.5em;
+	border-radius: 0.4em;
+	font-size: inherit;
+	white-space: nowrap;
+	color: var(--oui-ink-3);
+	transition: all 0.2s;
+
+	&::before,
+	&::after {
+		display: block;
+		position: absolute;
+		inset-inline: 0.8em;
+		bottom: -0.5em;
+		height: 2px;
+		border-radius: 1em;
+		pointer-events: none;
+	}
+
+	&::after {
+		content: "";
+		inset-inline: -0.8em;
+		background: var(--c-border);
+	}
+
+	&:hover {
+		background: var(--c-bg-soft);
+		color: var(--oui-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: 2px;
+	}
+
+	&.is-active {
+		box-shadow: 0 1px 0.5em var(--ld-shadow);
+		background: var(--ld-bg-card);
+		color: var(--oui-ink);
+
+		&::before {
+			content: "";
+			background: var(--c-primary);
+			z-index: 1;
+		}
+	}
+}
+
+.oui-tabs__panel {
+	min-width: 0;
+}
+
+/* 折叠面板：`Folding` 的外框档（`--c-border-strong` + `--c-bg-2` + `0.5em` 圆角） */
+.oui-accordion {
+	overflow: hidden;
+	border: 1px solid var(--oui-line);
+	border-radius: var(--oui-radius);
+	background: var(--c-bg-2);
+}
+
+.oui-accordion__item + .oui-accordion__item {
+	border-top: 1px solid var(--c-border);
+}
+
+.oui-accordion__trigger {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75em;
+	width: 100%;
+	padding: 0.55em 0.8em;
+	font-size: 0.95em;
+	line-height: 1.6;
+	text-align: left;
+	color: var(--oui-ink-3);
+	transition: color 0.2s, background-color 0.2s;
+
+	&:hover {
+		background: var(--c-bg-soft);
+		color: var(--oui-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: -2px;
+	}
+
+	&[aria-expanded="true"] {
+		font-weight: 550;
+		color: var(--oui-ink);
+	}
+}
+
+.oui-accordion__chevron {
+	flex: 0 0 auto;
+	font-size: 1.1em;
+	line-height: 1;
+	color: var(--oui-ink-4);
+	transition: transform 0.18s ease;
+}
+
+.oui-accordion__trigger[aria-expanded="true"] .oui-accordion__chevron {
+	transform: rotate(90deg);
+}
+
+.oui-accordion__panel {
+	padding: 0 0.8em 0.8em;
+	font-size: 0.92em;
+	color: var(--oui-ink-2);
+}
+
+/* 分段控件：`--c-bg-2` 轨道 + 选中项 `--ld-bg-card` + 近影（同页签的选中档） */
+.oui-segmented {
+	display: inline-flex;
+	gap: 2px;
+	padding: 0.15em;
+	border-radius: 0.4em;
+	background: var(--c-bg-2);
+}
+
+.oui-segmented__item {
+	padding: 0.25em 0.7em;
+	border-radius: 0.3em;
+	font-size: 0.82em;
+	line-height: 1.6;
+	white-space: nowrap;
+	color: var(--oui-ink-3);
+	transition: background-color 0.15s, color 0.15s;
+
+	&:hover {
+		color: var(--oui-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--c-primary);
+		outline-offset: 1px;
+	}
+
+	&.is-active {
+		box-shadow: 0 1px 0.5em var(--ld-shadow);
+		background: var(--ld-bg-card);
+		color: var(--oui-ink);
+	}
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 528px) {
+	.oui-chart__body {
+		grid-template-columns: 34px minmax(0, 1fr);
+	}
+
+	.oui-kv {
+		grid-template-columns: 1fr;
+	}
+
+	.oui-pie__body {
+		align-items: flex-start;
+	}
+
+	.oui-pie__legend {
+		flex-basis: 100%;
+	}
+
+	.oui-table {
+		font-size: 0.85em;
+	}
+
+	.oui-tabs__list {
+		gap: 0.35em;
+	}
+}
+
+/* 与 `.card::after` 同一档处理：减弱动效时去掉所有过渡 */
+@media (prefers-reduced-motion: reduce) {
+	.oui-progress__fill,
+	.oui-chart__dot,
+	.oui-pie__ring,
+	.oui-tabs__tab,
+	.oui-accordion__trigger,
+	.oui-accordion__chevron,
+	.oui-segmented__item,
+	.oui-table tbody tr,
+	.oui-link {
+		transition: none;
+	}
+}

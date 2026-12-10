@@ -1,0 +1,19 @@
+---
+/**
+ * 子节点列表。
+ *
+ * 单独成文件是为了避开「组件引用自己」：Astro 编译自引用的 `import` 时
+ * 会把绑定丢掉（构建期报 `Node is not defined`），而 Node → Children → Node
+ * 这种双文件环在渲染时只用到函数绑定，可以正常工作。
+ */
+import type { UiChild } from '../../openui/types'
+import Node from './Node.astro'
+
+interface Props {
+	nodes: UiChild[]
+}
+
+const { nodes } = Astro.props
+---
+
+{nodes.map(child => <Node node={child} />)}

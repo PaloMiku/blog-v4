@@ -24,6 +24,7 @@ import Quote from '../components/content/Quote.astro'
 import Tab from '../components/content/Tab.astro'
 import Tip from '../components/content/Tip.astro'
 import VideoEmbed from '../components/content/VideoEmbed.astro'
+import OpenUI from '../components/openui/OpenUI.astro'
 
 /** 按 MD 中的指令出现次数降序，便于判断移植优先级 */
 export const contentComponents = {
@@ -39,6 +40,7 @@ export const contentComponents = {
 	CardList,
 	Quote,
 	Music,
+	OpenUI,
 	ProjectGroup,
 	Badge,
 	Blur,

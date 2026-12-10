@@ -1,0 +1,46 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readBoolean, readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const text = readString(p.text)
+
+const classes: string[] = []
+let style = ''
+
+if (node.name === 'Heading') {
+	const level = Math.round(readNumber(p.level, 2))
+	classes.push('oui-heading', `oui-heading--${level}`)
+}
+else {
+	classes.push('oui-text', `oui-text--${readString(p.size, 'md')}`)
+	const weight = readString(p.weight)
+	if (weight)
+		classes.push(`oui-weight-${weight}`)
+	if (readBoolean(p.muted))
+		classes.push('oui-text--muted')
+	const color = readString(p.color)
+	if (color)
+		classes.push(`oui-color-${color}`)
+	const align = readString(p.align)
+	if (align)
+		style = `text-align:${align === 'start' ? 'left' : align === 'end' ? 'right' : 'center'}`
+	if (readBoolean(p.mono))
+		classes.push('oui-mono')
+}
+---
+
+{
+	node.name === 'Heading' ? (
+		<div class:list={classes} role="heading" aria-level={Math.round(readNumber(p.level, 2))}>
+			{text}
+		</div>
+	) : (
+		<p class:list={classes} style={style || undefined}>{text}</p>
+	)
+}

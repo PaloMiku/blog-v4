@@ -1,0 +1,69 @@
+---
+import type { UiNode } from '../../openui/types'
+import { buildPie, pieSlicePath } from '../../openui/chart'
+import { readBoolean, readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const donut = readBoolean(p.donut)
+const size = readNumber(p.size, 120)
+const model = buildPie(Array.isArray(p.data) ? p.data : [], donut)
+const totalLabel = model.total.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
+---
+
+<figure class="oui-pie">
+	{title && <figcaption class="oui-panel-title">{title}</figcaption>}
+	{model.segments.length
+		? (
+			<div class="oui-pie__body">
+				<div class="oui-pie__chart" style={`--oui-pie-size:${size}px`}>
+					<svg viewBox="0 0 120 120" role="img" aria-label={`${title || '占比'}；${model.segments.map(s => `${s.label} ${s.percent.toFixed(1)}%`).join('，')}`}>
+						<title>{title || '占比'}</title>
+						{donut
+							? (
+								<>
+									<circle class="oui-pie__track" cx="60" cy="60" r="44" pathLength="100"></circle>
+									{model.segments.map(segment => (
+										<circle
+											class={`oui-pie__ring oui-series-${segment.color}`}
+											cx="60"
+											cy="60"
+											r="44"
+											pathLength="100"
+											transform="rotate(-90 60 60)"
+											stroke-dasharray={`${segment.size} 100`}
+											stroke-dashoffset={-segment.left}
+										></circle>
+									))}
+								</>
+							)
+							: model.segments.map(segment => (
+								<path class={`oui-pie__slice oui-series-${segment.color}`} d={pieSlicePath(segment.left, segment.size, 52)}></path>
+							))}
+					</svg>
+					{donut && (
+						<div class="oui-pie__center">
+							<span class="oui-pie__total">{totalLabel}</span>
+							<span class="oui-pie__unit">合计</span>
+						</div>
+					)}
+				</div>
+				<ul class="oui-pie__legend">
+					{model.segments.map(segment => (
+						<li class="oui-pie__legend-item">
+							<span class={`oui-swatch oui-series-${segment.color}`} aria-hidden="true"></span>
+							<span class="oui-pie__label">{segment.label}</span>
+							<span class="oui-pie__value">{segment.value.toLocaleString('zh-CN')}</span>
+							<span class="oui-pie__percent">{segment.percent.toFixed(1)}%</span>
+						</li>
+					))}
+				</ul>
+			</div>
+		)
+		: <p class="oui-empty">暂无可绘制的数据</p>}
+</figure>

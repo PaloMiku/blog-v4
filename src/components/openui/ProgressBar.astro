@@ -1,0 +1,36 @@
+---
+import type { UiNode } from '../../openui/types'
+import { readNumber, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const label = readString(p.label)
+const value = readNumber(p.value)
+const max = Math.max(0.0001, readNumber(p.max, 100))
+const variant = readString(p.variant, 'brand')
+const percent = Math.min(100, Math.max(0, (value / max) * 100))
+const display = `${Math.round(percent)}%`
+---
+
+<div class="oui-progress">
+	{(label || percent !== 100) && (
+		<div class="oui-progress__head">
+			<span class="oui-progress__label">{label}</span>
+			<span class="oui-progress__value">{display}</span>
+		</div>
+	)}
+	<div
+		class="oui-progress__track"
+		role="progressbar"
+		aria-valuenow={Math.round(value)}
+		aria-valuemin="0"
+		aria-valuemax={Math.round(max)}
+		aria-label={label || undefined}
+	>
+		<div class={`oui-progress__fill oui-fill-${variant}`} style={`width:${percent}%`}></div>
+	</div>
+</div>

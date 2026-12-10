@@ -1,0 +1,116 @@
+---
+import type { UiNode } from '../../openui/types'
+import { formatCell } from '../../openui/chart'
+import { readBoolean, readNumber, readRecords, readStrings, readString } from '../../openui/props'
+
+interface Props {
+	node: UiNode
+}
+
+const { node } = Astro.props
+const p = node.props
+const title = readString(p.title)
+const rows = readRecords(p.data)
+const specs = readRecords(p.columnSpecs)
+
+const declared = readStrings(p.columns)
+const derived = rows.length ? Array.from(new Set(rows.flatMap(row => Object.keys(row)))) : []
+const columns = declared.length ? declared : derived
+
+const specOf = new Map(specs.map(spec => [readString(spec.key), spec]))
+const compact = readBoolean(p.compact)
+const striped = readBoolean(p.striped)
+const sortable = readBoolean(p.sortable)
+const highlight = readNumber(p.highlightRow, -1)
+const summary = readRecords([p.summary])[0]
+
+function cellSpec(key: string) {
+	const spec = specOf.get(key)
+	return {
+		format: readString(spec?.format, 'text'),
+		align: readString(spec?.align),
+	}
+}
+
+function alignOf(key: string, row: Record<string, unknown> | undefined): string {
+	const spec = specOf.get(key)
+	const declaredAlign = readString(spec?.align)
+	if (declaredAlign)
+		return declaredAlign === 'right' ? 'right' : declaredAlign === 'center' ? 'center' : 'left'
+	const sample = row?.[key]
+	// 缺省 format 是 `text`：`readString(spec?.format)` 在没有 columnSpecs 时返回空串，
+	// 空串不等于 `'text'` 会把整张表的文本列表头都判成右对齐。
+	return typeof sample === 'number' || readString(spec?.format, 'text') !== 'text' ? 'right' : 'left'
+}
+
+const headers = columns.map((key) => {
+	const spec = cellSpec(key)
+	return { key, align: alignOf(key, rows[0]), format: spec.format }
+})
+
+const body = rows.map((row) => {
+	return columns.map((key) => {
+		const raw = row[key]
+		return {
+			text: formatCell(raw, cellSpec(key).format),
+			sort: typeof raw === 'number' ? String(raw) : readString(raw),
+			numeric: typeof raw === 'number' || cellSpec(key).format !== 'text',
+			status: readString(specOf.get(key)?.status),
+		}
+	})
+})
+---
+
+<div class="oui-table-block">
+	{title && <div class="oui-panel-title">{title}</div>}
+	<div class="oui-table-scroll">
+		<table
+			class:list={['oui-table', compact && 'oui-table--compact', striped && 'oui-table--striped']}
+			data-oui={sortable ? 'table' : undefined}
+		>
+			<thead>
+				<tr>
+					{headers.map(header => (
+						<th scope="col" style="text-align:center">
+							{sortable
+								? (
+									<button type="button" class="oui-table__sort" data-oui-sort={header.key} data-sort-type={header.format === 'text' ? 'text' : 'number'}>
+										{header.key}
+										<span class="oui-table__mark" aria-hidden="true">⇅</span>
+									</button>
+								)
+								: header.key}
+						</th>
+					))}
+				</tr>
+			</thead>
+			<tbody>
+				{body.map((cells, rowIndex) => (
+					<tr class:list={{ 'oui-table__row--highlight': rowIndex === highlight }}>
+						{cells.map((cell, cellIndex) => (
+							<td
+								style={`text-align:${headers[cellIndex].align}`}
+								data-sort-value={cell.sort}
+								data-sort-type={cell.numeric ? 'number' : 'text'}
+								class:list={[cell.numeric && 'oui-table__cell--num', cell.status && `oui-status-${cell.status}`]}
+							>
+								{cell.text}
+							</td>
+						))}
+					</tr>
+				))}
+			</tbody>
+			{summary && (
+				<tfoot>
+					<tr>
+						{columns.map(key => (
+							<td style={`text-align:${headers.find(h => h.key === key)?.align}`}>
+								{formatCell(summary[key], cellSpec(key).format)}
+							</td>
+						))}
+					</tr>
+				</tfoot>
+			)}
+		</table>
+	</div>
+</div>

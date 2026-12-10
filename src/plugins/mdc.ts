@@ -24,13 +24,29 @@
  * - `:name[content]{attrs}` 行内组件
  * - `` `code`{attrs} ``、`[text](url){attrs}`、`![alt](src){attrs}`、`[text]{attrs}`
  * - ` ```demo ` 围栏：「现场效果 / 组件语法」两页签
+ * - ` ```openui ` 围栏：构建期编译成 `<OpenUI spec={…} />`，解析失败原样保留
  *
  * 未覆盖的语法原样留给 MDX，不做猜测。
  */
 import { readFile } from 'node:fs/promises'
+import { relative } from 'node:path'
+import process from 'node:process'
+import { compileOpenUI } from '../openui/compile'
 
 /** 只处理内容目录下的 .mdx，避免影响别处的 MDX 模块 */
 const CONTENT_MDX_RE = /[\\/]src[\\/]content[\\/].*\.mdx$/
+
+export interface ConvertOptions {
+	/** 诊断落点：构建日志里带文件名，loader 侧（算阅读时长）不传即静默 */
+	report?: (message: string) => void
+}
+
+interface ConvertContext {
+	depth: number
+	/** frontmatter 占掉的行数：报错行号要落回文件里的真实位置 */
+	lineOffset: number
+	report?: (message: string) => void
+}
 
 /** 块级指令开标签：`::name` 开头，返回缩进、名字与剩余部分（可能是 `{attrs}`） */
 function directiveHead(line: string): { indent: string, name: string, rest: string } | null {
@@ -442,12 +458,12 @@ function longestBacktickRun(text: string): number {
  * 「组件语法」栏显示的是**围栏正文原文**（也就是 MDC 写法），与作者写下的内容
  * 逐字一致；「现场效果」栏是把同一段正文按 MDC 转换后真实渲染的结果。
  */
-function renderDemo(indent: string, bodyLines: string[], depth: number): string[] {
-	if (depth > 8)
+function renderDemo(indent: string, bodyLines: string[], context: ConvertContext): string[] {
+	if (context.depth > 8)
 		throw new Error('[mdc] demo 围栏嵌套过深，可能有围栏没有闭合')
 	const raw = bodyLines.join('\n')
 	const fence = '`'.repeat(Math.max(3, longestBacktickRun(raw) + 1))
-	const preview = convertBody(dedent(raw), depth + 1)
+	const preview = convertBody(dedent(raw), { ...context, depth: context.depth + 1, lineOffset: 0 })
 	return [
 		`${indent}<Tab tabs={['现场效果', '组件语法']}>`,
 		`${indent}<Fragment slot="tab1">`,
@@ -498,7 +514,7 @@ function closeBlock(block: Block) {
 }
 
 /** 逐行状态机；块指令、插槽、围栏都在这一层收口 */
-function convertBody(source: string, depth: number): string {
+function convertBody(source: string, context: ConvertContext): string {
 	const lines = source.split('\n')
 	const out: string[] = []
 	const stack: Block[] = []
@@ -519,6 +535,34 @@ function convertBody(source: string, depth: number): string {
 		if (openFence) {
 			const marker = openFence[2]
 			const info = line.slice(openFence[0].length).trim()
+			if (/^openui(?:\s|$)/i.test(info)) {
+				const bodyLines: string[] = []
+				let j = i + 1
+				for (; j < lines.length; j++) {
+					const close = FENCE_CLOSE_RE.exec(lines[j])
+					if (close && close[1][0] === marker[0] && close[1].length >= marker.length)
+						break
+					bodyLines.push(lines[j])
+				}
+				if (j >= lines.length)
+					throw new Error(`[mdc] 第 ${i + 1} 行的 openui 围栏没有闭合`)
+				const fenceLine = i + 1 + context.lineOffset
+				const result = compileOpenUI(bodyLines.join('\n'))
+				if (result.ok) {
+					out.push(`${openFence[1]}<OpenUI spec={${serializeSpec(result.spec)}} />`)
+					for (const warning of result.warnings)
+						context.report?.(`第 ${fenceLine + warning.line - 1} 行：${warning.message}`)
+				}
+				else {
+					// 回退成普通代码块：原围栏逐字保留，交给 MDX + Shiki 走既有代码块路径
+					context.report?.(`第 ${fenceLine} 行 openui 解析失败，已回退为普通代码块：${result.message}（第 ${fenceLine + result.line - 1} 行第 ${result.column} 列）`)
+					out.push(line)
+					out.push(...bodyLines)
+					out.push(lines[j])
+				}
+				i = j
+				continue
+			}
 			if (/^(?:demo|Component)(?:\s|$)/.test(info)) {
 				const bodyLines: string[] = []
 				let j = i + 1
@@ -530,7 +574,7 @@ function convertBody(source: string, depth: number): string {
 				}
 				if (j >= lines.length)
 					throw new Error(`[mdc] 第 ${i + 1} 行的 demo 围栏没有闭合`)
-				out.push(...renderDemo(openFence[1], bodyLines, depth))
+				out.push(...renderDemo(openFence[1], bodyLines, context))
 				i = j
 				continue
 			}
@@ -603,12 +647,18 @@ function splitFrontmatter(source: string): [string, string] {
 }
 
 /** MDC 源码 → 交给 MDX 的 JSX 源码。没有指令时逐字返回 */
-export function convertMdc(source: string): string {
+export function convertMdc(source: string, options: ConvertOptions = {}): string {
 	const [frontmatter, body] = splitFrontmatter(source)
-	// 块指令、行内组件、行内属性任一存在就走转换；纯 Markdown 直接返回
-	if (!/::[a-z]|:[a-z][a-z0-9-]*(?:\[|\{)|^[ \t]*#[\w-]+[ \t]*$/m.test(body))
+	// 块指令、行内组件、行内属性、openui 围栏任一存在就走转换；纯 Markdown 直接返回
+	if (!/::[a-z]|:[a-z][a-z0-9-]*(?:\[|\{)|^[ \t]*#[\w-]+[ \t]*$|^[ \t]*(?:`{3,}|~{3,})openui(?:\s|$)/m.test(body))
 		return source
-	return frontmatter + convertBody(body, 0)
+	const lineOffset = (frontmatter.match(/\n/g) ?? []).length
+	return frontmatter + convertBody(body, { depth: 0, lineOffset, report: options.report })
+}
+
+/** spec 是纯 JSON；转义 JS 引擎里会被当作行终止符的两个码位 */
+function serializeSpec(spec: unknown): string {
+	return JSON.stringify(spec).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 }
 
 /**
@@ -621,12 +671,17 @@ export function mdcSyntax() {
 	return {
 		name: 'blog:mdc-syntax',
 		enforce: 'pre' as const,
-		async load(id: string) {
+		async load(this: { info?: (message: string) => void }, id: string) {
 			const file = id.split('?')[0]
 			if (!CONTENT_MDX_RE.test(file))
 				return
 			const code = await readFile(file, 'utf8')
-			return { code: convertMdc(code), map: null }
+			// 走 Rollup/Vite 的 info 通道，不用 console.warn：构建日志门禁把任何
+			// `[warn]` 行判红，而「内容回退成代码块」是内容问题，不是构建告警。
+			const report = (message: string) => {
+				this.info?.(`[openui] ${relative(process.cwd(), file)}：${message}`)
+			}
+			return { code: convertMdc(code, { report }), map: null }
 		},
 	}
 }
