@@ -39,9 +39,12 @@ export const twikoo = {
  * `src/data/music-playlists.json`，可填多个，播放器会合并去重；
  * 数组为空时组件不渲染。接口需允许跨域。
  * 返回字段兼容 `title/author` 与 `name/artist` 两种常见写法。
+ *
+ * 换接口后必须实测 `type=url` 能返回音频：有的实例只代理元数据，音频链
+ * 会 404（`api.i-meto.com` 就是这样，歌单能解析但一首也放不出）。
  */
 export const musicPlayer = {
-	endpoint: 'https://api.i-meto.com/meting/api',
+	endpoint: 'https://api.qijieya.cn/meting/',
 	/** Meting 的 server 参数：netease / tencent / kugou 等 */
 	server: 'netease',
 	/** 歌单 ID 列表，编辑 src/data/music-playlists.json */

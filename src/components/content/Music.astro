@@ -1,132 +1,90 @@
 ---
+import { musicPlayer } from '../../config/integrations'
 import Icon from '../Icon.astro'
-/**
- * Music 组件（Astro 版）：带图标的音乐链接卡片。
- *
- * 纯静态：URL 解析全部在构建期完成，没有客户端脚本。
- * 与 Nuxt 版的唯一行为差异见 `title` prop 的注释。
- */
+
 interface Props {
 	url?: string
 	name?: string
 	artist?: string
-	/**
-	 * 兼容项：`content/previews/example.md` 的文档示例误传了 `title`
-	 * （真实文章用的是 `name`），codemod 两侧都原样透传。
-	 * Nuxt 侧未声明该 prop，靠 attribute fallthrough 变成 `<a title="…">`，
-	 * 这里显式接住以保持渲染结果一致。
-	 */
+	/** 示例页误传的兼容项，透传为链接 title */
 	title?: string
-	/** MDX 传入的 className；Astro 没有 attribute fallthrough，需显式接收后合并 */
+	/** MDX 传入的 className，显式接收后合并 */
 	class?: string
 }
 
 const { url = '', name = '', artist = '', title, class: className } = Astro.props
 
-const URL_REGEX = /^https?:\/\//
+const providers = {
+	netease: { label: '网易云音乐', icon: 'simple-icons:neteasecloudmusic' },
+	tencent: { label: 'QQ 音乐', icon: 'simple-icons:qq' },
+	spotify: { label: 'Spotify', icon: 'simple-icons:spotify' },
+	apple: { label: 'Apple Music', icon: 'simple-icons:applemusic' },
+	raw: { label: '音频链接', icon: 'simple-icons:music' },
+} as const
 
-function parseUrl(raw: string) {
-	const fallback = { provider: 'raw', id: '', link: raw }
+type Provider = keyof typeof providers
+
+function parseLink(raw: string): { provider: Provider, id: string, link: string } {
+	const fallback = { provider: 'raw' as Provider, id: '', link: raw }
 	if (!raw)
 		return fallback
 
 	let parsed: URL
 	try {
-		const normalized = URL_REGEX.test(raw) ? raw : `https://${raw}`
-		parsed = new URL(normalized)
+		parsed = new URL(/^https?:\/\//.test(raw) ? raw : `https://${raw}`)
 	}
 	catch {
 		return fallback
 	}
 
 	const host = parsed.hostname.toLowerCase()
-	const hash = parsed.hash
+	const queryId = parsed.searchParams.get('id')
+	// 网易云常用 `#/song?id=…`：hash 里的查询串要按 `?` 切开再解析
+	const hashQuery = parsed.hash.includes('?') ? parsed.hash.slice(parsed.hash.indexOf('?') + 1) : ''
+	const hashId = new URLSearchParams(hashQuery).get('id')
+	const tailId = parsed.pathname.split('/').filter(Boolean).pop() ?? ''
 
-	if (host.includes('music.163.com')) {
-		const sid
-			= parsed.searchParams.get('id')
-				|| new URLSearchParams(hash.slice(1)).get('id')
-				|| ''
-		return { provider: 'netease', id: sid, link: raw }
-	}
-
-	if (host.includes('qq.com')) {
-		const sid
-			= parsed.searchParams.get('id')
-				|| parsed.pathname.split('/').filter(Boolean).pop()
-				|| ''
-		return { provider: 'qq', id: sid, link: raw }
-	}
-
-	if (host.includes('spotify.com')) {
-		const sid = parsed.pathname.split('/').filter(Boolean).pop() || ''
-		return { provider: 'spotify', id: sid, link: raw }
-	}
-
-	if (host.includes('music.apple.com')) {
-		const sid = parsed.searchParams.get('i') || ''
-		return { provider: 'apple', id: sid, link: raw }
-	}
-
+	if (host.includes('music.163.com'))
+		return { provider: 'netease', id: queryId || hashId || tailId, link: raw }
+	if (host.includes('qq.com'))
+		return { provider: 'tencent', id: queryId || tailId, link: raw }
+	if (host.includes('spotify.com'))
+		return { provider: 'spotify', id: tailId, link: raw }
+	if (host.includes('music.apple.com'))
+		return { provider: 'apple', id: parsed.searchParams.get('i') || '', link: raw }
 	return fallback
 }
 
-// @keep-sorted
-const known = {
-	netease: {
-		label: '网易云音乐',
-		icon: 'simple-icons:neteasecloudmusic',
-	},
-	qq: {
-		label: 'QQ 音乐',
-		icon: 'simple-icons:qq',
-	},
-	spotify: {
-		label: 'Spotify',
-		icon: 'simple-icons:spotify',
-	},
-	apple: {
-		label: 'Apple Music',
-		icon: 'simple-icons:applemusic',
-	},
-	raw: {
-		label: '音频链接',
-		icon: 'simple-icons:music',
-	},
-} as const
+const { provider, id, link } = parseLink(url)
+const meta = providers[provider]
+/** 只有 Meting 支持的平台才补全元数据，其余平台保留静态链接 */
+const meting = id && (provider === 'netease' || provider === 'tencent')
+	? { server: provider, id }
+	: null
 
-const parsed = parseUrl(url)
-const providerMeta = parsed.provider in known
-	? known[parsed.provider as keyof typeof known]
-	: { label: parsed.provider, icon: 'tabler:music' }
-
-const meta = {
-	provider: providerMeta.label,
-	icon: providerMeta.icon,
-	id: parsed.id,
-	link: parsed.link,
-}
-
-const titleText = name
-	|| (meta.id ? `${meta.provider} 音乐 - ${meta.id}` : `${meta.provider} 音乐`)
-
-const subtitleText = artist
-	|| (meta.id ? `id: ${meta.id}` : meta.link || '无效音乐链接')
+const titleText = name || (id ? `${meta.label} 音乐 - ${id}` : `${meta.label} 音乐`)
+const subtitleText = artist || (id ? `id: ${id}` : link || '无效音乐链接')
 ---
 
-{meta.link
+{link
 	? (
 		<a
-			href={meta.link}
+			href={link}
 			class:list={['music-embed', className]}
 			target="_blank"
 			rel="noopener noreferrer"
 			title={title}
+			data-meting-endpoint={meting ? musicPlayer.endpoint : undefined}
+			data-meting-server={meting?.server}
+			data-meting-id={meting?.id}
 		>
 			<span class="music-embed-icon">
 				<Icon name={meta.icon} />
+				{meting && <img class="music-embed-cover" data-meting-cover alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">}
 			</span>
-			<span class="music-embed-single-line">{titleText}，{subtitleText}</span>
+			<span class="music-embed-single-line">
+				<span data-meting-title>{titleText}</span>，<span data-meting-artist>{subtitleText}</span>
+			</span>
 		</a>
 	)
 	: (
@@ -134,6 +92,55 @@ const subtitleText = artist
 			无效音乐链接
 		</div>
 	)}
+
+<script>
+	import { metingRequestUrl, normalizeTrack } from '../../lib/meting'
+
+	function initMusicCards(root: ParentNode = document) {
+		for (const card of root.querySelectorAll<HTMLElement>('.music-embed[data-meting-id]')) {
+			if (card.dataset.metingLoaded)
+				continue
+			card.dataset.metingLoaded = '1'
+
+			const { metingEndpoint: endpoint, metingServer: server, metingId: id } = card.dataset
+			const titleEl = card.querySelector<HTMLElement>('[data-meting-title]')
+			const artistEl = card.querySelector<HTMLElement>('[data-meting-artist]')
+			const coverEl = card.querySelector<HTMLImageElement>('[data-meting-cover]')
+			if (!endpoint || !server || !id || !titleEl || !artistEl || !coverEl)
+				continue
+
+			void (async () => {
+				try {
+					const url = metingRequestUrl(endpoint, server, 'song', id, location.href)
+					const response = await fetch(url, {
+						headers: { accept: 'application/json' },
+						// 旧 Safari 没有 AbortSignal.timeout，缺了它就让请求自然结束
+						signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : undefined,
+					})
+					if (!response.ok)
+						return
+
+					const payload: unknown = await response.json()
+					const track = normalizeTrack(Array.isArray(payload) ? payload[0] : payload)
+					if (track.title)
+						titleEl.textContent = track.title
+					if (track.artist)
+						artistEl.textContent = track.artist
+					if (track.pic) {
+						coverEl.src = track.pic
+						card.setAttribute('data-has-cover', '')
+					}
+				}
+				catch {
+					// 接口不可用时保留正文里已有的曲名与歌手
+				}
+			})()
+		}
+	}
+
+	initMusicCards()
+	document.addEventListener('astro:page-load', () => initMusicCards())
+</script>
 
 <style>
 .music-embed {
@@ -152,10 +159,7 @@ const subtitleText = artist
 		border-color 0.2s ease,
 		color 0.2s ease;
 
-	/*
-	 * article 由页面（MDX）渲染，带的是父级 scope class，永远拿不到本组件的 scope，
-	 * 所以必须 :global()，否则规则不匹配（与 LinkCard 同理）。
-	 */
+	/* article 带的是父级 scope，拿不到本组件的 scope */
 	:global(article) & {
 		width: min(100%, 720px);
 		max-width: 100%;
@@ -172,33 +176,40 @@ const subtitleText = artist
 .music-embed-icon {
 	display: flex;
 	flex-shrink: 0;
+	position: relative;
 	align-items: center;
 	justify-content: center;
+	overflow: hidden;
 	width: 2rem;
 	height: 2rem;
 	border-radius: 50%;
 	background-color: var(--c-bg-3);
 }
 
-/* svg 由 Icon 组件渲染，Icon 目前是占位实现（Phase 4 换成 astro-icon） */
-.music-embed-icon :global(svg) {
+.music-embed-icon :global(.iconify) {
 	width: 1.2rem;
 	height: 1.2rem;
 }
 
-/* 原模板只用了 .music-embed-single-line，以下两条在 Nuxt 侧同样没有对应元素 */
-
-.music-embed-text {
-	display: grid;
-	flex: 1;
-	row-gap: 0.15rem;
-	overflow: hidden;
-	min-width: 0;
+.music-embed-cover {
+	display: none;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
 }
 
-.music-embed-subtitle {
-	opacity: 0.72;
-	font-size: 0.85em;
+.music-embed[data-has-cover] .music-embed-cover {
+	display: block;
+}
+
+/* 精灵 symbol 挂在首个图标实例上：零尺寸隐藏，不能用 display:none 打断 <use> */
+.music-embed[data-has-cover] .music-embed-icon :global(.iconify) {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
 }
 
 .music-embed-single-line {

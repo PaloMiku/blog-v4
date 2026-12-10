@@ -72,34 +72,7 @@ const enabled = Boolean(endpoint.trim() && playlistIds.length)
 )}
 
 <script>
-	interface Track {
-		title: string
-		artist: string
-		url: string
-		pic: string
-	}
-
-	function text(value: unknown) {
-		return typeof value === 'string' ? value.trim() : ''
-	}
-
-	/** Meting 实现有 `title/author` 与 `name/artist` 两种字段名，都接住 */
-	function normalizeTracks(payload: unknown): Track[] {
-		if (!Array.isArray(payload))
-			return []
-
-		return payload
-			.map((item): Track => {
-				const record = item && typeof item === 'object' ? item as Record<string, unknown> : {}
-				return {
-					title: text(record.title) || text(record.name),
-					artist: text(record.author) || text(record.artist),
-					url: text(record.url),
-					pic: text(record.pic),
-				}
-			})
-			.filter(track => track.url)
-	}
+	import { metingRequestUrl, normalizeTracks, type MetingTrack } from '../../lib/meting'
 
 	function parsePlaylistIds(value: string | undefined): string[] {
 		try {
@@ -115,7 +88,7 @@ const enabled = Boolean(endpoint.trim() && playlistIds.length)
 		}
 	}
 
-	function trackKey(track: Track) {
+	function trackKey(track: MetingTrack) {
 		try {
 			return new URL(track.url).searchParams.get('id') || track.url
 		}
@@ -145,7 +118,7 @@ const enabled = Boolean(endpoint.trim() && playlistIds.length)
 		if (!audio || !toggle || !next || !titleEl || !artistEl || !coverEl)
 			return
 
-		let tracks: Track[] = []
+		let tracks: MetingTrack[] = []
 		let index = -1
 		let loading = false
 		/** 连续失败次数：整张歌单都放不出来时停下，避免无限重试 */
@@ -162,10 +135,31 @@ const enabled = Boolean(endpoint.trim() && playlistIds.length)
 			toggle.setAttribute('aria-label', label)
 			toggle.title = label
 			toggle.setAttribute('aria-pressed', playing ? 'true' : 'false')
+
+			if ('mediaSession' in navigator)
+				navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'
 		}
 
-		function renderTrack(track: Track) {
+		/**
+		 * 把当前曲目写进系统媒体面板。Meting 的返回没有 album 字段，
+		 * 这里不填一个假专辑名；标题、歌手和封面都能正常显示。
+		 */
+		function syncMediaSession(track: MetingTrack) {
+			if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined')
+				return
+
+			navigator.mediaSession.metadata = new MediaMetadata({
+				title: track.title || '未知曲目',
+				artist: track.artist || '未知歌手',
+				artwork: track.pic
+					? [{ src: track.pic, sizes: '300x300', type: 'image/jpeg' }]
+					: [],
+			})
+		}
+
+		function renderTrack(track: MetingTrack) {
 			setStatus(track.title || '未知曲目', track.artist || '未知歌手')
+			syncMediaSession(track)
 			if (track.pic) {
 				coverEl.src = track.pic
 				root.setAttribute('data-has-cover', '')
@@ -177,11 +171,7 @@ const enabled = Boolean(endpoint.trim() && playlistIds.length)
 		}
 
 		async function fetchPlaylist(id: string) {
-			const url = new URL(endpoint, location.href)
-			url.searchParams.set('server', server)
-			url.searchParams.set('type', 'playlist')
-			url.searchParams.set('id', id)
-
+			const url = metingRequestUrl(endpoint, server, 'playlist', id, location.href)
 			const response = await fetch(url, {
 				headers: { accept: 'application/json' },
 				// 旧 Safari 没有 AbortSignal.timeout，缺了它就让请求自然结束
@@ -344,6 +334,56 @@ const enabled = Boolean(endpoint.trim() && playlistIds.length)
 			if (audio.getAttribute('src'))
 				skipFailed()
 		})
+
+		/*
+		 * 系统媒体面板的按钮。`setActionHandler` 对不支持的动作会抛错，
+		 * 逐个 try 掉即可，某个平台缺少某个动作不影响其它按钮。
+		 */
+		if ('mediaSession' in navigator && typeof navigator.mediaSession.setActionHandler === 'function') {
+			const session = navigator.mediaSession
+
+			function bindAction(action: MediaSessionAction, handler: MediaSessionActionHandler) {
+				try {
+					session.setActionHandler(action, handler)
+				}
+				catch {
+					// 该平台不支持这个动作
+				}
+			}
+
+			bindAction('play', () => {
+				if (!tracks.length) {
+					void loadPlaylist(true)
+					return
+				}
+				if (!audio.paused)
+					return
+				if (!audio.getAttribute('src')) {
+					failures = 0
+					playAt(index < 0 ? 0 : index)
+					return
+				}
+				audio.play().catch(() => {})
+			})
+
+			bindAction('pause', () => {
+				audio.pause()
+			})
+
+			bindAction('nexttrack', () => {
+				if (!tracks.length)
+					return
+				failures = 0
+				playAt(index + 1)
+			})
+
+			bindAction('previoustrack', () => {
+				if (!tracks.length)
+					return
+				failures = 0
+				playAt(index > 0 ? index - 1 : tracks.length - 1)
+			})
+		}
 
 		// 页面加载时就拉取歌单，首屏直接显示曲名与封面；播放仍等用户点击
 		void loadPlaylist()
