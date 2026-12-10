@@ -2,6 +2,12 @@
 .card {
 	contain: paint;
 	display: block;
+	/*
+	 * 弧光铺在描边所在的 1px 上（`::after` 的 `inset: -1px`），比 padding box
+	 * 多出 1px。`contain: paint` 默认就按 padding box 裁，光环会被整条切掉；
+	 * 放宽 1px 裁切边距即可，其余裁切行为不变。
+	 */
+	overflow-clip-margin: 1px;
 	border: 1px solid var(--ld-border-card);
 	border-radius: 0.5em;
 	box-shadow: var(--box-shadow-card);
@@ -66,9 +72,18 @@
 /*
  * 卡片边缘弧光（beam）：悬浮时描边上出现一弧跟随指针的高光。
  *
- * 做法是一层 `::after`：整面铺 `radial-gradient`（圆心由 `--beam-x/y`
- * 定位，`client.ts` 的 `bindCardBeam` 用事件委托统一写），再用 content-box
+ * 做法是一层 `::after`：`inset: -1px` 铺满到描边所在的 1px（比 padding box
+ * 外扩一圈，压住卡片自己的边框），整面铺 `radial-gradient`（圆心由 `--beam-x/y`
+ * 定位，`client.ts` 的 `bindCardBeam` 用事件委托统一写），再用 padding-box
  * 挖空的 mask 只留下 1px 的边框环。静息时 `opacity: 0`，悬浮时淡入。
+ *
+ * 环宽由伪元素自己的 1px 透明边框定出，**不要**改用 `padding: 1px` +
+ * `content-box`：那样挖出的洞沿用外层圆角半径，圆角处向内缩，描边与光环之间
+ * 夹出一条白色月牙（表现为「弧光圆角比卡片更紧」）。洞按 padding-box 挖时，
+ * 浏览器用真实边框的内圆角推进计算，光环与卡片描边同心，四角间距一致。
+ *
+ * 光环压在描边上而不是内侧，所以 `.card` 的 `contain: paint` 要配
+ * `overflow-clip-margin: 1px`（见文件顶部），否则外扩的那一圈会被裁掉。
  *
  * 颜色直接用 `--c-primary`：它跟随季节主题换色相（color.css），弧光于是
  * 与全站主色同源，不另起一套色板。深色档主色是高明度档（70%），在近黑底上
@@ -81,7 +96,6 @@
  *
  * `position: relative` 是给 `.widget-card` 补的：`.card` 有 `contain: paint`
  * 自带定位上下文，`.widget-card` 没有，`::after` 会飘到别的祖先上去。
- * `contain: paint` 的裁切把光环收在 padding box 内侧，恰好压在真实描边上。
  */
 .card,
 .widget-card,
@@ -95,17 +109,18 @@
 	content: "";
 	position: absolute;
 	opacity: 0;
-	inset: 0;
-	padding: 1px;
+	inset: -1px;
+	border: 1px solid transparent;
 	border-radius: inherit;
 	background:
 		radial-gradient(
 			9rem circle at var(--beam-x, 50%) var(--beam-y, 50%),
 			var(--c-primary),
 			transparent 70%
-		);
-	-webkit-mask: linear-gradient(#FFF 0 0) content-box, linear-gradient(#FFF 0 0);
-	mask: linear-gradient(#FFF 0 0) content-box, linear-gradient(#FFF 0 0);
+		)
+		border-box;
+	-webkit-mask: linear-gradient(#FFF 0 0) padding-box, linear-gradient(#FFF 0 0);
+	mask: linear-gradient(#FFF 0 0) padding-box, linear-gradient(#FFF 0 0);
 	-webkit-mask-composite: xor;
 	mask-composite: exclude;
 	transition: opacity 0.3s;

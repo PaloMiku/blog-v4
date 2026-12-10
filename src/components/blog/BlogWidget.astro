@@ -186,6 +186,8 @@ const hasAction = Astro.slots.has('action')
 
 	&.with-bg {
 		contain: paint; /* overflow hidden + position relative */
+		/* 弧光压在描边上（`inset: -1px`），比 padding box 多 1px，需放宽裁切 */
+		overflow-clip-margin: 1px;
 		z-index: 0;
 
 		> .bg-img {
